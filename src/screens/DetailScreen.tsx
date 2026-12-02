@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
 import { Tile } from '../components/Tile';
+import { FocusStrip } from '../components/FocusStrip';
 import { Empty } from '../components/Empty';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
@@ -41,8 +42,9 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const scroller = useRef<any>(null);
   const epsY = useRef(0);
   // Bring the episode strip fully into view when it takes focus; return to the top for the buttons.
-  const scrollToEpisodes = () => scroller.current?.scrollTo({ y: Math.max(0, epsY.current - 70), animated: true });
-  const scrollToTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
+  const native = Platform.OS !== 'web'; // the browser preview centres focus itself (webRemote)
+  const scrollToEpisodes = () => native && scroller.current?.scrollTo({ y: Math.max(0, epsY.current - 70), animated: true });
+  const scrollToTop = () => native && scroller.current?.scrollTo({ y: 0, animated: true });
 
   useEffect(() => {
     if (!jf) return;
@@ -160,7 +162,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
             ) : (
               <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
             )}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentContainerStyle={{ paddingHorizontal: 36, gap: 8, height: 64, alignItems: 'center' }}>
+            <FocusStrip style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentStyle={{ gap: 8, height: 64, alignItems: 'center', paddingVertical: 0 }}>
               {tabs.map((x) => {
                 const on = x.n === activeN;
                 return (
@@ -175,8 +177,8 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                   </Focusable>
                 );
               })}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
+            </FocusStrip>
+            <FocusStrip style={{ marginTop: 10 }}>
               {showSoon
                 ? curSoon?.eps.map((e) => (
                     <Tile key={e.id} dim width={282} height={158} title={`${episodeCode(e)} - ${e.episodeTitle ?? 'TBA'}`} subtitle={releaseLabel(e.date)} colors={gradFor(e.title)} uri={e.fanart ?? e.poster} onFocusChange={(f) => f && scrollToEpisodes()} onPress={() => onSoon(e)} />
@@ -188,7 +190,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                       <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => f && scrollToEpisodes()} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} />
                     );
                   })}
-            </ScrollView>
+            </FocusStrip>
           </View>
         );
       })()}

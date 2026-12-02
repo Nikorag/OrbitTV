@@ -50,7 +50,12 @@ function move(dir: Dir) {
     const score = main + Math.abs(cross) * 3;
     if (score < bestScore) { bestScore = score; best = el; }
   }
-  best?.focus();
+  if (best) {
+    // Focus without the browser's own (minimal, instant) scroll, then centre the element in every scrollable
+    // ancestor with one smooth movement - so the cursor is centred, not stuck on the bottom visible row.
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  }
 }
 
 const KEYS: Record<string, string> = {

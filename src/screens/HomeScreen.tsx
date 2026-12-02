@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, View } from 'react-native';
+import { Animated, Easing, Image, Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
+import { FocusStrip } from '../components/FocusStrip';
 import { LiveTile } from '../components/LiveTile';
 import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
@@ -18,7 +19,6 @@ import { fmtTime } from '../data';
 import type { EpgProgramme } from '../lib/xmltv';
 import { loadLastChannel } from '../lib/storage';
 import { pickLive } from '../lib/picks';
-import { getLibrary } from '../lib/library';
 import type { JellyfinClient } from '../lib/jellyfin';
 import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
 import { useComingSoon } from '../lib/useComingSoon';
@@ -43,9 +43,10 @@ function useRandomHeroes(jf: JellyfinClient | null): JfItem[] | undefined {
     if (!jf) return;
     if (heroPicks.has(jf)) { setItems(heroPicks.get(jf)); return; }
     let alive = true;
-    Promise.all([getLibrary(jf, { types: 'Movie' }), getLibrary(jf, { types: 'Series' })])
+    // A random sample from across the whole library (not just its first page alphabetically).
+    Promise.all([jf.libraryPage({ types: 'Movie', limit: 60, sortBy: 'Random' }), jf.libraryPage({ types: 'Series', limit: 60, sortBy: 'Random' })])
       .then(([movies, shows]) => {
-        const pool = [...movies, ...shows].filter((i) => i.BackdropImageTags?.length);
+        const pool = [...movies.items, ...shows.items].filter((i) => i.BackdropImageTags?.length);
         for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
         const picks = pool.slice(0, HERO_COUNT);
         heroPicks.set(jf, picks);
@@ -67,15 +68,27 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     [channels, favourites, programmesFor, lastId],
   );
 
-  // Keep the focused row fully on screen (focus alone left the lower rows hanging off the bottom).
+  // Keep the focused row fully on screen. On the TV the page is moved with a transform rather than a ScrollView:
+  // Android's own scroll-to-focus jumped instantly and then our animated scroll glided on top of it, which made
+  // the screen jolt. With no native scrolling there is one smooth movement. (The browser keeps a normal ScrollView.)
+  const nativePage = Platform.OS !== 'web';
   const vScroller = useRef<any>(null);
+  const pageY = useRef(new Animated.Value(0)).current;
   const vY = useRef(0);
+  const contentH = useRef(0);
+  const scrollPage = (y: number) => {
+    if (!nativePage) return; // the browser preview centres focus itself (webRemote)
+    const max = Math.max(0, contentH.current - 720);
+    const target = Math.min(max, Math.max(0, y));
+    if (Math.abs(target - vY.current) < 1) return;
+    vY.current = target;
+    if (nativePage) Animated.timing(pageY, { toValue: -target, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    else vScroller.current?.scrollTo({ y: target, animated: true });
+  };
   const revealRow = (y: number, h: number) => {
     const view = 720;
-    let target: number | null = null;
-    if (y + h + 24 > vY.current + view) target = y + h + 24 - view;
-    else if (y - 16 < vY.current) target = Math.max(0, y - 16);
-    if (target !== null && Math.abs(target - vY.current) > 1) vScroller.current?.scrollTo({ y: target, animated: true });
+    if (y + h + 24 > vY.current + view) scrollPage(y + h + 24 - view);
+    else if (y - 16 < vY.current) scrollPage(Math.max(0, y - 16));
   };
 
   // Coming soon: upcoming films (Radarr) and series (Sonarr, one tile per series), soonest first.
@@ -113,15 +126,9 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const recent = home ? [...home.latestMovies, ...home.latestShows].slice(0, 14) : [];
   const nothing = !jf && channels.length === 0;
 
-  return (
-    <ScrollView
-      ref={vScroller}
-      scrollEventThrottle={16}
-      onScroll={(e) => { vY.current = e.nativeEvent.contentOffset.y; }}
-      style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}
-      showsVerticalScrollIndicator={false}
-    >
-      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => vScroller.current?.scrollTo({ y: 0, animated: true })} />}
+  const content = (
+    <>
+      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => scrollPage(0)} />}
 
       {nothing ? (
         <Empty style={{ position: 'relative', left: 36, top: 0, marginTop: 10 }} title="Nothing here yet" body="Connect your Jellyfin server and an IPTV playlist to fill this screen." action="Open Sources" onAction={onGoSources} />
@@ -182,60 +189,40 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
         </>
       )}
       <View style={{ height: 24 }} />
+    </>
+  );
+
+  if (nativePage) {
+    return (
+      <View style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720, overflow: 'hidden' }}>
+        <Animated.View style={{ width: 960, transform: [{ translateY: pageY }] }} onLayout={(e) => { contentH.current = e.nativeEvent.layout.height; }}>
+          {content}
+        </Animated.View>
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      ref={vScroller}
+      scrollEventThrottle={16}
+      onScroll={(e) => { vY.current = e.nativeEvent.contentOffset.y; }}
+      style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}
+      showsVerticalScrollIndicator={false}
+    >
+      {content}
     </ScrollView>
   );
 }
 
-const ROW_W = 960;
-const ROW_PAD = 36;
-
-/**
- * A horizontal carousel. Focus alone doesn't scroll it reliably, so scroll explicitly: the focused tile is kept
- * centred (clamped at the two ends), which also brings the row all the way back to the start on the first tile.
- */
+/** A Home carousel: tiles centred as you move through them, and the page scrolled so the whole row stays on screen. */
 function Row({ title, children, onReveal }: { title: string; children: React.ReactNode; onReveal?: (y: number, height: number) => void }) {
-  const scroller = useRef<any>(null);
-  const scrollX = useRef(0);
-  const contentW = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const layouts = useRef<{ x: number; width: number }[]>([]);
   const box = useRef<{ y: number; height: number } | null>(null);
-  const reveal = (i: number) => {
-    if (box.current) onReveal?.(box.current.y, box.current.height); // keep the whole row on screen vertically
-    const l = layouts.current[i];
-    if (!l) return;
-    // Always centre the focused tile; only the first few (which can't be centred) rest against the left edge,
-    // and the last few against the right edge.
-    const max = Math.max(0, contentW.current - ROW_W);
-    const target = Math.min(max, Math.max(0, l.x + l.width / 2 - ROW_W / 2));
-    // Slightly deferred, so it lands after Android's own scroll-to-focus (which would otherwise win some of the time).
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => scroller.current?.scrollTo({ x: target, animated: true }), 30);
-  };
-  const items = React.Children.toArray(children);
   return (
     <View onLayout={(e) => { box.current = { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }; }}>
       <T size={27} style={{ marginLeft: 36, marginTop: 4 }}>{title}</T>
-      <ScrollView
-        ref={scroller}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}
-        onContentSizeChange={(w) => { contentW.current = w; }}
-        style={{ marginTop: 8 }}
-        contentContainerStyle={{ paddingHorizontal: ROW_PAD, gap: 16, paddingVertical: 10 }}
-      >
-        {items.map((child, i) =>
-          React.isValidElement<{ onFocusChange?: (f: boolean) => void }>(child) ? (
-            <View key={child.key ?? i} onLayout={(e) => { layouts.current[i] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }; }}>
-              {React.cloneElement(child, { onFocusChange: (f: boolean) => { child.props.onFocusChange?.(f); if (f) reveal(i); } })}
-            </View>
-          ) : (
-            child
-          ),
-        )}
-      </ScrollView>
+      <FocusStrip style={{ marginTop: 8 }} onItemFocus={() => { if (box.current) onReveal?.(box.current.y, box.current.height); }}>
+        {children}
+      </FocusStrip>
     </View>
   );
 }

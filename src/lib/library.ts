@@ -2,20 +2,39 @@ import { Image, Platform } from 'react-native';
 import type { JellyfinClient, JfItem } from './jellyfin';
 
 type Key = { types: string; maxRating?: string };
-const cache = new WeakMap<JellyfinClient, Map<string, Promise<JfItem[]>>>();
-const prefetched = new Set<string>();
+export type Loaded = { items: JfItem[]; total: number };
+/** Items fetched per request; the grid asks for the next page as you near the end. */
+export const PAGE = 100;
 
-/** Library listings are fetched once per session and reused, so screens open instantly. */
-export function getLibrary(jf: JellyfinClient, k: Key): Promise<JfItem[]> {
-  let m = cache.get(jf);
-  if (!m) cache.set(jf, (m = new Map()));
-  const id = `${k.types}|${k.maxRating ?? ''}`;
-  let p = m.get(id);
-  if (!p) {
-    p = jf.library({ types: k.types, maxRating: k.maxRating });
-    p.catch(() => m!.delete(id));
-    m.set(id, p);
-  }
+const loaded = new WeakMap<JellyfinClient, Map<string, Loaded>>();
+const inflight = new WeakMap<JellyfinClient, Map<string, Promise<Loaded>>>();
+const prefetched = new Set<string>();
+const keyOf = (k: Key) => `${k.types}|${k.maxRating ?? ''}`;
+
+/** What has been loaded so far for this listing (so the screen reopens instantly where it left off). */
+export const cachedLibrary = (jf: JellyfinClient, k: Key): Loaded | undefined => loaded.get(jf)?.get(keyOf(k));
+
+/** Load the next page of a listing (the first, if nothing is loaded yet) and add it to what is cached. Overlapping calls share one request. */
+export function loadMoreLibrary(jf: JellyfinClient, k: Key): Promise<Loaded> {
+  const id = keyOf(k);
+  let flight = inflight.get(jf);
+  if (!flight) inflight.set(jf, (flight = new Map()));
+  const running = flight.get(id);
+  if (running) return running;
+  let cache = loaded.get(jf);
+  if (!cache) loaded.set(jf, (cache = new Map()));
+  const have = cache.get(id);
+  if (have && have.items.length >= have.total) return Promise.resolve(have);
+  const p = jf
+    .libraryPage({ types: k.types, maxRating: k.maxRating, startIndex: have?.items.length ?? 0, limit: PAGE })
+    .then((page) => {
+      const seen = new Set((have?.items ?? []).map((i) => i.Id));
+      const next: Loaded = { items: [...(have?.items ?? []), ...page.items.filter((i) => !seen.has(i.Id))], total: page.total };
+      cache!.set(id, next);
+      return next;
+    })
+    .finally(() => flight!.delete(id));
+  flight.set(id, p);
   return p;
 }
 
@@ -47,7 +66,7 @@ export function warmLibraries(jf: JellyfinClient, isCancelled: () => boolean = (
       if (isCancelled()) return;
       try {
         dbg(`warm: ${k.types}`);
-        await prefetchPosters(jf, await getLibrary(jf, k), isCancelled);
+        await prefetchPosters(jf, (await loadMoreLibrary(jf, k)).items, isCancelled);
         dbg(`warm: ${k.types} done`);
       } catch {
         /* the library screen surfaces errors itself */
