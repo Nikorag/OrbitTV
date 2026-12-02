@@ -13,6 +13,7 @@
   <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=ac1b62" /></a>
   <a href="https://github.com/Nikorag/OrbitTV/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Nikorag/OrbitTV/test.yml?branch=main&label=tests" /></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green" /></a>
+  <a href="https://ko-fi.com/nikorag"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white" /></a>
   <img alt="Platform: Fire TV and Android TV" src="https://img.shields.io/badge/platform-Fire%20TV%20%7C%20Android%20TV-lightgrey" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK%2058-000020" />
   <img alt="Node 22+" src="https://img.shields.io/badge/node-%E2%89%A522-339933" />
@@ -285,6 +286,10 @@ The tag sets the version name (`1.2.0`) and the build number (`major*10000 + min
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers setup, running on a TV, the Fire TV focus gotchas and the pull request checklist. Use the [issue templates](https://github.com/Nikorag/OrbitTV/issues/new/choose) for bugs and feature requests.
+
+## Support
+
+Orbit is free and built in spare time. If it is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/nikorag). Never expected, always appreciated.
 
 ## Licence
 
