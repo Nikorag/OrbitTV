@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList, ScrollView, View } from 'react-native';
+import { BackHandler, FlatList, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Art } from '../components/Art';
 import { T } from '../components/T';
