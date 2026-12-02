@@ -16,6 +16,7 @@ import { RecordingsScreen } from './screens/RecordingsScreen';
 import { loadLastChannel, saveLastChannel } from './lib/storage';
 import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
+import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
 import { gradFor, MenuKey, Preview } from './data';
 import type { LiveChannel } from './lib/m3u';
@@ -69,6 +70,11 @@ function Shell() {
         else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
         return true;
       }
+      // A Jellyfin video is parked (paused, still shown in the preview): Back brings it back full screen.
+      if (lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id) {
+        push({ name: 'player', source: { kind: 'vod', item: lastPlayed.vodItem, resumeTicks: 0 } });
+        return true;
+      }
       // Something is playing in the preview window: Back from the menu returns to it full screen.
       if (lastPlayed?.channel && liveStream.url) {
         push({ name: 'player', source: { kind: 'live', channel: lastPlayed.channel } });
@@ -84,12 +90,13 @@ function Shell() {
   }, [stack.length, menu, guideNav, pop, push, lastPlayed]);
 
   const playChannel = useCallback((c: LiveChannel) => {
+    vodSession.release(app.jf); // a parked film gives way to live TV
     setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
     push({ name: 'player', source: { kind: 'live', channel: c } });
-  }, [push]);
+  }, [push, app.jf]);
 
   const playItem = useCallback((item: JfItem, resumeTicks: number) => {
-    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400) });
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
     push({ name: 'player', source: { kind: 'vod', item, resumeTicks } });
   }, [push, app.jf]);
 
@@ -132,7 +139,8 @@ function Shell() {
   if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: '#0a2bb8' }} />;
 
   const first = app.channels[0];
-  const preview: Preview = lastPlayed ?? (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: ['#0b2fb0', '#061a6e'] });
+  const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
+  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: ['#0b2fb0', '#061a6e'] });
 
   // Layout is authored at 1280x720; scale it to the actual screen.
   // Fit the stage inside the window; when the window is only slightly off 16:9, fill it instead

@@ -21,7 +21,7 @@ export function gradFor(seed: string): Grad {
 
 /** What the sidebar thumbnail shows: the last channel or title you played. */
 import type { LiveChannel } from './lib/m3u';
-export type Preview = { channel?: LiveChannel; label: string; colors: Grad; image?: string; /** Live stream to show playing in the preview window. */ liveUrl?: string };
+export type Preview = { channel?: LiveChannel; label: string; colors: Grad; image?: string; /** Live stream to show playing in the preview window. */ liveUrl?: string; /** A Jellyfin video is parked (paused) and shown as a still in the preview. */ vodParked?: boolean; vodItem?: import('./lib/jellyfin').JfItem };
 
 export function fmtTime(ms: number) {
   const d = new Date(ms);

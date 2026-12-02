@@ -7,6 +7,7 @@ import { Art } from './Art';
 import { Focusable } from './Focusable';
 import { Glow } from './Glow';
 import { LivePreview } from './LivePreview';
+import { VodVideoSlot } from './VodVideoSlot';
 import { OrbitMark } from './OrbitMark';
 import { useApp } from '../state/AppState';
 import { useProgrammeArt } from '../lib/artwork';
@@ -93,6 +94,7 @@ function PreviewArt({ preview, uri, placeholder }: { preview: Preview; uri?: str
   return (
     <Art uri={placeholder ? uri : preview.image} placeholder={placeholder} colors={preview.colors} style={{ position: 'absolute', left: 22, top: 107, width: 276, height: 168 }}>
       {preview.liveUrl ? <LivePreview key={preview.liveUrl} url={preview.liveUrl} /> : null}
+      {preview.vodParked ? <VodVideoSlot /> : null}
       <View style={{ position: 'absolute', left: 8, bottom: 8, right: 8, flexDirection: 'row' }}>
         <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
           <T size={13} weight={500} numberOfLines={1}>{preview.label}</T>

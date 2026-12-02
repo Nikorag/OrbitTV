@@ -6,9 +6,9 @@ import { Glass } from '../components/Glass';
 import { LiveVideoSlot } from '../components/LiveVideoSlot';
 import { liveStream, useLiveStatus } from '../lib/liveStream';
 import { WebVodVideo } from '../components/WebVodVideo';
-import { dbg } from '../lib/dbg';
 import { useTVEventHandler } from '../lib/tv';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { VideoView } from 'expo-video';
+import { vodSession } from '../lib/vodSession';
 import { T } from '../components/T';
 import { useApp } from '../state/AppState';
 import { fmtTime } from '../data';
@@ -32,9 +32,7 @@ function clockStr(sec: number) {
 export function PlayerScreen({ source, onExit, onChannelChange }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void }) {
   const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
-  const player = useVideoPlayer(null, (p) => {
-    p.loop = false;
-  });
+  const player = vodSession.player; // shared, so Back can park it paused instead of tearing it down
   // In the browser Jellyfin video plays in a plain <video> (hls.js for transcodes); `ctl` gives both the same API.
   const vodEl = useRef<HTMLVideoElement | null>(null);
   const [vodSrc, setVodSrc] = useState<{ url: string; hls: boolean } | null>(null);
@@ -101,8 +99,19 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
       liveStream.play(ch.url); // shared with the sidebar preview: no-op if it is already playing
     } else {
       liveStream.stop();
-      loadVod(settings.directPlay === 'On' ? 'direct' : 'hls');
-      jf?.reportStart(source.item.Id, sessionId.current, source.resumeTicks);
+      const parked = Platform.OS !== 'web' ? vodSession.take(source.item.Id) : null;
+      if (parked) {
+        // Coming back from the menu: it is still loaded and paused where it was.
+        mode.current = parked.mode;
+        sessionId.current = parked.sessionId;
+        resumed.current = true;
+        setBuffering(false);
+        player.play();
+      } else {
+        vodSession.release(jf); // a different video may have been parked
+        loadVod(settings.directPlay === 'On' ? 'direct' : 'hls');
+        jf?.reportStart(source.item.Id, sessionId.current, source.resumeTicks);
+      }
     }
     showOverlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,13 +149,14 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
   );
 
   useEffect(() => {
+    if (source.kind !== 'vod') return;
     const sub = player.addListener('statusChange', ({ status, error: err }) => {
       if (status === 'readyToPlay') onVodReady();
       else if (status === 'loading') setBuffering(true);
       else if (status === 'error') onMediaError(err?.message);
     });
     return () => sub.remove();
-  }, [player, onVodReady, onMediaError]);
+  }, [player, source.kind, onVodReady, onMediaError]);
 
   // ---- clock + Jellyfin progress -------------------------------------------
   useEffect(() => {
@@ -166,17 +176,23 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
   const exit = useCallback(() => {
     if (!stopped.current) {
       stopped.current = true;
-      if (source.kind === 'vod' && jf) {
-        try {
-          jf.reportStopped(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS));
-        } catch {}
-      }
       try {
         ctl.pause();
       } catch {}
+      if (source.kind === 'vod' && jf) {
+        const ticks = Math.floor(ctl.currentTime * TICKS);
+        if (Platform.OS !== 'web' && !error) {
+          // Park it: paused here, last frame kept in the preview; Back again from the menu resumes it full screen.
+          jf.reportProgress(source.item.Id, sessionId.current, ticks, true);
+          vodSession.park({ id: source.item.Id, sessionId: sessionId.current, mode: mode.current });
+        } else {
+          jf.reportStopped(source.item.Id, sessionId.current, ticks);
+          if (Platform.OS !== 'web') vodSession.release();
+        }
+      }
     }
     onExit();
-  }, [source, jf, ctl, onExit]);
+  }, [source, jf, ctl, onExit, error]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -213,7 +229,6 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
 
   useTVEventHandler((e) => {
     if (actions) return; // the options dialog has focus
-    dbg(`player key ${e.eventType}/${e.eventKeyAction} live=${live} ch=${!!channel} n=${channels.length} b=${!!browseCh}`);
     if (live) {
       if (!channel || !channels.length || !browseCh) return;
       const k = e.eventType;
