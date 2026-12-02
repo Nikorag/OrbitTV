@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=ac1b62" /></a>
+  <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=0c3ad8" /></a>
   <a href="https://github.com/Nikorag/OrbitTV/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Nikorag/OrbitTV/test.yml?branch=main&label=tests" /></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green" /></a>
   <a href="https://ko-fi.com/nikorag"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white" /></a>
