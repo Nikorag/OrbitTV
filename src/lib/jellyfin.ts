@@ -146,7 +146,9 @@ export class JellyfinClient {
 
   /** Record every episode of the programme's series. */
   async recordSeries(programId: string): Promise<void> {
-    const d = await this.get<Record<string, unknown>>(`/LiveTv/SeriesTimers/Defaults?programId=${programId}`);
+    // Jellyfin has no /LiveTv/SeriesTimers/Defaults (that path is read as a series-timer id and 404s):
+    // the one defaults endpoint is /LiveTv/Timers/Defaults, which returns a series-timer template.
+    const d = await this.get<Record<string, unknown>>(`/LiveTv/Timers/Defaults?programId=${programId}`);
     await this.post('/LiveTv/SeriesTimers', d);
   }
 
