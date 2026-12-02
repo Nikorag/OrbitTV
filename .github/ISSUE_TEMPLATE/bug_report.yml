@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in Orbit doesn't work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please **don't paste playlist URLs, server addresses or API keys**; blank them out.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. A photo or screenshot of the TV helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open TV guide
+        2. Pick the Sport filter
+        3. Press Down
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - TV guide
+        - Live TV playback / channel overlay
+        - Jellyfin playback
+        - Home screen / hero
+        - Search
+        - Recordings
+        - Sources / settings
+        - App icon / launcher tile
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Fire TV Stick 4K Max
+        - Fire TV Stick 4K
+        - Fire TV Stick (other)
+        - Fire TV Cube
+        - Fire TV / Android TV (other)
+        - Android TV emulator
+        - Web preview (browser)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orbit version
+      description: Shown under Sources, then About.
+      placeholder: "1.1"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "`adb logcat -s ReactNativeJS` while reproducing, with any URLs removed."
+      render: shell

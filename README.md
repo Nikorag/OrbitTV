@@ -1,28 +1,296 @@
-# Orbit
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Orbit logo" width="140" />
+</p>
 
-A Sky Q-inspired home screen for Android TV and Fire TV, built with Expo and React Native (react-native-tvos). It brings your Jellyfin server and a live IPTV playlist together in one remote-friendly interface.
+<h1 align="center">Orbit</h1>
+
+<p align="center">
+  <b>A Sky Q-style home screen for Fire TV and Android TV that puts your Jellyfin library, your recordings and live IPTV in one remote-friendly app.</b><br />
+  Live guide, recording from the guide, a rotating "what's on" hero, and everything reachable with a D-pad.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=ac1b62" /></a>
+  <a href="https://github.com/Nikorag/OrbitTV/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Nikorag/OrbitTV/test.yml?branch=main&label=tests" /></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green" /></a>
+  <a href="https://ko-fi.com/nikorag"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white" /></a>
+  <img alt="Platform: Fire TV and Android TV" src="https://img.shields.io/badge/platform-Fire%20TV%20%7C%20Android%20TV-lightgrey" />
+  <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK%2058-000020" />
+  <img alt="Node 22+" src="https://img.shields.io/badge/node-%E2%89%A522-339933" />
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6" />
+</p>
+
+---
+
+## What it does
+
+Orbit is a TV app for people who already run their own media: a [Jellyfin](https://jellyfin.org) server for films, shows and recordings, and an IPTV provider that gives you an M3U playlist and an XMLTV guide. It stitches them into one interface in the style of a Sky Q box:
+
+1. **A live TV guide you can drive with a remote.** Up and Down change channel, Left and Right move through time, and the picture keeps playing in a preview window while you browse.
+2. **A proper channel overlay.** Press Select while watching to see the channel, what's on now and what's next. Up and Down flick through channels, Left and Right browse the schedule.
+3. **Recording from the guide.** Pick any future programme and record it, or record the whole series. Orbit schedules it on your Jellyfin server and marks it in the guide with a red dot (two for a series).
+4. **Your Jellyfin library.** Movies, TV shows with season tabs, kids, resume points, and your recordings grouped by show.
+5. **A home screen that tells you what to watch.** A hero banner rotates every 10 seconds through random titles from your library and programmes that are on right now, and "Today's top picks" ranks what's on using your favourites and what has just started.
+
+It runs entirely on your own hardware: Orbit talks to your Jellyfin server and your playlist URLs directly. There is no Orbit server and no account.
+
+## Screenshots
+
+Screenshots are from a Fire TV Stick 4K Max.
+
+<p align="center">
+  <img src="docs/assets/screenshot-home.jpg" alt="Home: a rotating hero banner above Today's top picks, which are live programmes ranked for what to watch now" width="860" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-guide.jpg" alt="TV guide: the side menu has become the channel filters, with the guide grid on the right" width="860" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-overlay.jpg" alt="Channel overlay over live TV, showing the channel, the programme and what is on next" width="860" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-record.jpg" alt="Programme options for a future programme: watch, record, record series, favourite" width="860" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-shows.jpg" alt="TV shows library grid" width="420" />
+  <img src="docs/assets/screenshot-detail.jpg" alt="Show detail page with season tabs and episodes" width="420" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-recordings.jpg" alt="Recordings, grouped by show, with a Scheduled tile" width="860" />
+</p>
 
 ## Features
 
-- **Live TV:** M3U playlist and XMLTV guide support, with a Sky-style guide (Up and Down change channel, Left and Right move through time) and channel filters in the side menu.
-- **Channel overlay:** browse channels and the schedule while a channel plays.
-- **Preview window:** the picture and sound keep playing in the menu's preview, and Back returns to full screen.
-- **Resume last channel:** an optional setting restores your last channel on startup.
-- **Jellyfin:** movies, TV shows and kids content, with season tabs, resume and a playback overlay.
-- **Recording:** record a programme or a whole series from the guide, and browse recordings grouped by show.
-- **Programme artwork:** looked up from TMDB (optional API key) and TVMaze, with category placeholders as a fallback.
-- **Home hero:** a rotating banner of random Jellyfin titles and what's on now, with text colour chosen for contrast against the artwork. Today's top picks ranks what's on now using favourites and what has just started.
-- **Platforms:** runs on Fire TV and Android TV, and in a web browser, where the keyboard arrows stand in for the remote.
+- **Sky-style guide.** Up and Down change channel, Left and Right move through time, long-press OK for options. The side menu turns into the channel filters (All plus each playlist group), and Back steps out: grid, then filters, then main menu.
+- **Live preview with sound.** Watching something and press Back: the picture shrinks into the top-left preview and keeps playing. It is the same video element as full screen, so it never opens a second stream. Back again returns to full screen.
+- **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
+- **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
+- **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
+- **Jellyfin library.** Movies, TV shows and kids, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
+- **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
+- **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
+- **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
+- **Search.** A letter strip down the side; searches your Jellyfin movies and shows and your live channels.
+- **Resume last channel.** Optionally start the last channel you watched in the preview window when the app opens.
+- **Favourites.** Mark channels from the guide and get a favourites-only guide.
+- **Fast on small hardware.** Tuned for a Fire TV Stick with under 2 GB of RAM: a 12 MB XMLTV guide parses in about two seconds, guides and libraries are cached, and poster prefetching is limited.
+- **Runs in a browser too.** `npx expo start --web` gives you the whole app with the keyboard standing in for the remote, which makes development quick.
 
-## Getting started
+## Requirements
 
-1. Install dependencies with `npm install`.
-2. Run in a browser with `npx expo start --web`.
-3. In the app, sign in to Jellyfin and add your M3U and XMLTV URLs under **Sources**.
-4. Build the TV app from `android/` with `EXPO_TV=1 ./gradlew assembleRelease` (JDK 17 and the Android SDK are required), then sideload the APK with `adb install`.
+- A **Fire TV or Android TV** device (Fire TV Stick 4K Max tested). ARM 32 and 64-bit builds are produced.
+- A **Jellyfin server** (for movies, shows and recordings). Optional if you only want live TV.
+- An **IPTV playlist** (M3U) and ideally an **XMLTV guide**. Optional if you only want Jellyfin.
+- For **recording**: Jellyfin Live TV configured with the same playlist and guide, so channel names match.
+- To build it yourself: Node.js 22+, JDK 17 and the Android SDK.
 
-## Notes
+## Install
 
-- On a sideloaded Fire TV, the home tile uses the square app icon, so it appears on a grey tile.
-- Holding Back quits the app (handled in `android/app/src/main/java/com/orbit/tv/MainActivity.kt`).
-- Orbit only streams what your Jellyfin server and playlist provide.
+Orbit is sideloaded; it is not in an app store.
+
+1. Download `orbit-tv-vX.Y.Z.apk` from the [latest release](https://github.com/Nikorag/OrbitTV/releases/latest).
+2. On the TV, enable developer options and ADB debugging (on Fire TV: *Settings, My Fire TV, About*, press OK on the device name seven times, then *Developer options, ADB debugging* and *Apps from unknown sources*).
+3. From your computer:
+
+   ```sh
+   adb connect <tv-ip>:5555
+   adb install -r orbit-tv-vX.Y.Z.apk
+   ```
+
+   Alternatively put the APK somewhere you can fetch it and use the **Downloader** app on the TV.
+
+To update, install the new APK over the old one. Your settings are kept.
+
+### Build it yourself
+
+```sh
+git clone https://github.com/Nikorag/OrbitTV.git && cd OrbitTV
+npm install
+cd android
+EXPO_TV=1 ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+## First run
+
+Open **Sources** at the bottom of the menu.
+
+1. **Jellyfin:** enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.
+2. **IPTV playlist:** enter the M3U URL and, if you have one, the XMLTV guide URL. Orbit downloads and caches both; choose how often to refresh.
+3. Optional: a free **TMDB API key** for better programme artwork.
+
+Then go to **Home**. Text entry uses the TV's on-screen keyboard.
+
+## Remote controls
+
+### Anywhere
+
+| Button | Does |
+|---|---|
+| Up / Down / Left / Right | Move focus |
+| OK / Select | Open or press |
+| Back | Go back one step. From a menu screen, returns to what is playing (full screen) or Home. On Home, exits |
+| Hold Back | Quit the app from any screen |
+
+### Home
+
+| Button | Does |
+|---|---|
+| OK on **Home** in the menu | Focus jumps to *Today's top picks* |
+| Up from the picks | Focus the hero |
+| Left / Right on the hero | Browse the hero slides |
+| OK on the hero | Open that title, or tune to that channel |
+
+### TV guide
+
+| Button | Does |
+|---|---|
+| OK on **TV guide** in the menu | The menu becomes the channel filters (All plus each group) |
+| OK on a filter | Apply it and focus the guide |
+| Up / Down | Previous / next channel |
+| Left / Right | Move through time (past the edge to move the window) |
+| OK on a programme airing now | Watch it |
+| OK on a future programme, or long-press OK | Options: Watch, Record, Record series, Favourite |
+| Back | Guide, then the filters, then the main menu |
+
+### Watching live TV
+
+| Button | Does |
+|---|---|
+| OK / Select | Show the overlay |
+| Up / Down | Browse channels (overlay shows each one) |
+| Left / Right | Browse the schedule |
+| OK on another channel | Tune to it |
+| OK on a future programme | Recording options |
+| Back | Hide the overlay, then back to the menu with the picture in the preview |
+
+### Watching Jellyfin
+
+| Button | Does |
+|---|---|
+| OK / Play-Pause | Play or pause, and show the controls |
+| Left / Right | Seek 10 seconds |
+| Rewind / Fast-forward | Seek 30 seconds |
+| Back | Stop and return (the resume point is saved) |
+
+### In the browser
+
+| Key | Does |
+|---|---|
+| Arrow keys | D-pad |
+| Enter | OK |
+| Space | Play / pause |
+| Escape or Backspace | Back |
+| `R` or `O` | Long-press OK (programme options) |
+
+## Configuration
+
+Everything is under **Sources**.
+
+| Section | Setting | Default | |
+|---|---|---|---|
+| Jellyfin | Server address, username, password | | Sign in; shows connection status |
+| IPTV playlist | Playlist URL (M3U), Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
+| | TMDB API key | none | Optional; TVMaze is used without it |
+| | Refresh playlist | Daily | Manual, Daily or Weekly. **Refresh now** forces it |
+| | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |
+| | Hide empty channels | On | Hide channels with no guide data once a guide is loaded |
+| | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
+| Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
+| | Transcode quality | Auto | Auto, 1080p or 720p |
+| Display | Show clock | On | Clock beside the logo |
+| | Home hero | Mixed | Mixed, Jellyfin or On Now |
+| About | Version | | |
+
+## How "Today's top picks" decides
+
+Each programme airing now gets a score:
+
+| Signal | Effect |
+|---|---|
+| On a favourite channel | +4 |
+| The channel you last watched | +1.5 |
+| Started in the last 12 minutes | +2 |
+| Less than 8 minutes left | -3 |
+| 80 minutes or longer (a film) | +1 |
+| Has a description | +1 |
+| News outside the 5pm to 8pm bulletins | -1.5 |
+| Kids' programmes late at night | -2 |
+| Entertainment in the evening | +0.5 |
+
+Ties go to the lower channel number, repeated titles collapse to one, and the top four are shown first. They are followed by your next unfinished episode and the newest films. The logic is in [`src/lib/picks.ts`](src/lib/picks.ts) and is unit tested.
+
+## Fire TV notes
+
+- **Home tile.** On a sideloaded Fire TV the apps row draws the tile from the square app icon on a grey background; the wide banner is only used by Android TV and Google TV launchers. Amazon only shows full-width tiles for Appstore installs. After changing the icon, the Fire TV caches the old one: uninstall and reinstall, then restart the stick.
+- **Remote keys.** Fire TV delivers remote keys only while a view has focus, and reports every press the same way. Orbit keeps an invisible focus target on the player so the remote works over video.
+- **Memory.** Poster prefetching and the number of images on screen are deliberately limited; a Stick 4K Max has about 1.7 GB of RAM.
+
+## Privacy
+
+Orbit only talks to the servers you configure (Jellyfin and your playlist and guide URLs) plus TMDB and TVMaze for artwork lookups. Programme titles are sent to those two services to find pictures; nothing else is. Settings and the Jellyfin access token are stored on the device. The app allows plain-HTTP connections because home servers usually don't have certificates.
+
+## Troubleshooting
+
+| Symptom | Try |
+|---|---|
+| Live channel won't play | Check the stream URL plays in VLC; some providers limit simultaneous connections |
+| Guide is empty | Add the XMLTV URL in Sources and press **Refresh now**; channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
+| "Jellyfin doesn't have a channel called..." when recording | Set up Live TV in Jellyfin with the same playlist and guide so names match |
+| Tile or icon looks wrong on Fire TV | Uninstall and reinstall the APK, then restart the stick |
+| Remote does nothing during video | Update to the latest release; older builds had no focus target on the player |
+| Need logs | `adb logcat -s ReactNativeJS` |
+
+## Development
+
+```sh
+npm install
+npm run typecheck     # strict TypeScript
+npm test              # Jest unit tests
+npx expo start --web  # the app in a browser; keyboard stands in for the remote
+```
+
+| Path | |
+|---|---|
+| `src/App.tsx` | Shell: stage scaling, navigation, focus hand-off, Back handling |
+| `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Sources |
+| `src/components/` | `Focusable` (the D-pad focus primitive), sidebar, guide menu, tiles, glass overlays |
+| `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin client, artwork lookup, picks scoring, storage, blurhash |
+| `src/state/` | App-wide state |
+| `android/` | The Android TV project, committed because it carries TV-specific changes |
+| `docs/assets/` | Logo and screenshots |
+
+The layout is authored at 1280 by 720 and scaled to the screen. Files named `*.web.ts(x)` are the browser versions of native-only modules.
+
+### Tests and CI
+
+Unit tests cover the logic that doesn't depend on the TV's focus engine: the playlist and guide parsers (including a performance guard for large guides), the picks scoring, recording-state matching, artwork categories, the colour-contrast maths and settings storage.
+
+| Workflow | When | What |
+|---|---|---|
+| [**Tests**](.github/workflows/test.yml) | Every pull request and push to `main` | `npm ci`, typecheck, Jest |
+| [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM), and attaches `orbit-tv-v1.2.0.apk` to a GitHub release |
+
+To cut a release:
+
+```sh
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`). Release builds are signed with the debug key, which is fine for sideloading.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers setup, running on a TV, the Fire TV focus gotchas and the pull request checklist. Use the [issue templates](https://github.com/Nikorag/OrbitTV/issues/new/choose) for bugs and feature requests.
+
+## Support
+
+Orbit is free and built in spare time. If it is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/nikorag). Never expected, always appreciated.
+
+## Licence
+
+[MIT](LICENSE)

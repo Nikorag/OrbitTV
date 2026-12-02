@@ -92,8 +92,9 @@ android {
         applicationId 'com.orbit.tv'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.1"
+        // CI passes these from the release tag (see .github/workflows/release.yml); local builds use the defaults.
+        versionCode((findProperty('appVersionCode') ?: '5').toString().toInteger())
+        versionName((findProperty('appVersionName') ?: '1.1').toString())
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
