@@ -1,0 +1,139 @@
+import React, { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { T } from '../components/T';
+import { Focusable } from '../components/Focusable';
+import { Glow } from '../components/Glow';
+import { EditModal } from '../components/EditModal';
+import { colors } from '../theme';
+import { useApp } from '../state/AppState';
+import type { Settings } from '../lib/storage';
+
+export const SECTIONS = [
+  { key: 'jellyfin', label: 'Jellyfin' },
+  { key: 'iptv', label: 'IPTV playlist' },
+  { key: 'playback', label: 'Playback' },
+  { key: 'display', label: 'Display' },
+  { key: 'about', label: 'About' },
+];
+
+/** Left-hand section list shown in the sidebar on the Sources screen. */
+export function SourcesNav({ section, onSection, onBack, preferNav = true }: { section: string; onSection: (k: string) => void; onBack: () => void; preferNav?: boolean }) {
+  return (
+    <>
+      <T size={30} weight={500} style={{ position: 'absolute', left: 40, top: 348 }}>Sources</T>
+      <View style={{ position: 'absolute', left: 40, top: 400 }}>
+        {SECTIONS.map((s, i) => (
+          <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center', paddingLeft: i * 6 }}>
+            {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? '#fff' : colors.textSoft}>{s.label}</T>}
+          </Focusable>
+        ))}
+      </View>
+      <Focusable onPress={onBack} style={{ position: 'absolute', left: 22, bottom: 22, height: 44, paddingHorizontal: 20, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
+        <T size={17} weight={500}>Back to Home</T>
+      </Focusable>
+    </>
+  );
+}
+
+type Row = {
+  id: string;
+  label: string;
+  hint?: string;
+  value: string;
+  tone?: 'ok' | 'error';
+  /** Not focusable, just shows information. */
+  info?: boolean;
+  onPress?: () => void;
+};
+
+type Editing = { title: string; initial: string; secret?: boolean; placeholder?: string; onSubmit: (v: string) => void };
+
+export function SourcesScreen({ section }: { section: string }) {
+  const app = useApp();
+  const { settings, update } = app;
+  const [editing, setEditing] = useState<Editing | null>(null);
+
+  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'tmdbKey', title: string, placeholder: string) => () =>
+    setEditing({ title, initial: settings[key], placeholder, onSubmit: (v) => { update({ [key]: v } as Partial<Settings>); setEditing(null); } });
+
+  const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
+    update({ [key]: options[(options.indexOf(settings[key]) + 1) % options.length] } as Partial<Settings>);
+
+  const rows: Row[] = useMemo(() => {
+    const jfConnected = app.jfStatus.kind === 'ok' && !!app.jf;
+    const live = app.liveStatus;
+    switch (section) {
+      case 'jellyfin':
+        return [
+          { id: 'jf-url', label: 'Server address', value: settings.jfUrl || 'Not set', onPress: text('jfUrl', 'Jellyfin server address', 'http://192.168.1.10:8096') },
+          { id: 'jf-user', label: 'Username', value: settings.jfUser || 'Not set', onPress: text('jfUser', 'Jellyfin username', 'Your Jellyfin user') },
+          {
+            id: 'jf-pass', label: jfConnected ? 'Sign in again' : 'Password', hint: 'Enter your password to sign in. Only the access token is stored, never the password.',
+            value: app.jfStatus.kind === 'busy' ? 'Signing in…' : 'Enter password',
+            onPress: () => setEditing({ title: 'Jellyfin password', initial: '', secret: true, onSubmit: (v) => { setEditing(null); app.connectJellyfin(v); } }),
+          },
+          { id: 'jf-status', label: 'Status', value: app.jfStatus.message ?? 'Not connected', tone: app.jfStatus.kind === 'ok' ? 'ok' : app.jfStatus.kind === 'error' ? 'error' : undefined, info: true },
+          ...(jfConnected ? [{ id: 'jf-out', label: 'Sign out', value: '', onPress: app.disconnectJellyfin } as Row] : []),
+        ];
+      case 'iptv':
+        return [
+          { id: 'm3u', label: 'Playlist URL (M3U)', value: settings.m3uUrl || 'Not set', onPress: text('m3uUrl', 'M3U playlist URL', 'https://example.com/playlist.m3u') },
+          { id: 'epg', label: 'Guide URL (XMLTV)', value: settings.epgUrl || 'Not set', onPress: text('epgUrl', 'XMLTV guide URL (optional)', 'https://example.com/guide.xml') },
+          {
+            id: 'tmdb', label: 'TMDB API key (optional)', hint: 'Used to find programme artwork (movies and TV) before falling back to TVMaze. Get a free key at themoviedb.org.',
+            value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: text('tmdbKey', 'TMDB API key (leave empty to use TVMaze only)', 'API key or read access token'),
+          },
+          { id: 'reload', label: 'Refresh now', hint: 'Download the playlist and guide again.', value: live.kind === 'busy' ? live.message ?? 'Working…' : 'Press OK', onPress: () => { app.refreshLive(); } },
+          { id: 'live-status', label: 'Status', value: live.message ?? 'Nothing loaded', tone: live.kind === 'ok' ? 'ok' : live.kind === 'error' ? 'error' : undefined, info: true },
+          { id: 'refresh', label: 'Refresh playlist', value: settings.refresh, onPress: cycle('refresh', ['Manual', 'Daily', 'Weekly']) },
+          { id: 'group', label: 'Group channels by', hint: 'If set to playlist group, channels use the group-title tag from your M3U file.', value: settings.groupBy, onPress: cycle('groupBy', ['Playlist group', 'Channel number']) },
+          { id: 'resume', label: 'Resume last channel', hint: 'On startup, play the last channel you watched in the preview window. Press Back to make it full screen.', value: settings.resumeLast, onPress: cycle('resumeLast', ['On', 'Off']) },
+          { id: 'hide', label: 'Hide empty channels', hint: 'Hide channels with no guide data once a guide is loaded.', value: settings.hideEmpty, onPress: cycle('hideEmpty', ['On', 'Off']) },
+        ];
+      case 'playback':
+        return [
+          { id: 'direct', label: 'Prefer direct play', hint: 'Play the original file when the device can decode it. Falls back to server transcoding automatically.', value: settings.directPlay, onPress: cycle('directPlay', ['On', 'Off']) },
+          { id: 'quality', label: 'Transcode quality', hint: 'Bitrate limit used when the server has to transcode.', value: settings.maxQuality, onPress: cycle('maxQuality', ['Auto', '1080p', '720p']) },
+        ];
+      case 'display':
+        return [
+          { id: 'clock', label: 'Show clock', value: settings.showClock, onPress: cycle('showClock', ['On', 'Off']) },
+          { id: 'hero', label: 'Home hero', hint: 'Mixed picks a random Jellyfin title or a programme that is on now.', value: settings.heroSource, onPress: cycle('heroSource', ['Mixed', 'Jellyfin', 'On Now']) },
+        ];
+      default:
+        return [
+          { id: 'ver', label: 'Version', value: '1.1', info: true },
+          { id: 'priv', label: 'Privacy', hint: 'Both sources stay on your device. Orbit only streams what your server and playlist provide.', value: '', info: true },
+        ];
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, settings, app.jfStatus, app.jf, app.liveStatus]);
+
+  return (
+    <>
+      <View style={{ position: 'absolute', left: 380, top: 110, width: 820, borderTopWidth: 1, borderTopColor: colors.line }}>
+        {rows.map((r) => {
+          const body = (f: boolean) => (
+            <>
+              <View style={{ gap: 6, flex: 1, paddingRight: 16 }}>
+                <T size={20} weight={f || r.hint ? 600 : 400}>{r.label}</T>
+                {r.hint ? <T size={16} weight={300} style={{ lineHeight: 22 }}>{r.hint}</T> : null}
+              </View>
+              <T size={19} weight={f ? 600 : 300} color={r.tone === 'error' ? '#ffb4b4' : r.tone === 'ok' ? '#9af0c0' : f ? '#fff' : colors.textSoft} style={{ maxWidth: 380, textAlign: 'right' }} numberOfLines={2} ellipsizeMode="middle">{r.value}</T>
+              {f && <Glow />}
+            </>
+          );
+          const base = { minHeight: r.hint ? 84 : 56, paddingHorizontal: 18, paddingVertical: r.hint ? 12 : 0, flexDirection: 'row' as const, alignItems: 'center' as const, borderWidth: 1, borderColor: 'transparent', borderBottomColor: colors.line };
+          return r.info ? (
+            <View key={r.id} style={base}>{body(false)}</View>
+          ) : (
+            <Focusable key={r.id} onPress={r.onPress} style={base} focusedStyle={{ backgroundColor: 'rgba(8,36,160,0.55)', borderColor: '#8fb0ff' }}>
+              {body}
+            </Focusable>
+          );
+        })}
+      </View>
+      {editing && <EditModal {...editing} onCancel={() => setEditing(null)} />}
+    </>
+  );
+}

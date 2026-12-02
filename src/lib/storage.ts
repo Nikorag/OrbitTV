@@ -1,0 +1,95 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File, Paths } from 'expo-file-system';
+import type { JfSession } from './jellyfin';
+import type { EpgData } from './xmltv';
+import type { LiveChannel } from './m3u';
+
+export type Settings = {
+  jfUrl: string;
+  jfUser: string;
+  m3uUrl: string;
+  epgUrl: string;
+  /** Optional TMDB API key (v3 key or v4 read token) for programme artwork. */
+  tmdbKey: string;
+  refresh: 'Manual' | 'Daily' | 'Weekly';
+  groupBy: 'Playlist group' | 'Channel number';
+  hideEmpty: 'On' | 'Off';
+  directPlay: 'On' | 'Off';
+  maxQuality: 'Auto' | '1080p' | '720p';
+  showClock: 'On' | 'Off';
+  /** Start the last watched channel in the preview window when the app opens. */
+  resumeLast: 'On' | 'Off';
+  /** What the Home hero shows. */
+  heroSource: 'Mixed' | 'Jellyfin' | 'On Now';
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  jfUrl: '',
+  jfUser: '',
+  m3uUrl: '',
+  epgUrl: '',
+  tmdbKey: '',
+  refresh: 'Daily',
+  groupBy: 'Playlist group',
+  hideEmpty: 'On',
+  directPlay: 'On',
+  maxQuality: 'Auto',
+  showClock: 'On',
+  resumeLast: 'Off',
+  heroSource: 'Mixed',
+};
+
+const K = { settings: 'orbit.settings', session: 'orbit.session', favs: 'orbit.favourites', device: 'orbit.deviceId' };
+
+async function getJson<T>(key: string): Promise<T | null> {
+  try {
+    const v = await AsyncStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const loadSettings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...(await getJson<Partial<Settings>>(K.settings)) });
+export const loadLastChannel = () => AsyncStorage.getItem('orbit.lastChannel').catch(() => null);
+export const saveLastChannel = (id: string) => AsyncStorage.setItem('orbit.lastChannel', id).catch(() => {});
+
+export const saveSettings = (s: Settings) => AsyncStorage.setItem(K.settings, JSON.stringify(s));
+
+export const loadSession = () => getJson<JfSession>(K.session);
+export const saveSession = (s: JfSession | null) => (s ? AsyncStorage.setItem(K.session, JSON.stringify(s)) : AsyncStorage.removeItem(K.session));
+
+export const loadFavourites = async () => (await getJson<string[]>(K.favs)) ?? [];
+export const saveFavourites = (ids: string[]) => AsyncStorage.setItem(K.favs, JSON.stringify(ids));
+
+export async function deviceId(): Promise<string> {
+  const existing = await AsyncStorage.getItem(K.device);
+  if (existing) return existing;
+  const id = 'orbit-' + Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  await AsyncStorage.setItem(K.device, id);
+  return id;
+}
+
+// Parsed playlist + guide are too big for AsyncStorage; keep them as a file in the cache dir.
+export type LiveCache = { channels: LiveChannel[]; epg: EpgData | null; m3uUrl: string; epgUrl: string; fetchedAt: number };
+const cacheFile = () => new File(Paths.cache, 'orbit-live.json');
+
+export async function loadLiveCache(): Promise<LiveCache | null> {
+  try {
+    const f = cacheFile();
+    if (!f.exists) return null;
+    return JSON.parse(await f.text()) as LiveCache;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLiveCache(c: LiveCache) {
+  try {
+    const f = cacheFile();
+    if (!f.exists) f.create();
+    await f.write(JSON.stringify(c));
+  } catch {
+    /* cache is best-effort */
+  }
+}

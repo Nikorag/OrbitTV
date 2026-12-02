@@ -1,0 +1,211 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { dbg } from '../lib/dbg';
+import { DEFAULT_SETTINGS, deviceId, loadFavourites, loadLiveCache, loadSession, loadSettings, saveFavourites, saveLiveCache, saveSession, saveSettings, Settings } from '../lib/storage';
+import { JellyfinClient, JfError, JfItem, JfSession, signIn } from '../lib/jellyfin';
+import { LiveChannel, parseM3U } from '../lib/m3u';
+import { EpgData, EpgProgramme, fetchText, parseXmltv } from '../lib/xmltv';
+
+export type Status = { kind: 'idle' | 'busy' | 'ok' | 'error'; message?: string };
+
+export type HomeData = { resume: JfItem[]; latestMovies: JfItem[]; latestShows: JfItem[] };
+
+type Ctx = {
+  ready: boolean;
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+
+  jf: JellyfinClient | null;
+  jfStatus: Status;
+  connectJellyfin: (password: string) => Promise<void>;
+  disconnectJellyfin: () => void;
+  home: HomeData | null;
+  homeError: string | null;
+  reloadHome: () => void;
+
+  channels: LiveChannel[];
+  epg: EpgData | null;
+  liveStatus: Status;
+  refreshLive: () => Promise<void>;
+  /** Programmes for a channel (matched by tvg-id, then display-name). */
+  programmesFor: (c: LiveChannel) => EpgProgramme[];
+
+  favourites: string[];
+  toggleFavourite: (id: string) => void;
+};
+
+const AppCtx = createContext<Ctx | null>(null);
+export const useApp = () => {
+  const c = useContext(AppCtx);
+  if (!c) throw new Error('useApp outside provider');
+  return c;
+};
+
+const DAY = 24 * 3600 * 1000;
+const intervalMs = (r: Settings['refresh']) => (r === 'Daily' ? DAY : r === 'Weekly' ? 7 * DAY : Infinity);
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [session, setSession] = useState<JfSession | null>(null);
+  const [jfStatus, setJfStatus] = useState<Status>({ kind: 'idle' });
+  const [home, setHome] = useState<HomeData | null>(null);
+  const [homeError, setHomeError] = useState<string | null>(null);
+  const [channels, setChannels] = useState<LiveChannel[]>([]);
+  const [epg, setEpg] = useState<EpgData | null>(null);
+  const [liveStatus, setLiveStatus] = useState<Status>({ kind: 'idle' });
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const jf = useMemo(() => (session ? new JellyfinClient(session) : null), [session]);
+
+  // ---- boot -----------------------------------------------------------
+  useEffect(() => {
+    (async () => {
+      dbg('boot: loading settings/session/favourites/cache');
+      const [s, sess, favs, cache] = await Promise.all([loadSettings(), loadSession(), loadFavourites(), loadLiveCache()]);
+      dbg(`boot: loaded; cache=${cache ? `${cache.channels.length} channels, ${cache.epg ? Object.keys(cache.epg.byChannel).length : 0} guide channels` : 'none'}`);
+      setSettings(s);
+      settingsRef.current = s;
+      setSession(sess);
+      setFavourites(favs);
+      if (sess) setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
+      if (cache && cache.m3uUrl === s.m3uUrl) {
+        setChannels(cache.channels);
+        setEpg(cache.epg);
+        setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
+      }
+      setReady(true);
+      // refresh in the background when stale
+      if (s.m3uUrl) {
+        const stale = !cache || cache.m3uUrl !== s.m3uUrl || cache.epgUrl !== s.epgUrl || Date.now() - cache.fetchedAt > intervalMs(s.refresh);
+        dbg(`boot: stale=${stale}`);
+        if (stale) refreshLive().catch(() => {});
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  // ---- Jellyfin -------------------------------------------------------
+  const loadHome = useCallback(async (client: JellyfinClient) => {
+    try {
+      setHomeError(null);
+      const [resume, latestMovies, latestShows] = await Promise.all([client.resume(), client.latest('Movie'), client.latest('Series')]);
+      setHome({ resume, latestMovies, latestShows });
+    } catch (e) {
+      if (e instanceof JfError && e.status === 401) {
+        setSession(null);
+        saveSession(null);
+        setJfStatus({ kind: 'error', message: 'Session expired. Sign in again.' });
+      }
+      setHomeError(msg(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (jf) loadHome(jf);
+    else setHome(null);
+  }, [jf, loadHome]);
+
+  const connectJellyfin = useCallback(async (password: string) => {
+    const { jfUrl, jfUser } = settingsRef.current;
+    if (!jfUrl || !jfUser) {
+      setJfStatus({ kind: 'error', message: 'Enter the server address and username first.' });
+      return;
+    }
+    setJfStatus({ kind: 'busy', message: 'Signing in…' });
+    try {
+      const sess = await signIn(jfUrl, jfUser, password, await deviceId());
+      await saveSession(sess);
+      setSession(sess);
+      update({ jfUrl: sess.baseUrl });
+      setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
+    } catch (e) {
+      setJfStatus({ kind: 'error', message: msg(e) });
+    }
+  }, [update]);
+
+  const disconnectJellyfin = useCallback(() => {
+    saveSession(null);
+    setSession(null);
+    setJfStatus({ kind: 'idle' });
+  }, []);
+
+  // ---- Live TV --------------------------------------------------------
+  const refreshLive = useCallback(async () => {
+    const { m3uUrl, epgUrl } = settingsRef.current;
+    if (!m3uUrl) {
+      setLiveStatus({ kind: 'error', message: 'Set a playlist URL first.' });
+      return;
+    }
+    setLiveStatus({ kind: 'busy', message: 'Loading playlist…' });
+    try {
+      dbg('refresh: playlist download');
+      const chs = parseM3U(await fetchText(m3uUrl));
+      dbg(`refresh: playlist parsed, ${chs.length} channels`);
+      if (!chs.length) throw new Error('No channels found in playlist');
+      setChannels(chs);
+      let guide: EpgData | null = null;
+      if (epgUrl) {
+        setLiveStatus({ kind: 'busy', message: `${chs.length} channels. Loading guide…` });
+        try {
+          const wanted = new Set(chs.map((c) => c.tvgId).filter((x): x is string => !!x));
+          const now = Date.now();
+          dbg('refresh: guide download');
+          const xml = await fetchText(epgUrl);
+          dbg(`refresh: guide downloaded, ${(xml.length / 1e6).toFixed(1)} MB; parsing`);
+          guide = await parseXmltv(xml, {
+            from: now - 3 * 3600 * 1000,
+            until: now + 36 * 3600 * 1000,
+            // without tvg-ids we have to keep everything and match by name
+            wanted: wanted.size === chs.length ? wanted : undefined,
+          });
+        } catch (e) {
+          setLiveStatus({ kind: 'error', message: `${chs.length} channels loaded. Guide failed: ${msg(e)}` });
+        }
+      }
+      dbg('refresh: guide parsed');
+      setEpg(guide);
+      await saveLiveCache({ channels: chs, epg: guide, m3uUrl, epgUrl, fetchedAt: Date.now() });
+      dbg('refresh: saved');
+      setLiveStatus((s) => (s.kind === 'error' ? s : { kind: 'ok', message: `${chs.length} channels${guide ? `, ${Object.keys(guide.byChannel).length} with guide data` : ''}` }));
+    } catch (e) {
+      setLiveStatus({ kind: 'error', message: msg(e) });
+    }
+  }, []);
+
+  const programmesFor = useCallback(
+    (c: LiveChannel): EpgProgramme[] => {
+      if (!epg) return [];
+      const id = (c.tvgId && epg.byChannel[c.tvgId] ? c.tvgId : undefined) ?? epg.names[c.name.toLowerCase()];
+      return (id && epg.byChannel[id]) || [];
+    },
+    [epg],
+  );
+
+  // ---- favourites -----------------------------------------------------
+  const toggleFavourite = useCallback((id: string) => {
+    setFavourites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      saveFavourites(next);
+      return next;
+    });
+  }, []);
+
+  const value: Ctx = {
+    ready, settings, update,
+    jf, jfStatus, connectJellyfin, disconnectJellyfin, home, homeError, reloadHome: () => jf && loadHome(jf),
+    channels, epg, liveStatus, refreshLive, programmesFor,
+    favourites, toggleFavourite,
+  };
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
+}

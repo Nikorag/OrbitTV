@@ -1,0 +1,307 @@
+export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string };
+
+export type JfItem = {
+  Id: string;
+  Name: string;
+  Type: string; // Movie | Series | Episode | Season | ...
+  Overview?: string;
+  ProductionYear?: number;
+  RunTimeTicks?: number;
+  OfficialRating?: string;
+  Genres?: string[];
+  SeriesId?: string;
+  SeriesName?: string;
+  ParentIndexNumber?: number;
+  IndexNumber?: number;
+  ImageTags?: { Primary?: string; Thumb?: string };
+  BackdropImageTags?: string[];
+  ImageBlurHashes?: Record<string, Record<string, string>>;
+  ParentBackdropItemId?: string;
+  ParentBackdropImageTags?: string[];
+  UserData?: { PlaybackPositionTicks?: number; Played?: boolean };
+  MediaSources?: { Id: string }[];
+  // Live TV recordings
+  IsSeries?: boolean;
+  IsMovie?: boolean;
+  EpisodeTitle?: string;
+  Status?: string; // Recording status, e.g. InProgress / Completed
+  ChannelName?: string;
+  StartDate?: string;
+  EndDate?: string;
+  SeriesTimerId?: string;
+  Path?: string;
+};
+
+export type JfLiveChannel = { Id: string; Name: string; Number?: string; ChannelNumber?: string };
+export type JfProgram = { Id: string; ChannelId: string; Name: string; StartDate: string; EndDate: string; IsSeries?: boolean; TimerId?: string; SeriesTimerId?: string };
+export type JfTimer = { Id: string; ProgramId?: string; ChannelId?: string; ChannelName?: string; Name: string; StartDate: string; EndDate: string; SeriesTimerId?: string; Status?: string };
+export type JfSeriesTimer = { Id: string; Name: string; ChannelName?: string; RecordAnyChannel?: boolean; RecordNewOnly?: boolean; Days?: string[] };
+
+export type JfView = { Id: string; Name: string; CollectionType?: string };
+
+export const TICKS = 10_000_000;
+const CLIENT = 'Orbit TV';
+const VERSION = '1.0.0';
+
+export function normalizeUrl(input: string): string {
+  let u = input.trim().replace(/\/+$/, '');
+  if (u && !/^https?:\/\//i.test(u)) u = `http://${u}`;
+  return u;
+}
+
+function authHeader(deviceId: string, token?: string) {
+  const parts = [`Client="${CLIENT}"`, `Device="Android TV"`, `DeviceId="${deviceId}"`, `Version="${VERSION}"`];
+  if (token) parts.push(`Token="${token}"`);
+  return `MediaBrowser ${parts.join(', ')}`;
+}
+
+async function request<T>(baseUrl: string, path: string, deviceId: string, token: string | undefined, init?: RequestInit): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const res = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      signal: ctl.signal,
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        Authorization: authHeader(deviceId, token),
+        ...(init?.headers ?? {}),
+      },
+    });
+    if (res.status === 401) throw new JfError('Not authorised', 401);
+    if (!res.ok) throw new JfError(`Server returned ${res.status}`, res.status);
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  } catch (e) {
+    if (e instanceof JfError) throw e;
+    if ((e as Error).name === 'AbortError') throw new JfError('Server did not respond');
+    throw new JfError('Cannot reach server. Check the address.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export class JfError extends Error {
+  constructor(message: string, public status?: number) {
+    super(message);
+  }
+}
+
+export async function signIn(baseUrl: string, username: string, password: string, deviceId: string): Promise<JfSession> {
+  const base = normalizeUrl(baseUrl);
+  try {
+    const r = await request<{ AccessToken: string; User: { Id: string; Name: string } }>(
+      base, '/Users/AuthenticateByName', deviceId, undefined,
+      { method: 'POST', body: JSON.stringify({ Username: username, Pw: password }) },
+    );
+    return { baseUrl: base, token: r.AccessToken, userId: r.User.Id, userName: r.User.Name, deviceId };
+  } catch (e) {
+    if (e instanceof JfError && e.status === 401) throw new JfError('Wrong username or password', 401);
+    throw e;
+  }
+}
+
+export class JellyfinClient {
+  constructor(public s: JfSession) {}
+
+  private get<T>(path: string) {
+    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token);
+  }
+  private postJson<T>(path: string, body: unknown) {
+    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) });
+  }
+  private post(path: string, body: unknown) {
+    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  private del(path: string) {
+    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'DELETE' });
+  }
+
+  // ---- Live TV: recordings and timers -----------------------------------
+
+  async liveChannels(): Promise<JfLiveChannel[]> {
+    const r = await this.get<{ Items: JfLiveChannel[] }>(`/LiveTv/Channels?userId=${this.s.userId}&Limit=5000&AddCurrentProgram=false`);
+    return r.Items;
+  }
+
+  /** Guide entries on one Jellyfin channel overlapping [fromMs, toMs]. */
+  async livePrograms(channelId: string, fromMs: number, toMs: number): Promise<JfProgram[]> {
+    const r = await this.postJson<{ Items: JfProgram[] }>('/LiveTv/Programs', {
+      ChannelIds: [channelId],
+      UserId: this.s.userId,
+      MinEndDate: new Date(fromMs).toISOString(),
+      MaxStartDate: new Date(toMs).toISOString(),
+      EnableTotalRecordCount: false,
+    });
+    return r.Items;
+  }
+
+  /** Record one programme (uses the server's default timer settings for it). */
+  async recordProgram(programId: string): Promise<void> {
+    const d = await this.get<Record<string, unknown>>(`/LiveTv/Timers/Defaults?programId=${programId}`);
+    await this.post('/LiveTv/Timers', d);
+  }
+
+  /** Record every episode of the programme's series. */
+  async recordSeries(programId: string): Promise<void> {
+    const d = await this.get<Record<string, unknown>>(`/LiveTv/SeriesTimers/Defaults?programId=${programId}`);
+    await this.post('/LiveTv/SeriesTimers', d);
+  }
+
+  async timers(): Promise<JfTimer[]> {
+    return (await this.get<{ Items: JfTimer[] }>('/LiveTv/Timers')).Items;
+  }
+  async seriesTimers(): Promise<JfSeriesTimer[]> {
+    return (await this.get<{ Items: JfSeriesTimer[] }>('/LiveTv/SeriesTimers')).Items;
+  }
+  cancelTimer(id: string) {
+    return this.del(`/LiveTv/Timers/${id}`);
+  }
+  cancelSeriesTimer(id: string) {
+    return this.del(`/LiveTv/SeriesTimers/${id}`);
+  }
+
+  /** Finished and in-progress recordings. */
+  async recordings(): Promise<JfItem[]> {
+    const r = await this.get<{ Items: JfItem[] }>(
+      `/LiveTv/Recordings?userId=${this.s.userId}&EnableImages=true&Fields=${JellyfinClient.FIELDS},Path`,
+    );
+    return r.Items;
+  }
+
+  private static FIELDS = 'Overview,Genres,ProductionYear,OfficialRating,RunTimeTicks,ParentBackdropImageTags,ParentBackdropItemId';
+
+  async views(): Promise<JfView[]> {
+    const r = await this.get<{ Items: JfView[] }>(`/Users/${this.s.userId}/Views`);
+    return r.Items;
+  }
+
+  async resume(limit = 12): Promise<JfItem[]> {
+    const r = await this.get<{ Items: JfItem[] }>(
+      `/Users/${this.s.userId}/Items/Resume?Limit=${limit}&MediaTypes=Video&Fields=${JellyfinClient.FIELDS}`,
+    );
+    return r.Items;
+  }
+
+  /** Recently added items. `types` e.g. "Movie" or "Movie,Series". */
+  async latest(types: string, limit = 16): Promise<JfItem[]> {
+    return this.get<JfItem[]>(
+      `/Users/${this.s.userId}/Items/Latest?Limit=${limit}&IncludeItemTypes=${types}&Fields=${JellyfinClient.FIELDS}`,
+    );
+  }
+
+  async library(opts: { types: string; maxRating?: string; limit?: number }): Promise<JfItem[]> {
+    const q = [
+      `Recursive=true`,
+      `IncludeItemTypes=${opts.types}`,
+      `SortBy=SortName`,
+      `SortOrder=Ascending`,
+      `Limit=${opts.limit ?? 200}`,
+      `Fields=${JellyfinClient.FIELDS}`,
+      opts.maxRating ? `MaxOfficialRating=${encodeURIComponent(opts.maxRating)}` : '',
+    ].filter(Boolean);
+    const r = await this.get<{ Items: JfItem[] }>(`/Users/${this.s.userId}/Items?${q.join('&')}`);
+    return r.Items;
+  }
+
+  /** Movies and series whose name matches `term`. */
+  async search(term: string, limit = 30): Promise<JfItem[]> {
+    const q = [
+      `Recursive=true`,
+      `IncludeItemTypes=Movie,Series`,
+      `SearchTerm=${encodeURIComponent(term)}`,
+      `SortBy=SortName`,
+      `Limit=${limit}`,
+      `Fields=${JellyfinClient.FIELDS}`,
+    ];
+    const r = await this.get<{ Items: JfItem[] }>(`/Users/${this.s.userId}/Items?${q.join('&')}`);
+    return r.Items;
+  }
+
+  async item(id: string): Promise<JfItem> {
+    return this.get<JfItem>(`/Users/${this.s.userId}/Items/${id}`);
+  }
+
+  async episodes(seriesId: string): Promise<JfItem[]> {
+    const r = await this.get<{ Items: JfItem[] }>(
+      `/Shows/${seriesId}/Episodes?UserId=${this.s.userId}&Fields=Overview,RunTimeTicks`,
+    );
+    return r.Items;
+  }
+
+  // ---- images ---------------------------------------------------------
+
+  poster(it: JfItem, width = 400): string | undefined {
+    const tag = it.ImageTags?.Primary;
+    return tag ? `${this.s.baseUrl}/Items/${it.Id}/Images/Primary?maxWidth=${width}&tag=${tag}` : undefined;
+  }
+
+  /** 16:9 art: Thumb/Backdrop, falling back to the parent's backdrop (episodes) or the poster. */
+  landscape(it: JfItem, width = 640): string | undefined {
+    const b = this.s.baseUrl;
+    if (it.ImageTags?.Thumb) return `${b}/Items/${it.Id}/Images/Thumb?maxWidth=${width}&tag=${it.ImageTags.Thumb}`;
+    if (it.BackdropImageTags?.[0]) return `${b}/Items/${it.Id}/Images/Backdrop?maxWidth=${width}&tag=${it.BackdropImageTags[0]}`;
+    if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.[0])
+      return `${b}/Items/${it.ParentBackdropItemId}/Images/Backdrop?maxWidth=${width}&tag=${it.ParentBackdropImageTags[0]}`;
+    return this.poster(it, width);
+  }
+
+  backdrop(it: JfItem, width = 1280): string | undefined {
+    const b = this.s.baseUrl;
+    if (it.BackdropImageTags?.[0]) return `${b}/Items/${it.Id}/Images/Backdrop?maxWidth=${width}&tag=${it.BackdropImageTags[0]}`;
+    if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.[0])
+      return `${b}/Items/${it.ParentBackdropItemId}/Images/Backdrop?maxWidth=${width}&tag=${it.ParentBackdropImageTags[0]}`;
+    return undefined;
+  }
+
+  // ---- playback -------------------------------------------------------
+
+  /** Original file, no transcoding. Fails on codecs the device can't decode. */
+  directUrl(id: string): string {
+    return `${this.s.baseUrl}/Videos/${id}/stream?static=true&MediaSourceId=${id}&DeviceId=${this.s.deviceId}&api_key=${this.s.token}`;
+  }
+
+  /** HLS with server-side transcoding as needed. `maxBitrate` in bits per second. */
+  /** `webSafe` limits codecs to what every browser decodes (H.264 / AAC). */
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false): string {
+    const q = [
+      `MediaSourceId=${id}`,
+      `DeviceId=${this.s.deviceId}`,
+      `PlaySessionId=${playSessionId}`,
+      `api_key=${this.s.token}`,
+      `VideoCodec=${webSafe ? 'h264' : 'h264,hevc'}`,
+      `AudioCodec=${webSafe ? 'aac,mp3' : 'aac,ac3,eac3,mp3'}`,
+      `MaxStreamingBitrate=${maxBitrate}`,
+      `TranscodingMaxAudioChannels=6`,
+      `SegmentContainer=ts`,
+      `BreakOnNonKeyFrames=true`,
+    ];
+    return `${this.s.baseUrl}/Videos/${id}/master.m3u8?${q.join('&')}`;
+  }
+
+  reportStart(id: string, sessionId: string, posTicks: number) {
+    return this.post('/Sessions/Playing', { ItemId: id, MediaSourceId: id, PlaySessionId: sessionId, PositionTicks: posTicks, CanSeek: true }).catch(() => {});
+  }
+  reportProgress(id: string, sessionId: string, posTicks: number, paused: boolean) {
+    return this.post('/Sessions/Playing/Progress', { ItemId: id, MediaSourceId: id, PlaySessionId: sessionId, PositionTicks: posTicks, IsPaused: paused }).catch(() => {});
+  }
+  reportStopped(id: string, sessionId: string, posTicks: number) {
+    return this.post('/Sessions/Playing/Stopped', { ItemId: id, MediaSourceId: id, PlaySessionId: sessionId, PositionTicks: posTicks }).catch(() => {});
+  }
+}
+
+export function runtimeLabel(ticks?: number): string {
+  if (!ticks) return '';
+  const min = Math.round(ticks / TICKS / 60);
+  return min >= 60 ? `${Math.floor(min / 60)}h ${(min % 60).toString().padStart(2, '0')}m` : `${min}m`;
+}
+
+export function itemTitle(it: JfItem): string {
+  if (it.Type === 'Episode') {
+    const se = it.ParentIndexNumber != null && it.IndexNumber != null ? `S${it.ParentIndexNumber} E${it.IndexNumber} · ` : '';
+    return `${se}${it.Name}`;
+  }
+  return it.Name;
+}

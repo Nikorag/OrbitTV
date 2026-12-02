@@ -1,0 +1,155 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { T } from '../components/T';
+import { Art } from '../components/Art';
+import { Focusable } from '../components/Focusable';
+import { Tile } from '../components/Tile';
+import { Empty } from '../components/Empty';
+import { useApp } from '../state/AppState';
+import { gradFor } from '../data';
+import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
+import { colors } from '../theme';
+
+type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void };
+
+function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; onFocusChange?: (f: boolean) => void }) {
+  return (
+    <Focusable
+      onPress={onPress}
+      hasTVPreferredFocus={preferred}
+      onFocusChange={onFocusChange}
+      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
+      focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
+    >
+      <T size={19} weight={500}>{label}</T>
+    </Focusable>
+  );
+}
+
+export function DetailScreen({ id, onPlay }: Props) {
+  const { jf } = useApp();
+  const [item, setItem] = useState<JfItem | null>(null);
+  const [episodes, setEpisodes] = useState<JfItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [season, setSeason] = useState<number | null>(null);
+  const scroller = useRef<any>(null);
+  const epsY = useRef(0);
+  // Bring the episode strip fully into view when it takes focus; return to the top for the buttons.
+  const scrollToEpisodes = () => scroller.current?.scrollTo({ y: Math.max(0, epsY.current - 70), animated: true });
+  const scrollToTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
+
+  useEffect(() => {
+    if (!jf) return;
+    let alive = true;
+    setItem(null);
+    setEpisodes([]);
+    (async () => {
+      try {
+        const it = await jf.item(id);
+        if (!alive) return;
+        setItem(it);
+        const seriesId = it.Type === 'Series' ? it.Id : it.Type === 'Episode' ? it.SeriesId : undefined;
+        if (seriesId) {
+          const eps = await jf.episodes(seriesId);
+          if (alive) setEpisodes(eps);
+        }
+      } catch (e) {
+        if (alive) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [jf, id]);
+
+  // Series tabs: episodes grouped by season number; specials (season 0 / none) go under "Other".
+  const seasons = useMemo(() => {
+    const m = new Map<number, JfItem[]>();
+    for (const e of episodes) {
+      const n = e.ParentIndexNumber ?? 0;
+      (m.get(n) ?? m.set(n, []).get(n)!).push(e);
+    }
+    const keys = [...m.keys()].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+    return keys.map((k) => ({ n: k, label: k === 0 ? 'Other' : `Series ${k}`, eps: m.get(k)! }));
+  }, [episodes]);
+
+  if (!jf) return <Empty title="Not signed in" body="Sign in to Jellyfin in Sources." />;
+  if (error) return <Empty title="Could not load" body={error} />;
+  if (!item) return <Empty title="Loading…" body="" />;
+
+  const isSeries = item.Type === 'Series';
+  // For a series, "Play" resumes the first unfinished episode.
+  const target = isSeries ? episodes.find((e) => !e.UserData?.Played) ?? episodes[0] : item;
+  const pos = target?.UserData?.PlaybackPositionTicks ?? 0;
+  const resumable = pos > 30 * TICKS;
+  const art = jf.backdrop(item, 1280) ?? jf.landscape(item, 1280);
+  const meta = [item.ProductionYear, item.OfficialRating, runtimeLabel(item.RunTimeTicks), item.Genres?.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+
+  return (
+    <ScrollView ref={scroller} style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
+      <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
+        <Art uri={art} colors={gradFor(item.Name)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={['rgba(11,54,212,0.1)', '#0b36d4']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>
+          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{(item.Type === 'Series' ? 'TV SHOW' : item.Type).toUpperCase()}</T>
+          <T size={46} weight={600} numberOfLines={2}>{itemTitle(item)}</T>
+          {item.SeriesName && item.Type === 'Episode' ? <T size={18} color={colors.textSoft}>{item.SeriesName}</T> : null}
+          <T size={18} color={colors.textSoft}>{meta}</T>
+        </View>
+      </View>
+
+      <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {target && (
+            <Btn
+              preferred
+              onFocusChange={(f) => f && scrollToTop()}
+              label={resumable ? `Resume from ${Math.floor(pos / TICKS / 60)}m` : isSeries ? `Play ${itemTitle(target)}` : 'Play'}
+              onPress={() => onPlay(target, resumable ? pos : 0)}
+            />
+          )}
+          {target && resumable && <Btn label="Start over" onFocusChange={(f) => f && scrollToTop()} onPress={() => onPlay(target, 0)} />}
+        </View>
+        {item.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={5}>{item.Overview}</T> : null}
+      </View>
+
+      {episodes.length > 0 && (() => {
+        const firstUnplayed = episodes.find((e) => !e.UserData?.Played) ?? episodes[0];
+        const wanted = season ?? firstUnplayed?.ParentIndexNumber ?? 0;
+        const cur = seasons.find((x) => x.n === wanted) ?? seasons[0];
+        return (
+          <View onLayout={(e) => { epsY.current = e.nativeEvent.layout.y; }}>
+            <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentContainerStyle={{ paddingHorizontal: 36, gap: 8, height: 64, alignItems: 'center' }}>
+              {seasons.map((x) => {
+                const on = x.n === cur.n;
+                return (
+                  <Focusable
+                    key={x.n}
+                    onFocusChange={(f) => { if (f) { setSeason(x.n); scrollToEpisodes(); } }}
+                    onPress={() => setSeason(x.n)}
+                    style={{ height: 48, minWidth: 130, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
+                    focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
+                  >
+                    <T size={21} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{x.label}</T>
+                  </Focusable>
+                );
+              })}
+            </ScrollView>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
+              {cur.eps.map((e) => {
+                const p = e.UserData?.PlaybackPositionTicks ?? 0;
+                const code = `S${e.ParentIndexNumber ?? 0}:E${e.IndexNumber ?? '?'}`;
+                return (
+                  <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => f && scrollToEpisodes()} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} />
+                );
+              })}
+            </ScrollView>
+          </View>
+        );
+      })()}
+      <View style={{ height: 24 }} />
+    </ScrollView>
+  );
+}
