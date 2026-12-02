@@ -1,4 +1,4 @@
-export type MenuKey = 'home' | 'guide' | 'favourites' | 'movies' | 'shows' | 'kids' | 'recordings' | 'search' | 'sources' | 'quit';
+export type MenuKey = 'home' | 'guide' | 'favourites' | 'movies' | 'shows' | 'recordings' | 'search' | 'sources' | 'quit';
 export type Grad = readonly [string, string];
 
 const PALETTE: Grad[] = [

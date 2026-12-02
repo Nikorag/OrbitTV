@@ -1,32 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList, ScrollView, View } from 'react-native';
+import { BackHandler, FlatList, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Art } from '../components/Art';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
+import { RecTile } from '../components/RecTile';
+import { RecordingPage, ScheduledPage, ShowPage } from './RecordingPages';
+import { Group, latestFirst, when } from '../lib/recordingsView';
 import { Empty } from '../components/Empty';
-import { Focusable } from '../components/Focusable';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import { prefetchPosters } from '../lib/library';
 import { useTitleArt } from '../lib/artwork';
-import type { JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
+import { runtimeLabel, TICKS } from '../lib/jellyfin';
+import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 
-const COLS = 5;
-const CARD_W = 160;
-const CARD_H = 240;
+const TILE_W = 282; // landscape tiles, three to a row
+const TILE_H = 158;
+const HERO_H = 252;
+const RED = '#e5322d';
 
-/** Tile that uses Jellyfin's own image when there is one, otherwise looks the show up online, then falls back to a category placeholder. */
-function RecTile({ title, lookup, hint, jfUri, wide, ...rest }: Omit<React.ComponentProps<typeof Tile>, 'colors' | 'uri' | 'placeholder'> & { lookup?: string; hint?: string; jfUri?: string; wide?: boolean }) {
-  // `lookup` is the show to search for (an episode's own title is often just a date).
-  const art = useTitleArt(jfUri ? undefined : lookup ?? title, hint, wide);
-  return <Tile {...rest} title={title} colors={gradFor(title)} uri={jfUri ?? art.uri} placeholder={jfUri ? undefined : art.placeholder} />;
-}
-
-type Group = { key: string; title: string; items: JfItem[]; series: boolean };
-type View_ = { kind: 'group'; group: Group } | { kind: 'scheduled' } | null;
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+type View_ = { kind: 'show'; key: string } | { kind: 'rec'; id: string } | { kind: 'scheduled' } | null;
 
 /** "EastEnders 2026_11_17_20_00_00" / "EastEnders - 2026-11-17" -> "EastEnders"; a bare date gives "". */
 function stripDate(text: string): string {
@@ -53,8 +48,115 @@ function showOf(it: JfItem, timerNames: Map<string, string>): string | null {
   return null;
 }
 
+
+/** What the banner above the tiles shows for whichever tile has the cursor. */
+type HeroInfo = {
+  label: string;
+  title: string;
+  sub?: string;
+  meta?: string;
+  overview?: string;
+  lines?: string[];
+  recording?: boolean;
+  progress?: number;
+  jfUri?: string;
+  lookup?: string;
+  hint?: string;
+};
+
+function heroForItem(it: JfItem, jf: JellyfinClient, show?: string): HeroInfo {
+  const p = it.UserData?.PlaybackPositionTicks ?? 0;
+  const title = show ?? it.Name;
+  const ep = show ? it.EpisodeTitle ?? (it.Name !== show ? it.Name : undefined) : it.EpisodeTitle;
+  return {
+    label: show ? 'RECORDED' : it.IsMovie ? 'FILM' : 'RECORDED',
+    title,
+    sub: [ep, it.ChannelName].filter(Boolean).join(' · ') || undefined,
+    meta: [it.StartDate ? when(it.StartDate) : '', runtimeLabel(it.RunTimeTicks), it.OfficialRating, it.UserData?.Played ? 'Watched' : ''].filter(Boolean).join(' · '),
+    overview: it.Overview,
+    recording: it.Status === 'InProgress',
+    progress: it.RunTimeTicks && p > 30 * TICKS ? p / it.RunTimeTicks : undefined,
+    jfUri: jf.landscape(it, 800),
+    lookup: show,
+    hint: `${show ?? ''} ${it.ChannelName ?? ''}`,
+  };
+}
+
+function heroForGroup(g: Group, jf: JellyfinClient): HeroInfo {
+  const latest = [...g.items].sort(latestFirst)[0];
+  if (!g.series) return heroForItem(latest, jf);
+  const h = heroForItem(latest, jf, g.title);
+  const unwatched = g.items.filter((i) => !i.UserData?.Played).length;
+  return {
+    ...h,
+    label: `SERIES · ${g.items.length} RECORDING${g.items.length === 1 ? '' : 'S'}`,
+    sub: ['Latest', h.sub].filter(Boolean).join(': '),
+    meta: [latest.StartDate ? when(latest.StartDate) : '', unwatched ? `${unwatched} unwatched` : 'All watched'].filter(Boolean).join(' · '),
+    progress: undefined,
+  };
+}
+
+function RecHeroArt({ info }: { info: HeroInfo }) {
+  const art = useTitleArt(info.jfUri ? undefined : info.lookup ?? info.title, info.hint, true);
+  return <Art uri={info.jfUri ?? art.uri} placeholder={info.jfUri ? undefined : art.placeholder} colors={gradFor(info.title)} style={{ position: 'absolute', right: 0, top: 0, width: 560, height: HERO_H }} />;
+}
+
+/** Banner across the top: artwork fading in from the right, details of the selected recording on the left. */
+function RecHero({ info }: { info: HeroInfo | null }) {
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H, overflow: 'hidden' }}>
+      {info && <RecHeroArt info={info} />}
+      <LinearGradient colors={['#0b36d4', '#0b36d4', 'rgba(11,54,212,0)']} locations={[0, 0.42, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H }} />
+      <LinearGradient colors={['rgba(11,54,212,0)', 'rgba(11,54,212,0.9)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 50 }} />
+      {info && (
+        <View style={{ position: 'absolute', left: 24, top: 28, width: 470, gap: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{info.label}</T>
+            {info.recording && <View style={{ backgroundColor: RED, paddingHorizontal: 8, paddingVertical: 1 }}><T size={13} weight={600}>RECORDING NOW</T></View>}
+          </View>
+          <T size={36} weight={600} numberOfLines={1}>{info.title}</T>
+          {info.sub ? <T size={19} weight={500} color="#eef3ff" numberOfLines={1}>{info.sub}</T> : null}
+          {info.meta ? <T size={16} weight={300} color={colors.textSoft} numberOfLines={1}>{info.meta}</T> : null}
+          {info.overview ? <T size={17} weight={300} color="#eef3ff" numberOfLines={3} style={{ lineHeight: 24, marginTop: 4 }}>{info.overview}</T> : null}
+          {info.lines?.map((l, i) => <T key={i} size={17} weight={300} color="#eef3ff" numberOfLines={1}>{l}</T>)}
+          {info.progress != null && (
+            <View style={{ width: 300, height: 4, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.3)' }}>
+              <View style={{ width: `${Math.round(info.progress * 100)}%`, height: 4, backgroundColor: '#8ad4ff' }} />
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+type Cell = { kind: 'scheduled' } | { kind: 'group'; g: Group };
+
+/** The hero plus a three-across grid of landscape tiles. Used for the list of shows and for one show's episodes. */
+function TileGrid<I>({ data, keyOf, hero, renderTile, header }: { data: I[]; keyOf: (i: I) => string; hero: (i: I) => HeroInfo; renderTile: (i: I, onFocus: () => void) => React.ReactElement; header?: React.ReactNode }) {
+  const [sel, setSel] = useState<HeroInfo | null>(() => (data[0] ? hero(data[0]) : null));
+  return (
+    <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>
+      <RecHero info={sel} />
+      {header}
+      <FlatList
+        style={{ position: 'absolute', left: 0, top: HERO_H, width: 912, height: 720 - HERO_H }}
+        data={data}
+        numColumns={3}
+        keyExtractor={keyOf}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 30, paddingTop: 12, paddingHorizontal: 12 }}
+        columnWrapperStyle={{ gap: 16, marginBottom: 16 }}
+        initialNumToRender={9}
+        windowSize={5}
+        renderItem={({ item }) => renderTile(item, () => setSel(hero(item)))}
+      />
+    </View>
+  );
+}
+
 /** Recordings made by Jellyfin Live TV, grouped by show (or listed individually for films), plus what is scheduled. */
-export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id: string) => void; onPlay: (item: JfItem, resumeTicks: number) => void; onGoSources: () => void }) {
+export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string) => void; onPlay: (item: JfItem, resumeTicks: number) => void; onGoSources: () => void }) {
   const { jf } = useApp();
   const [items, setItems] = useState<JfItem[] | null>(null);
   const [timers, setTimers] = useState<JfTimer[]>([]);
@@ -67,7 +169,6 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
     try {
       const [rec, t, st] = await Promise.all([jf.recordings(), jf.timers().catch(() => []), jf.seriesTimers().catch(() => [])]);
       setItems(rec);
-      if (rec[0]) console.info('[orbit] sample recording from Jellyfin:', JSON.stringify(rec[0]));
       setTimers(t);
       setSeriesTimers(st);
       setError(null);
@@ -77,16 +178,6 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
     }
   }, [jf]);
   useEffect(() => { load(); }, [load]);
-
-  // Back leaves an opened show/schedule before leaving the screen.
-  useEffect(() => {
-    if (!view) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setView(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [view]);
 
   const groups = useMemo<Group[]>(() => {
     const m = new Map<string, Group>();
@@ -103,74 +194,50 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
     return [...m.values()].sort((a, b) => a.title.localeCompare(b.title));
   }, [items, seriesTimers]);
 
+  const recGroup = view?.kind === 'rec' ? groups.find((g) => g.items.some((i) => i.Id === view.id)) : undefined;
+
+  // Back steps out one level: recording -> its show -> the list.
+  useEffect(() => {
+    if (!view) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setView(view.kind === 'rec' && recGroup?.series ? { kind: 'show', key: recGroup.key } : null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [view, recGroup]);
+
+  // After a delete: drop it locally straight away, refresh in the background, and step back.
+  const removed = useCallback((gone: JfItem[], from: Group | undefined) => {
+    const ids = new Set(gone.map((g) => g.Id));
+    setItems((prev) => (prev ? prev.filter((i) => !ids.has(i.Id)) : prev));
+    const stillThere = from?.series && from.items.some((i) => !ids.has(i.Id));
+    setView(stillThere && from ? { kind: 'show', key: from.key } : null);
+    load();
+  }, [load]);
+
   if (!jf) return <Empty title="Recordings" body="Sign in to your Jellyfin server (with Live TV set up) to see your recordings." action="Open Sources" onAction={onGoSources} />;
   if (error) return <Empty title="Recordings" body={`Could not load recordings: ${error}`} />;
   if (!items) return <Empty title="Recordings" body="Loading…" />;
 
-  // ---- scheduled list ----------------------------------------------------
+  // ---- scheduled ------------------------------------------------------------
   if (view?.kind === 'scheduled') {
-    const rows: { id: string; title: string; sub: string; cancel: () => Promise<void> }[] = [
-      ...seriesTimers.map((s) => ({ id: `s${s.Id}`, title: s.Name, sub: `Series recording${s.ChannelName && !s.RecordAnyChannel ? ` · ${s.ChannelName}` : ''}`, cancel: () => jf.cancelSeriesTimer(s.Id) })),
-      ...timers.map((t) => ({ id: `t${t.Id}`, title: t.Name, sub: `${t.ChannelName ?? ''} · ${when(t.StartDate)}`, cancel: () => jf.cancelTimer(t.Id) })),
-    ];
-    return (
-      <ScrollView style={{ position: 'absolute', left: 356, top: 0, width: 900, height: 720 }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <T size={32} weight={500} style={{ marginTop: 26 }}>Scheduled</T>
-        <T size={17} weight={300} color={colors.textSoft} style={{ marginBottom: 12 }}>Press OK to cancel a recording. Back returns.</T>
-        {rows.length === 0 && <T size={20} weight={300} color={colors.textSoft}>Nothing is scheduled.</T>}
-        {rows.map((r, i) => (
-          <Focusable
-            key={r.id}
-            hasTVPreferredFocus={i === 0}
-            onPress={async () => { try { await r.cancel(); } catch {} load(); }}
-            style={{ minHeight: 64, paddingHorizontal: 18, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent', borderBottomColor: colors.line }}
-            focusedStyle={{ backgroundColor: 'rgba(8,36,160,0.55)', borderColor: '#8fb0ff' }}
-          >
-            <T size={21} weight={600} numberOfLines={1}>{r.title}</T>
-            <T size={16} weight={300} color={colors.textSoft} numberOfLines={1}>{r.sub}</T>
-          </Focusable>
-        ))}
-      </ScrollView>
-    );
+    return <ScheduledPage jf={jf} timers={timers} seriesTimers={seriesTimers} onChanged={load} />;
   }
 
-  // ---- episodes of one show ----------------------------------------------------
-  if (view?.kind === 'group') {
-    const g = view.group;
-    const eps = [...g.items].sort((a, b) => (b.StartDate ?? '').localeCompare(a.StartDate ?? ''));
-    return (
-      <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>
-        <T size={32} weight={500} style={{ marginTop: 26, marginLeft: 12 }}>{g.title}</T>
-        <T size={17} weight={300} color={colors.textSoft} style={{ marginBottom: 8, marginLeft: 12 }}>{eps.length} recording{eps.length === 1 ? '' : 's'}</T>
-        <FlatList
-          data={eps}
-          numColumns={3}
-          keyExtractor={(i) => i.Id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 30, paddingTop: 8, paddingHorizontal: 12 }}
-          columnWrapperStyle={{ gap: 16, marginBottom: 16 }}
-          renderItem={({ item }) => {
-            const p = item.UserData?.PlaybackPositionTicks ?? 0;
-            const live = item.Status === 'InProgress';
-            return (
-              <RecTile
-                width={282}
-                height={158}
-                wide
-                title={item.EpisodeTitle ?? item.Name}
-                hint={`${g.title} ${item.ChannelName ?? ''}`}
-                lookup={g.title}
-                subtitle={item.StartDate ? when(item.StartDate) : undefined}
-                jfUri={jf.landscape(item)}
-                badge={live ? { label: 'recording', color: '#e5322d' } : undefined}
-                progress={item.RunTimeTicks && p ? p / item.RunTimeTicks : undefined}
-                onPress={() => onPlay(item, p > 30 * 10_000_000 ? p : 0)}
-              />
-            );
-          }}
-        />
-      </View>
-    );
+  // ---- one recording --------------------------------------------------------
+  if (view?.kind === 'rec') {
+    const item = items.find((i) => i.Id === view.id);
+    if (item) {
+      return <RecordingPage key={item.Id} jf={jf} item={item} show={recGroup?.series ? recGroup.title : undefined} onPlay={onPlay} onDeleted={(it) => removed([it], recGroup)} />;
+    }
+  }
+
+  // ---- a show -----------------------------------------------------------------
+  if (view?.kind === 'show') {
+    const g = groups.find((x) => x.key === view.key);
+    if (g) {
+      return <ShowPage key={g.key} jf={jf} group={g} onPlay={onPlay} onOpen={(it) => setView({ kind: 'rec', id: it.Id })} onDeletedAll={(x) => removed(x.items, x)} />;
+    }
   }
 
   // ---- grouped library -----------------------------------------------------------
@@ -178,42 +245,42 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
   if (!groups.length && !scheduledCount) {
     return <Empty title="Recordings" body="Nothing recorded yet. Open the TV guide, hold OK on a programme (or press R) and choose Record." />;
   }
-  type Cell = { kind: 'scheduled' } | { kind: 'group'; g: Group };
   const cells: Cell[] = [...(scheduledCount ? [{ kind: 'scheduled' } as Cell] : []), ...groups.map((g) => ({ kind: 'group', g }) as Cell)];
+  const upcoming = [...timers].sort((a, b) => a.StartDate.localeCompare(b.StartDate));
+  const scheduledHero = (): HeroInfo => ({
+    label: 'SCHEDULED',
+    title: 'Upcoming recordings',
+    sub: `${scheduledCount} scheduled${seriesTimers.length ? ` · ${seriesTimers.length} series` : ''}`,
+    lines: upcoming.slice(0, 3).map((t) => `${t.Name} · ${when(t.StartDate)}`),
+    lookup: undefined,
+  });
 
   return (
-    <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>
-      <T size={32} weight={500} style={{ marginTop: 26, marginBottom: 6, marginLeft: 12 }}>Recordings</T>
-      <FlatList
-        data={cells}
-        numColumns={COLS}
-        keyExtractor={(c) => (c.kind === 'scheduled' ? 'scheduled' : c.g.key)}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 30, paddingTop: 8, paddingHorizontal: 12 }}
-        columnWrapperStyle={{ gap: 14, marginBottom: 14 }}
-        initialNumToRender={15}
-        windowSize={7}
-        renderItem={({ item: c }) => {
-          if (c.kind === 'scheduled') {
-            return <Tile width={CARD_W} height={CARD_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} badge={{ label: 'timers', color: '#e5322d' }} onPress={() => setView({ kind: 'scheduled' })} />;
-          }
-          const g = c.g;
-          const first = g.items[0];
-          const recording = g.items.some((i) => i.Status === 'InProgress');
-          return (
-            <RecTile
-              width={CARD_W}
-              height={CARD_H}
-              hint={first.ChannelName}
-              title={g.title}
-              subtitle={g.series ? `${g.items.length} recording${g.items.length === 1 ? '' : 's'}` : first.ProductionYear ? String(first.ProductionYear) : 'Movie'}
-              jfUri={jf.poster(first) ?? jf.landscape(first)}
-              badge={recording ? { label: 'recording', color: '#e5322d' } : undefined}
-              onPress={() => (g.series ? setView({ kind: 'group', group: g }) : onOpen(first.Id))}
-            />
-          );
-        }}
-      />
-    </View>
+    <TileGrid
+      data={cells}
+      keyOf={(c) => (c.kind === 'scheduled' ? 'scheduled' : c.g.key)}
+      hero={(c) => (c.kind === 'scheduled' ? scheduledHero() : heroForGroup(c.g, jf))}
+      renderTile={(c, onFocus) => {
+        if (c.kind === 'scheduled') {
+          return <Tile width={TILE_W} height={TILE_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} badge={{ label: 'timers', color: RED }} onFocusChange={(f) => f && onFocus()} onPress={() => setView({ kind: 'scheduled' })} />;
+        }
+        const g = c.g;
+        const first = [...g.items].sort(latestFirst)[0];
+        return (
+          <RecTile
+            width={TILE_W}
+            height={TILE_H}
+            wide
+            hint={first.ChannelName}
+            title={g.title}
+            subtitle={g.series ? `${g.items.length} recording${g.items.length === 1 ? '' : 's'}` : first.ProductionYear ? String(first.ProductionYear) : 'Film'}
+            jfUri={jf.landscape(first)}
+            badge={g.items.some((i) => i.Status === 'InProgress') ? { label: 'recording', color: RED } : undefined}
+            onFocusChange={(f) => f && onFocus()}
+            onPress={() => setView(g.series ? { kind: 'show', key: g.key } : { kind: 'rec', id: first.Id })}
+          />
+        );
+      }}
+    />
   );
 }

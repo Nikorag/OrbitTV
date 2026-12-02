@@ -8,12 +8,11 @@ import { gradFor } from '../data';
 import type { JfItem } from '../lib/jellyfin';
 import { getLibrary, prefetchPosters } from '../lib/library';
 
-export type LibraryKind = 'movies' | 'shows' | 'kids';
+export type LibraryKind = 'movies' | 'shows';
 
 const QUERY: Record<LibraryKind, { title: string; types: string; maxRating?: string }> = {
   movies: { title: 'Movies', types: 'Movie' },
   shows: { title: 'TV shows', types: 'Series' },
-  kids: { title: 'Kids', types: 'Movie,Series', maxRating: 'PG' },
 };
 
 const COLS = 5;
@@ -49,7 +48,7 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
   }
   if (error) return <Empty title={q.title} body={`Could not load the library: ${error}`} />;
   if (!items) return <Empty title={q.title} body="Loading…" />;
-  if (!items.length) return <Empty title={q.title} body={kind === 'kids' ? 'No items rated PG or lower were found.' : 'Nothing found in this library.'} />;
+  if (!items.length) return <Empty title={q.title} body={'Nothing found in this library.'} />;
 
   return (
     <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>

@@ -29,7 +29,7 @@ Orbit is a TV app for people who already run their own media: a [Jellyfin](https
 1. **A live TV guide you can drive with a remote.** Up and Down change channel, Left and Right move through time, and the picture keeps playing in a preview window while you browse.
 2. **A proper channel overlay.** Press Select while watching to see the channel, what's on now and what's next. Up and Down flick through channels, Left and Right browse the schedule.
 3. **Recording from the guide.** Pick any future programme and record it, or record the whole series. Orbit schedules it on your Jellyfin server and marks it in the guide with a red dot (two for a series).
-4. **Your Jellyfin library.** Movies, TV shows with season tabs, kids, resume points, and your recordings grouped by show.
+4. **Your Jellyfin library.** Movies, TV shows with season tabs, resume points, and your recordings grouped by show.
 5. **A home screen that tells you what to watch.** A hero banner rotates every 10 seconds through random titles from your library and programmes that are on right now, and "Today's top picks" ranks what's on using your favourites and what has just started.
 
 It runs entirely on your own hardware: Orbit talks to your Jellyfin server and your playlist URLs directly. There is no Orbit server and no account.
@@ -70,7 +70,7 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
 - **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
 - **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
-- **Jellyfin library.** Movies, TV shows and kids, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
+- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
 - **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.

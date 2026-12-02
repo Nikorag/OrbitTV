@@ -34,7 +34,7 @@ export type JfItem = {
 
 export type JfLiveChannel = { Id: string; Name: string; Number?: string; ChannelNumber?: string };
 export type JfProgram = { Id: string; ChannelId: string; Name: string; StartDate: string; EndDate: string; IsSeries?: boolean; TimerId?: string; SeriesTimerId?: string };
-export type JfTimer = { Id: string; ProgramId?: string; ChannelId?: string; ChannelName?: string; Name: string; StartDate: string; EndDate: string; SeriesTimerId?: string; Status?: string };
+export type JfTimer = { Overview?: string; Id: string; ProgramId?: string; ChannelId?: string; ChannelName?: string; Name: string; StartDate: string; EndDate: string; SeriesTimerId?: string; Status?: string };
 export type JfSeriesTimer = { Id: string; Name: string; ChannelName?: string; RecordAnyChannel?: boolean; RecordNewOnly?: boolean; Days?: string[] };
 
 export type JfView = { Id: string; Name: string; CollectionType?: string };
@@ -161,6 +161,11 @@ export class JellyfinClient {
   }
   cancelSeriesTimer(id: string) {
     return this.del(`/LiveTv/SeriesTimers/${id}`);
+  }
+
+  /** Delete a recording (and its file) from the server. */
+  deleteRecording(id: string) {
+    return this.del(`/LiveTv/Recordings/${id}`);
   }
 
   /** Finished and in-progress recordings. */
