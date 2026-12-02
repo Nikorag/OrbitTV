@@ -158,7 +158,7 @@ function Shell() {
   else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
   else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
   else if (menu === 'sources') content = <SourcesScreen section={section} />;
-  else if (menu === 'movies' || menu === 'shows' || menu === 'kids') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
+  else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
   else content = <HomeScreen onOpen={open} onPlayChannel={playChannel} onGoSources={goSources} />;
 
   // The 16:9 stage is letterboxed in other window shapes: paint the gutters to continue the page

@@ -19,7 +19,6 @@ export const MENU: { key: MenuKey; label: string }[] = [
   { key: 'favourites', label: 'Favourites' },
   { key: 'movies', label: 'Movies' },
   { key: 'shows', label: 'TV shows' },
-  { key: 'kids', label: 'Kids' },
   { key: 'search', label: 'Search' },
   { key: 'sources', label: 'Sources' },
   { key: 'quit', label: 'Quit' },
