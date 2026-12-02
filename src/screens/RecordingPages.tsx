@@ -5,6 +5,7 @@ import { T } from '../components/T';
 import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
 import { RecTile } from '../components/RecTile';
+import { FocusStrip } from '../components/FocusStrip';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import { useTitleArt } from '../lib/artwork';
@@ -150,7 +151,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
         </View>
         <View onLayout={(e) => { stripY.current = e.nativeEvent.layout.y; }}>
           <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Recordings</T>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
+          <FocusStrip style={{ marginTop: 10 }}>
             {eps.map((e) => {
               const p = e.UserData?.PlaybackPositionTicks ?? 0;
               return (
@@ -171,7 +172,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
                 />
               );
             })}
-          </ScrollView>
+          </FocusStrip>
         </View>
         <View style={{ height: 24 }} />
       </ScrollView>
