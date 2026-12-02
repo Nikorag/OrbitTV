@@ -7,7 +7,7 @@ import { EpgData, EpgProgramme, fetchText, parseXmltv } from '../lib/xmltv';
 
 export type Status = { kind: 'idle' | 'busy' | 'ok' | 'error'; message?: string };
 
-export type HomeData = { resume: JfItem[]; latestMovies: JfItem[]; latestShows: JfItem[] };
+export type HomeData = { resume: JfItem[]; nextUp: JfItem[]; latestMovies: JfItem[]; latestShows: JfItem[] };
 
 type Ctx = {
   ready: boolean;
@@ -100,7 +100,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       setHomeError(null);
       const [resume, latestMovies, latestShows] = await Promise.all([client.resume(), client.latest('Movie'), client.latest('Series')]);
-      setHome({ resume, latestMovies, latestShows });
+      const nextUp = await client.nextUp().catch(() => []); // optional: an older server without it just has no row
+      setHome({ resume, nextUp, latestMovies, latestShows });
     } catch (e) {
       if (e instanceof JfError && e.status === 401) {
         setSession(null);

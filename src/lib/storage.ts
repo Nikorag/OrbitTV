@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import type { JfSession } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
+import type { TrackPref } from './tracks';
 
 export type Settings = {
   jfUrl: string;
@@ -19,6 +20,8 @@ export type Settings = {
   /** Offer the next episode near the end of a series episode and start it automatically. */
   autoplayNext: 'On' | 'Off';
   showClock: 'On' | 'Off';
+  /** When tuning to a programme that is also in the Jellyfin library, offer to watch it from the start. */
+  offerFromStart: 'On' | 'Off';
   /** Ask before tuning a channel that would take a tuner/connection away from a recording in progress. */
   recordingGuard: 'Auto' | '1' | '2' | '3' | '4' | 'Off';
   /** Start the last watched channel in the preview window when the app opens. */
@@ -48,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxQuality: 'Auto',
   autoplayNext: 'On',
   showClock: 'On',
+  offerFromStart: 'On',
   recordingGuard: 'Auto',
   resumeLast: 'Off',
   radarrUrl: '',
@@ -78,6 +82,14 @@ export const saveSettings = (s: Settings) => AsyncStorage.setItem(K.settings, JS
 
 export const loadSession = () => getJson<JfSession>(K.session);
 export const saveSession = (s: JfSession | null) => (s ? AsyncStorage.setItem(K.session, JSON.stringify(s)) : AsyncStorage.removeItem(K.session));
+
+/** Remembered audio/subtitle languages per series (see tracks.ts). */
+export const loadTrackPrefs = async () => (await getJson<Record<string, TrackPref>>('orbit.trackPrefs')) ?? {};
+export const saveTrackPref = async (seriesId: string, pref: TrackPref) => {
+  const all = await loadTrackPrefs();
+  all[seriesId] = pref;
+  await AsyncStorage.setItem('orbit.trackPrefs', JSON.stringify(all)).catch(() => {});
+};
 
 export const loadFavourites = async () => (await getJson<string[]>(K.favs)) ?? [];
 export const saveFavourites = (ids: string[]) => AsyncStorage.setItem(K.favs, JSON.stringify(ids));

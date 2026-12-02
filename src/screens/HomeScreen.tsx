@@ -11,6 +11,7 @@ import { useTVEventHandler } from '../lib/tv';
 import { Empty } from '../components/Empty';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
+import { nextUpRow } from '../lib/nextUp';
 import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
 import { decodeBlurhash, averageRegion, contrastingText } from '../lib/blurhash';
@@ -129,6 +130,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const { requests, reload: reloadRequests } = useSeerrRequests();
   const [asking, setAsking] = useState<SeerrResult | null>(null);
   const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const nextUp = home ? nextUpRow(home.nextUp, home.resume) : [];
   const recent = home ? [...home.latestMovies, ...home.latestShows].slice(0, 14) : [];
   const nothing = !jf && channels.length === 0;
 
@@ -160,6 +162,14 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
                   <Tile key={it.Id} width={282} height={158} title={it.SeriesName ?? it.Name} subtitle={it.Type === 'Episode' ? itemTitle(it) : `${Math.max(1, Math.round((total - pos) / TICKS / 60))} min left`} colors={gradFor(it.Name)} uri={jf.landscape(it)} progress={total ? pos / total : undefined} onPress={() => onOpen(it.Id)} />
                 );
               })}
+            </Row>
+          )}
+
+          {jf && nextUp.length > 0 && (
+            <Row onReveal={revealRow} title="Next up">
+              {nextUp.map((it) => (
+                <Tile key={it.Id} width={282} height={158} title={it.SeriesName ?? it.Name} subtitle={itemTitle(it)} colors={gradFor(it.SeriesName ?? it.Name)} uri={jf.landscape(it)} onPress={() => onOpen(it.Id)} />
+              ))}
             </Row>
           )}
 
