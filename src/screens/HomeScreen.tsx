@@ -67,6 +67,17 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     [channels, favourites, programmesFor, lastId],
   );
 
+  // Keep the focused row fully on screen (focus alone left the lower rows hanging off the bottom).
+  const vScroller = useRef<any>(null);
+  const vY = useRef(0);
+  const revealRow = (y: number, h: number) => {
+    const view = 720;
+    let target: number | null = null;
+    if (y + h + 24 > vY.current + view) target = y + h + 24 - view;
+    else if (y - 16 < vY.current) target = Math.max(0, y - 16);
+    if (target !== null && Math.abs(target - vY.current) > 1) vScroller.current?.scrollTo({ y: target, animated: true });
+  };
+
   // Coming soon: upcoming films (Radarr) and series (Sonarr, one tile per series), soonest first.
   const coming = useComingSoon();
   const soon = useMemo(() => [...coming.movies, ...groupBySeries(coming.episodes)].sort((a, b) => a.date - b.date).slice(0, 20), [coming.movies, coming.episodes]);
@@ -103,15 +114,21 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const nothing = !jf && channels.length === 0;
 
   return (
-    <ScrollView style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
-      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} />}
+    <ScrollView
+      ref={vScroller}
+      scrollEventThrottle={16}
+      onScroll={(e) => { vY.current = e.nativeEvent.contentOffset.y; }}
+      style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}
+      showsVerticalScrollIndicator={false}
+    >
+      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => vScroller.current?.scrollTo({ y: 0, animated: true })} />}
 
       {nothing ? (
         <Empty style={{ position: 'relative', left: 36, top: 0, marginTop: 10 }} title="Nothing here yet" body="Connect your Jellyfin server and an IPTV playlist to fill this screen." action="Open Sources" onAction={onGoSources} />
       ) : (
         <>
           {(liveNow.length > 0 || (home && home.latestMovies.length > 0)) && (
-            <Row title="Today's top picks">
+            <Row onReveal={revealRow} title="Today's top picks">
               {liveNow.map(({ c, title }) => (
                 <LiveTile key={c.id} c={c} width={282} height={158} title={title} subtitle={c.name} onPress={() => onPlayChannel(c)} />
               ))}
@@ -122,7 +139,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
           )}
 
           {jf && home && home.resume.length > 0 && (
-            <Row title="Continue watching">
+            <Row onReveal={revealRow} title="Continue watching">
               {home.resume.map((it) => {
                 const pos = it.UserData?.PlaybackPositionTicks ?? 0;
                 const total = it.RunTimeTicks ?? 0;
@@ -134,7 +151,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
           )}
 
           {soon.length > 0 && (
-            <Row title="Coming soon">
+            <Row onReveal={revealRow} title="Coming soon">
               {soon.map((c) => (
                 <Tile
                   key={c.id}
@@ -152,7 +169,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
           )}
 
           {jf && recent.length > 0 && (
-            <Row title="Recently added">
+            <Row onReveal={revealRow} title="Recently added">
               {recent.map((it) => (
                 <Tile key={it.Id} width={185} height={270} title={it.Name} colors={gradFor(it.Name)} uri={jf.poster(it)} onPress={() => onOpen(it.Id)} />
               ))}
@@ -169,21 +186,64 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   );
 }
 
-function Row({ title, children }: { title: string; children: React.ReactNode }) {
+const ROW_W = 960;
+const ROW_PAD = 36;
+
+/**
+ * A horizontal carousel. Focus alone doesn't scroll it reliably, so scroll explicitly: the focused tile is kept
+ * centred (clamped at the two ends), which also brings the row all the way back to the start on the first tile.
+ */
+function Row({ title, children, onReveal }: { title: string; children: React.ReactNode; onReveal?: (y: number, height: number) => void }) {
+  const scroller = useRef<any>(null);
+  const scrollX = useRef(0);
+  const contentW = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const layouts = useRef<{ x: number; width: number }[]>([]);
+  const box = useRef<{ y: number; height: number } | null>(null);
+  const reveal = (i: number) => {
+    if (box.current) onReveal?.(box.current.y, box.current.height); // keep the whole row on screen vertically
+    const l = layouts.current[i];
+    if (!l) return;
+    // Always centre the focused tile; only the first few (which can't be centred) rest against the left edge,
+    // and the last few against the right edge.
+    const max = Math.max(0, contentW.current - ROW_W);
+    const target = Math.min(max, Math.max(0, l.x + l.width / 2 - ROW_W / 2));
+    // Slightly deferred, so it lands after Android's own scroll-to-focus (which would otherwise win some of the time).
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => scroller.current?.scrollTo({ x: target, animated: true }), 30);
+  };
+  const items = React.Children.toArray(children);
   return (
-    <>
+    <View onLayout={(e) => { box.current = { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }; }}>
       <T size={27} style={{ marginLeft: 36, marginTop: 4 }}>{title}</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
-        {children}
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}
+        onContentSizeChange={(w) => { contentW.current = w; }}
+        style={{ marginTop: 8 }}
+        contentContainerStyle={{ paddingHorizontal: ROW_PAD, gap: 16, paddingVertical: 10 }}
+      >
+        {items.map((child, i) =>
+          React.isValidElement<{ onFocusChange?: (f: boolean) => void }>(child) ? (
+            <View key={child.key ?? i} onLayout={(e) => { layouts.current[i] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }; }}>
+              {React.cloneElement(child, { onFocusChange: (f: boolean) => { child.props.onFocusChange?.(f); if (f) reveal(i); } })}
+            </View>
+          ) : (
+            child
+          ),
+        )}
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 type HeroData = { kind: 'jf'; item: JfItem } | { kind: 'live'; c: LiveChannel; p: EpgProgramme } | null;
 
 /** Rotates through the hero slides every 10 seconds with a fade. Holds its own timer so only the hero re-renders. */
-function HeroCarousel({ slides, onOpen, onPlayChannel }: { slides: HeroData[]; onOpen: (id: string) => void; onPlayChannel: (c: LiveChannel) => void }) {
+function HeroCarousel({ slides, onOpen, onPlayChannel, onFocused }: { slides: HeroData[]; onOpen: (id: string) => void; onPlayChannel: (c: LiveChannel) => void; onFocused?: () => void }) {
   const { jf } = useApp();
   const [idx, setIdx] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -226,7 +286,7 @@ function HeroCarousel({ slides, onOpen, onPlayChannel }: { slides: HeroData[]; o
   };
 
   return (
-    <Focusable noAutoFocus trap={['left', 'right']} onFocusChange={setFocused} onPress={open} style={{ width: 960, height: 350, backgroundColor: '#061a6e' }}>
+    <Focusable noAutoFocus trap={['left', 'right']} onFocusChange={(f) => { setFocused(f); if (f) onFocused?.(); }} onPress={open} style={{ width: 960, height: 350, backgroundColor: '#061a6e' }}>
       <Animated.View style={{ flex: 1, opacity: fade }}>
         {cur?.kind === 'live' ? <Hero live={cur} /> : <Hero item={cur?.kind === 'jf' ? cur.item : undefined} />}
       </Animated.View>

@@ -38,12 +38,13 @@ export function Tile({ width, height, title, subtitle, colors, uri, placeholder,
     >
       <Art uri={uri} placeholder={placeholder} colors={colors} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.6 }} />
-        {badge && (
-          <View style={{ position: 'absolute', left: 10, bottom: subtitle ? 58 : 40, backgroundColor: badge.color, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <T size={14} weight={600}>{badge.label}</T>
-          </View>
-        )}
         <View style={{ position: 'absolute', left: 10, right: 10, bottom: progress != null ? 14 : 10 }}>
+          {badge && (
+            // In the same column as the title, so a two-line title pushes it up instead of running over it.
+            <View style={{ alignSelf: 'flex-start', backgroundColor: badge.color, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 4 }}>
+              <T size={14} weight={600}>{badge.label}</T>
+            </View>
+          )}
           <T size={width > 200 ? 22 : 16} weight={500} numberOfLines={subtitle ? 1 : 2}>{title}</T>
           {subtitle ? <T size={15} weight={300} color="#dbe7ff" numberOfLines={1}>{subtitle}</T> : null}
         </View>
