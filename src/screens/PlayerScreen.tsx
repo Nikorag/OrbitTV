@@ -369,7 +369,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
 
       {overlay && live && browseCh && <ChannelBanner ch={browseCh} t={browseT} now={now} tuned={browseCh.id === channel?.id} prev={chAt(browseIdx - 1)} next={chAt(browseIdx + 1)} programmes={programmesFor(browseCh)} />}
 
-      {overlay && source.kind === 'vod' && (
+      {overlay && source.kind === 'vod' && !cardOn && (
         <VodControls
           title={source.item.SeriesName ? `${source.item.SeriesName}: ${itemTitle(source.item)}` : source.item.Name}
           cur={cur}
@@ -380,7 +380,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
         />
       )}
 
-      {cardOn && nextEp && jf && <NextCard imageUri={jf.landscape(nextEp, 400)} title={itemTitle(nextEp)} code={`S${nextEp.ParentIndexNumber ?? 0}:E${nextEp.IndexNumber ?? '?'}`} secs={secsLeft} running={cardRun} />}
+      {cardOn && nextEp && jf && <NextBanner imageUri={jf.landscape(nextEp, 460)} title={itemTitle(nextEp)} code={`S${nextEp.ParentIndexNumber ?? 0}:E${nextEp.IndexNumber ?? '?'}`} overview={nextEp.Overview} secs={secsLeft} running={cardRun} />}
 
       {error && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 60, backgroundColor: 'rgba(0,0,12,0.8)' }}>
@@ -409,20 +409,44 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
   );
 }
 
-// ---- Up next card ------------------------------------------------------------
-function NextCard({ imageUri, title, code, secs, running }: { imageUri?: string; title: string; code: string; secs: number; running: boolean }) {
-  return (
-    <View style={{ position: 'absolute', right: 40, top: 40, width: 460, padding: 14, gap: 12, flexDirection: 'row', backgroundColor: 'rgba(5,16,70,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' }}>
-      <View style={{ width: 168, height: 95, backgroundColor: '#0a1f78' }}>
-        {imageUri ? <Image source={{ uri: imageUri }} style={{ width: 168, height: 95 }} resizeMode="cover" /> : null}
-      </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>UP NEXT</T>
-        <T size={18} weight={600} numberOfLines={2}>{`${code} ${title}`}</T>
-        <T size={15} weight={300} color="#dbe7ff">{running ? `Playing in ${secs}s` : 'Paused'}</T>
-        <T size={14} weight={300} color="#9fb4ea">OK play now · Back cancel</T>
-      </View>
+// ---- Up next banner (same glass look as the live TV channel overlay) --------------
+function NextBanner({ imageUri, title, code, overview, secs, running }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean }) {
+  const pct = running ? Math.min(1, Math.max(0, 1 - secs / NEXT_COUNTDOWN_S)) : 0;
+  const action = (key: string, label: string, top: number, primary?: boolean) => (
+    <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? '#fff' : 'rgba(255,255,255,0.35)' }}>
+      <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>{key}</T>
+      <T size={21} weight={600}>{label}</T>
     </View>
+  );
+  return (
+    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: 236 }}>
+      {/* left: what this is, and the countdown */}
+      <View style={{ position: 'absolute', left: 50, width: 270, top: 84, alignItems: 'flex-end', gap: 6 }}>
+        <T size={26} weight={600}>Up next</T>
+        <T size={19} weight={300} color="#e0e0e0">{running ? `Playing in ${secs}s` : 'Paused'}</T>
+      </View>
+
+      {/* the next episode */}
+      <View style={{ position: 'absolute', left: 350, top: 16, width: 650, height: 204, flexDirection: 'row', padding: 12, gap: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
+        <View style={{ width: 230 }}>
+          <View style={{ width: 230, height: 129, overflow: 'hidden', backgroundColor: '#111' }}>
+            {imageUri ? <Image source={{ uri: imageUri }} style={{ width: 230, height: 129 }} resizeMode="cover" /> : null}
+          </View>
+          <View style={{ height: 3, backgroundColor: 'rgba(255,255,255,0.25)' }}>
+            <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
+          </View>
+          <T size={21} weight={600} style={{ marginTop: 12 }}>{code}</T>
+        </View>
+        <View style={{ flex: 1, gap: 10, paddingTop: 2 }}>
+          <T size={24} weight={600} numberOfLines={1}>{title}</T>
+          <T size={19} weight={400} color="#f2f2f2" numberOfLines={4} style={{ lineHeight: 28 }}>{overview ?? ''}</T>
+        </View>
+      </View>
+
+      {/* actions */}
+      {action('OK', 'Play now', 30, true)}
+      {action('BACK', 'Cancel', 116)}
+    </Glass>
   );
 }
 
