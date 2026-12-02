@@ -11,6 +11,7 @@ import { VideoView } from 'expo-video';
 import { vodSession } from '../lib/vodSession';
 import { T } from '../components/T';
 import { useApp } from '../state/AppState';
+import { useRecordingGuard } from '../components/useRecordingGuard';
 import { fmtTime } from '../data';
 import { useProgrammeArt } from '../lib/artwork';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
@@ -32,6 +33,7 @@ function clockStr(sec: number) {
 
 export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void }) {
   const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
+  const guard = useRecordingGuard();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
   const player = vodSession.player; // shared, so Back can park it paused instead of tearing it down
   // In the browser Jellyfin video plays in a plain <video> (hls.js for transcodes); `ctl` gives both the same API.
@@ -297,10 +299,12 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
           setActions({ c: browseCh, p: later });
         } else if (!overlay) { setBrowse(null); showOverlay(); }
         else if (browseCh.id !== channel.id) {
-          setChannel(browseCh);
-          onChannelChange(browseCh);
-          setBrowse(null);
-          showOverlay();
+          guard.ask(browseCh, () => {
+            setChannel(browseCh);
+            onChannelChange(browseCh);
+            setBrowse(null);
+            showOverlay();
+          });
         } else {
           setOverlay(false);
           setBrowse(null);
@@ -388,6 +392,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
         </View>
       )}
 
+      {guard.dialog}
+
       {actions && (
         <ProgrammeActions
           channel={actions.c}
@@ -397,10 +403,12 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
           onWatch={() => {
             const c = actions.c;
             setActions(null);
-            setChannel(c);
-            onChannelChange(c);
-            setBrowse(null);
-            showOverlay();
+            guard.ask(c, () => {
+              setChannel(c);
+              onChannelChange(c);
+              setBrowse(null);
+              showOverlay();
+            });
           }}
           onClose={() => { setActions(null); showOverlay(); }}
         />

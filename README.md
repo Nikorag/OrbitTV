@@ -213,6 +213,7 @@ Everything is under **Sources**.
 | | Sonarr address and API key | | Upcoming episodes from Sonarr's calendar. **Check connections** tests both |
 | Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
 | | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
+| | Recording guard | Auto | Before tuning a channel that would take a stream from a recording in progress, asks first (*Watch anyway* or *Cancel*). Watching the channel that is being recorded is always allowed. Auto uses Jellyfin's tuner count (needs an admin account to read it) or 1; or pick 1-4 streams, or Off |
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now |
