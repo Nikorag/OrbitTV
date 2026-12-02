@@ -28,6 +28,9 @@ export type Settings = {
   radarrKey: string;
   sonarrUrl: string;
   sonarrKey: string;
+  /** Seerr / Jellyseerr / Overseerr for requesting films and shows. */
+  seerrUrl: string;
+  seerrKey: string;
   /** What the Home hero shows. */
   heroSource: 'Mixed' | 'Jellyfin' | 'On Now';
 };
@@ -51,6 +54,8 @@ export const DEFAULT_SETTINGS: Settings = {
   radarrKey: '',
   sonarrUrl: '',
   sonarrKey: '',
+  seerrUrl: '',
+  seerrKey: '',
   heroSource: 'Mixed',
 };
 

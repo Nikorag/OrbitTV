@@ -10,6 +10,9 @@ import { gradFor } from '../data';
 import { colors } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
+import { RequestDialog } from '../components/RequestDialog';
+import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
+import { norm } from '../lib/recording';
 
 const KEYS = ['DEL', 'SPACE', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')];
 const STRIP_X = 340;
@@ -20,7 +23,11 @@ type Props = { onOpen: (id: string) => void; onPlay: (c: LiveChannel) => void };
 
 /** Letter/number strip on the left; results on the right. Up/Down scrolls the strip, OK types. */
 export function SearchScreen({ onOpen, onPlay }: Props) {
-  const { jf, channels, programmesFor } = useApp();
+  const { jf, channels, programmesFor, settings } = useApp();
+  const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const seerrOn = seerrReady(seerrCfg);
+  const [requestable, setRequestable] = useState<SeerrResult[]>([]);
+  const [asking, setAsking] = useState<SeerrResult | null>(null);
   const [query, setQuery] = useState('');
   const [idx, setIdx] = useState(2); // start on "A"
   const [stripFocused, setStripFocused] = useState(false);
@@ -71,6 +78,19 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
     }, 250);
     return () => { alive = false; clearTimeout(id); };
   }, [jf, term]);
+
+  // Films and shows that aren't in the library: offer to request them through Seerr.
+  useEffect(() => {
+    if (!seerrOn || term.length < 2) { setRequestable([]); return; }
+    let alive = true;
+    const id = setTimeout(() => {
+      searchSeerr(seerrCfg, term).then((r) => { if (alive) setRequestable(r.filter((x) => x.status !== 5).slice(0, 10)); }, () => { if (alive) setRequestable([]); });
+    }, 400);
+    return () => { alive = false; clearTimeout(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seerrOn, settings.seerrUrl, settings.seerrKey, term]);
+  const inLibrary = new Set(items.map((i) => norm(i.Name)));
+  const toRequest = requestable.filter((r) => !inLibrary.has(norm(r.title)));
 
   const chans = useMemo(() => {
     if (!term) return [];
@@ -162,10 +182,21 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
               </View>
             </View>
           )}
-          {!busy && chans.length === 0 && items.length === 0 && <T size={20} weight={300} color={colors.textSoft}>No results for “{term}”.</T>}
+          {toRequest.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <T size={20} weight={600}>Not in your library</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                {toRequest.map((r) => (
+                  <Tile key={`${r.kind}${r.id}`} width={150} height={225} title={r.title} subtitle={[r.kind === 'tv' ? 'Series' : 'Film', r.year].filter(Boolean).join(' · ')} colors={gradFor(r.title)} uri={r.poster} badge={{ label: statusLabel(r.status) || 'request', color: r.status > 1 ? '#2b6fd9' : '#c77a1c' }} onPress={() => setAsking(r)} />
+                ))}
+              </View>
+            </View>
+          )}
+          {!busy && chans.length === 0 && items.length === 0 && toRequest.length === 0 && <T size={20} weight={300} color={colors.textSoft}>No results for “{term}”.</T>}
           {busy && items.length === 0 && chans.length === 0 && <T size={20} weight={300} color={colors.textSoft}>Searching…</T>}
         </ScrollView>
       )}
+      {asking && <RequestDialog item={asking} cfg={seerrCfg} onClose={() => setAsking(null)} />}
     </>
   );
 }
