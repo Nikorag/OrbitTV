@@ -18,7 +18,6 @@ import { fmtTime } from '../data';
 import type { EpgProgramme } from '../lib/xmltv';
 import { loadLastChannel } from '../lib/storage';
 import { pickLive } from '../lib/picks';
-import { getLibrary } from '../lib/library';
 import type { JellyfinClient } from '../lib/jellyfin';
 import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
 import { useComingSoon } from '../lib/useComingSoon';
@@ -43,9 +42,10 @@ function useRandomHeroes(jf: JellyfinClient | null): JfItem[] | undefined {
     if (!jf) return;
     if (heroPicks.has(jf)) { setItems(heroPicks.get(jf)); return; }
     let alive = true;
-    Promise.all([getLibrary(jf, { types: 'Movie' }), getLibrary(jf, { types: 'Series' })])
+    // A random sample from across the whole library (not just its first page alphabetically).
+    Promise.all([jf.libraryPage({ types: 'Movie', limit: 60, sortBy: 'Random' }), jf.libraryPage({ types: 'Series', limit: 60, sortBy: 'Random' })])
       .then(([movies, shows]) => {
-        const pool = [...movies, ...shows].filter((i) => i.BackdropImageTags?.length);
+        const pool = [...movies.items, ...shows.items].filter((i) => i.BackdropImageTags?.length);
         for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
         const picks = pool.slice(0, HERO_COUNT);
         heroPicks.set(jf, picks);

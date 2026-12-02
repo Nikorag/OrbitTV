@@ -200,18 +200,25 @@ export class JellyfinClient {
     );
   }
 
-  async library(opts: { types: string; maxRating?: string; limit?: number }): Promise<JfItem[]> {
+  /** One page of the movie/series library, with the total number of items so callers can load the rest as you scroll. */
+  async libraryPage(opts: { types: string; maxRating?: string; startIndex?: number; limit?: number; sortBy?: string }): Promise<{ items: JfItem[]; total: number }> {
     const q = [
       `Recursive=true`,
       `IncludeItemTypes=${opts.types}`,
-      `SortBy=SortName`,
+      `SortBy=${opts.sortBy ?? 'SortName'}`,
       `SortOrder=Ascending`,
+      `StartIndex=${opts.startIndex ?? 0}`,
       `Limit=${opts.limit ?? 200}`,
+      `EnableTotalRecordCount=true`,
       `Fields=${JellyfinClient.FIELDS}`,
       opts.maxRating ? `MaxOfficialRating=${encodeURIComponent(opts.maxRating)}` : '',
     ].filter(Boolean);
-    const r = await this.get<{ Items: JfItem[] }>(`/Users/${this.s.userId}/Items?${q.join('&')}`);
-    return r.Items;
+    const r = await this.get<{ Items: JfItem[]; TotalRecordCount?: number }>(`/Users/${this.s.userId}/Items?${q.join('&')}`);
+    return { items: r.Items, total: r.TotalRecordCount ?? r.Items.length };
+  }
+
+  async library(opts: { types: string; maxRating?: string; limit?: number }): Promise<JfItem[]> {
+    return (await this.libraryPage(opts)).items;
   }
 
   /** Movies and series whose name matches `term`. */
