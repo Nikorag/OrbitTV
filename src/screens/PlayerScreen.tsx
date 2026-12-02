@@ -14,6 +14,7 @@ import { useApp } from '../state/AppState';
 import { fmtTime } from '../data';
 import { useProgrammeArt } from '../lib/artwork';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
+import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/nextEpisode';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 
@@ -29,7 +30,7 @@ function clockStr(sec: number) {
   return `${h ? h + ':' : ''}${h ? String(m).padStart(2, '0') : m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerScreen({ source, onExit, onChannelChange }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void }) {
+export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void }) {
   const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
   const player = vodSession.player; // shared, so Back can park it paused instead of tearing it down
@@ -158,11 +159,14 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
     return () => sub.remove();
   }, [player, source.kind, onVodReady, onMediaError]);
 
+  const endRef = useRef<() => void>(() => {});
+
   // ---- clock + Jellyfin progress -------------------------------------------
   useEffect(() => {
     let n = 0;
     const id = setInterval(() => {
       setTick((t) => t + 1);
+      if (source.kind === 'vod' && hasEnded(ctl.currentTime, ctl.duration)) endRef.current();
       if (source.kind === 'vod' && jf && ++n % 15 === 0) {
         try {
           jf.reportProgress(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS), !ctl.playing);
@@ -194,8 +198,49 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
     onExit();
   }, [source, jf, ctl, onExit, error]);
 
+  // ---- up next (series episodes) ------------------------------------------
+  const [nextEp, setNextEp] = useState<JfItem | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const left = useRef(false);
+  useEffect(() => {
+    if (source.kind !== 'vod' || !jf || source.item.Type !== 'Episode' || !source.item.SeriesId) return;
+    let alive = true;
+    jf.episodes(source.item.SeriesId).then((eps) => { if (alive) setNextEp(nextEpisode(eps, source.item.Id)); }).catch(() => {});
+    return () => { alive = false; };
+  }, [jf, source]);
+
+  /** Finish the video for good (watched), then play the next episode or return Home. Never parks it. */
+  const finish = useCallback((toNext: boolean) => {
+    if (left.current || source.kind !== 'vod') return;
+    left.current = true;
+    stopped.current = true;
+    try { ctl.pause(); } catch {}
+    jf?.reportStopped(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS));
+    if (toNext && nextEp && onPlayNext) onPlayNext(nextEp);
+    else onExit();
+  }, [source, jf, ctl, nextEp, onPlayNext, onExit]);
+
+  const autoNext = settings.autoplayNext === 'On' && !!nextEp && !!onPlayNext;
+  const curT = ctl.currentTime;
+  const durT = ctl.duration;
+  const cardOn = source.kind === 'vod' && autoNext && !dismissed && !left.current && inNextWindow(curT, durT);
+  const cardRun = cardOn && ctl.playing; // a paused episode never skips itself
+  const cardSince = useRef<number | null>(null);
+  useEffect(() => {
+    if (!cardRun) { cardSince.current = null; return; }
+    cardSince.current = Date.now();
+    const t = setTimeout(() => finish(true), NEXT_COUNTDOWN_S * 1000);
+    return () => clearTimeout(t);
+  }, [cardRun, finish]);
+  endRef.current = () => finish(autoNext && !dismissed); // played to the end: next episode, or Home
+  const secsLeft = cardSince.current ? Math.max(0, Math.ceil(NEXT_COUNTDOWN_S - (Date.now() - cardSince.current) / 1000)) : NEXT_COUNTDOWN_S;
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (cardOn) { // cancel the Up next card; the episode carries on
+        setDismissed(true);
+        return true;
+      }
       if (source.kind === 'live' && overlay && !error) {
         setOverlay(false);
         setBrowse(null);
@@ -205,7 +250,7 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
       return true;
     });
     return () => sub.remove();
-  }, [exit, source.kind, overlay, error]);
+  }, [exit, source.kind, overlay, error, cardOn]);
 
   useEffect(() => () => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -263,6 +308,7 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
       }
       return;
     }
+    if (cardOn && e.eventType === 'select') { finish(true); return; } // accept: play the next episode now
     switch (e.eventType) {
       case 'select':
       case 'playPause':
@@ -334,6 +380,8 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
         />
       )}
 
+      {cardOn && nextEp && jf && <NextCard imageUri={jf.landscape(nextEp, 400)} title={itemTitle(nextEp)} code={`S${nextEp.ParentIndexNumber ?? 0}:E${nextEp.IndexNumber ?? '?'}`} secs={secsLeft} running={cardRun} />}
+
       {error && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 60, backgroundColor: 'rgba(0,0,12,0.8)' }}>
           <T size={20} color="#ffd9d9">{error}</T>
@@ -357,6 +405,23 @@ export function PlayerScreen({ source, onExit, onChannelChange }: { source: Play
           onClose={() => { setActions(null); showOverlay(); }}
         />
       )}
+    </View>
+  );
+}
+
+// ---- Up next card ------------------------------------------------------------
+function NextCard({ imageUri, title, code, secs, running }: { imageUri?: string; title: string; code: string; secs: number; running: boolean }) {
+  return (
+    <View style={{ position: 'absolute', right: 40, top: 40, width: 460, padding: 14, gap: 12, flexDirection: 'row', backgroundColor: 'rgba(5,16,70,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' }}>
+      <View style={{ width: 168, height: 95, backgroundColor: '#0a1f78' }}>
+        {imageUri ? <Image source={{ uri: imageUri }} style={{ width: 168, height: 95 }} resizeMode="cover" /> : null}
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>UP NEXT</T>
+        <T size={18} weight={600} numberOfLines={2}>{`${code} ${title}`}</T>
+        <T size={15} weight={300} color="#dbe7ff">{running ? `Playing in ${secs}s` : 'Paused'}</T>
+        <T size={14} weight={300} color="#9fb4ea">OK play now · Back cancel</T>
+      </View>
     </View>
   );
 }

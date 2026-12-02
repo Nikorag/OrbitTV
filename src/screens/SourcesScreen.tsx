@@ -93,6 +93,7 @@ export function SourcesScreen({ section }: { section: string }) {
       case 'playback':
         return [
           { id: 'direct', label: 'Prefer direct play', hint: 'Play the original file when the device can decode it. Falls back to server transcoding automatically.', value: settings.directPlay, onPress: cycle('directPlay', ['On', 'Off']) },
+          { id: 'next', label: 'Autoplay next episode', hint: 'In the last 30 seconds of an episode an Up next card appears: press OK to play it now, Back to cancel, or do nothing and it starts after 10 seconds.', value: settings.autoplayNext, onPress: cycle('autoplayNext', ['On', 'Off']) },
           { id: 'quality', label: 'Transcode quality', hint: 'Bitrate limit used when the server has to transcode.', value: settings.maxQuality, onPress: cycle('maxQuality', ['Auto', '1080p', '720p']) },
         ];
       case 'display':

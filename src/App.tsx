@@ -112,6 +112,13 @@ function Shell() {
     setGridTick((t) => t + 1);
   }, []);
 
+  // Up next: swap the finished episode for the next one in place (no stack growth, no menu in between).
+  const playNext = useCallback((item: JfItem) => {
+    const p = item.UserData?.PlaybackPositionTicks ?? 0;
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
+    setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'vod', item, resumeTicks: p > 30 * 10_000_000 ? p : 0 } }]);
+  }, [app.jf]);
+
   const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
   const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
   const select = useCallback((k: MenuKey) => {
@@ -206,6 +213,7 @@ function Shell() {
             key={route.source.kind === 'vod' ? route.source.item.Id : 'live'}
             source={route.source}
             onExit={route.source.kind === 'vod' ? exitVod : pop}
+            onPlayNext={playNext}
             onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c })}
           />
         ) : (
