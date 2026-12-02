@@ -19,20 +19,17 @@ export const SECTIONS = [
 ];
 
 /** Left-hand section list shown in the sidebar on the Sources screen. */
-export function SourcesNav({ section, onSection, onBack, preferNav = true }: { section: string; onSection: (k: string) => void; onBack: () => void; preferNav?: boolean }) {
+export function SourcesNav({ section, onSection, preferNav = true }: { section: string; onSection: (k: string) => void; preferNav?: boolean }) {
   return (
     <>
       <T size={30} weight={500} style={{ position: 'absolute', left: 40, top: 348 }}>Sources</T>
       <View style={{ position: 'absolute', left: 40, top: 400 }}>
-        {SECTIONS.map((s, i) => (
-          <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center', paddingLeft: i * 6 }}>
+        {SECTIONS.map((s) => (
+          <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center' }}>
             {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? '#fff' : colors.textSoft}>{s.label}</T>}
           </Focusable>
         ))}
       </View>
-      <Focusable onPress={onBack} style={{ position: 'absolute', left: 22, bottom: 22, height: 44, paddingHorizontal: 20, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
-        <T size={17} weight={500}>Back to Home</T>
-      </Focusable>
     </>
   );
 }
