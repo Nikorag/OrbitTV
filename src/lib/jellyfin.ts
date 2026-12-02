@@ -163,6 +163,11 @@ export class JellyfinClient {
     return this.del(`/LiveTv/SeriesTimers/${id}`);
   }
 
+  /** Delete a recording (and its file) from the server. */
+  deleteRecording(id: string) {
+    return this.del(`/LiveTv/Recordings/${id}`);
+  }
+
   /** Finished and in-progress recordings. */
   async recordings(): Promise<JfItem[]> {
     const r = await this.get<{ Items: JfItem[] }>(

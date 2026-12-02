@@ -4,8 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Art } from '../components/Art';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
+import { RecTile } from '../components/RecTile';
+import { RecordingPage, ScheduledPage, ShowPage } from './RecordingPages';
+import { Group, latestFirst, when } from '../lib/recordingsView';
 import { Empty } from '../components/Empty';
-import { Focusable } from '../components/Focusable';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { colors } from '../theme';
@@ -19,18 +21,7 @@ const TILE_H = 158;
 const HERO_H = 252;
 const RED = '#e5322d';
 
-/** Tile that uses Jellyfin's own image when there is one, otherwise looks the show up online, then falls back to a category placeholder. */
-function RecTile({ title, lookup, hint, jfUri, wide, ...rest }: Omit<React.ComponentProps<typeof Tile>, 'colors' | 'uri' | 'placeholder'> & { lookup?: string; hint?: string; jfUri?: string; wide?: boolean }) {
-  // `lookup` is the show to search for (an episode's own title is often just a date).
-  const art = useTitleArt(jfUri ? undefined : lookup ?? title, hint, wide);
-  return <Tile {...rest} title={title} colors={gradFor(title)} uri={jfUri ?? art.uri} placeholder={jfUri ? undefined : art.placeholder} />;
-}
-
-type Group = { key: string; title: string; items: JfItem[]; series: boolean };
-type View_ = { kind: 'group'; group: Group } | { kind: 'scheduled' } | null;
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+type View_ = { kind: 'show'; key: string } | { kind: 'rec'; id: string } | { kind: 'scheduled' } | null;
 
 /** "EastEnders 2026_11_17_20_00_00" / "EastEnders - 2026-11-17" -> "EastEnders"; a bare date gives "". */
 function stripDate(text: string): string {
@@ -72,8 +63,6 @@ type HeroInfo = {
   lookup?: string;
   hint?: string;
 };
-
-const latestFirst = (a: JfItem, b: JfItem) => (b.StartDate ?? '').localeCompare(a.StartDate ?? '');
 
 function heroForItem(it: JfItem, jf: JellyfinClient, show?: string): HeroInfo {
   const p = it.UserData?.PlaybackPositionTicks ?? 0;
@@ -166,45 +155,20 @@ function TileGrid<I>({ data, keyOf, hero, renderTile, header }: { data: I[]; key
   );
 }
 
-type SchedRow = { id: string; series: boolean; title: string; channel?: string; start?: string; end?: string; overview?: string; newOnly?: boolean; fromSeries?: boolean; cancel: () => Promise<void> };
-
-function ConfirmCancel({ row, onKeep, onCancel }: { row: SchedRow; onKeep: () => void; onCancel: () => void }) {
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onKeep(); return true; });
-    return () => sub.remove();
-  }, [onKeep]);
-  const btn = { height: 50, paddingHorizontal: 26, justifyContent: 'center' as const, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' };
-  const on = { backgroundColor: colors.focusBg, borderColor: colors.focusBorder };
-  return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.92)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 640, gap: 14 }}>
-        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{row.series ? 'SERIES RECORDING' : 'SCHEDULED RECORDING'}</T>
-        <T size={32} weight={500} numberOfLines={2}>{row.title}</T>
-        <T size={18} color={colors.textSoft}>{row.series ? 'Cancelling stops all future episodes being recorded.' : 'Cancel this recording?'}</T>
-        <View style={{ height: 8 }} />
-        <Focusable hasTVPreferredFocus onPress={onKeep} style={btn} focusedStyle={on}><T size={20} weight={500}>Keep it</T></Focusable>
-        <Focusable onPress={onCancel} style={btn} focusedStyle={on}><T size={20} weight={500}>{row.series ? 'Cancel series recording' : 'Cancel recording'}</T></Focusable>
-      </View>
-    </View>
-  );
-}
-
 /** Recordings made by Jellyfin Live TV, grouped by show (or listed individually for films), plus what is scheduled. */
-export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id: string) => void; onPlay: (item: JfItem, resumeTicks: number) => void; onGoSources: () => void }) {
+export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string) => void; onPlay: (item: JfItem, resumeTicks: number) => void; onGoSources: () => void }) {
   const { jf } = useApp();
   const [items, setItems] = useState<JfItem[] | null>(null);
   const [timers, setTimers] = useState<JfTimer[]>([]);
   const [seriesTimers, setSeriesTimers] = useState<JfSeriesTimer[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View_>(null);
-  const [confirm, setConfirm] = useState<SchedRow | null>(null);
 
   const load = useCallback(async () => {
     if (!jf) return;
     try {
       const [rec, t, st] = await Promise.all([jf.recordings(), jf.timers().catch(() => []), jf.seriesTimers().catch(() => [])]);
       setItems(rec);
-      if (rec[0]) console.info('[orbit] sample recording from Jellyfin:', JSON.stringify(rec[0]));
       setTimers(t);
       setSeriesTimers(st);
       setError(null);
@@ -214,16 +178,6 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
     }
   }, [jf]);
   useEffect(() => { load(); }, [load]);
-
-  // Back leaves an opened show/schedule before leaving the screen.
-  useEffect(() => {
-    if (!view) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setView(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [view]);
 
   const groups = useMemo<Group[]>(() => {
     const m = new Map<string, Group>();
@@ -240,85 +194,50 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
     return [...m.values()].sort((a, b) => a.title.localeCompare(b.title));
   }, [items, seriesTimers]);
 
+  const recGroup = view?.kind === 'rec' ? groups.find((g) => g.items.some((i) => i.Id === view.id)) : undefined;
+
+  // Back steps out one level: recording -> its show -> the list.
+  useEffect(() => {
+    if (!view) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setView(view.kind === 'rec' && recGroup?.series ? { kind: 'show', key: recGroup.key } : null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [view, recGroup]);
+
+  // After a delete: drop it locally straight away, refresh in the background, and step back.
+  const removed = useCallback((gone: JfItem[], from: Group | undefined) => {
+    const ids = new Set(gone.map((g) => g.Id));
+    setItems((prev) => (prev ? prev.filter((i) => !ids.has(i.Id)) : prev));
+    const stillThere = from?.series && from.items.some((i) => !ids.has(i.Id));
+    setView(stillThere && from ? { kind: 'show', key: from.key } : null);
+    load();
+  }, [load]);
+
   if (!jf) return <Empty title="Recordings" body="Sign in to your Jellyfin server (with Live TV set up) to see your recordings." action="Open Sources" onAction={onGoSources} />;
   if (error) return <Empty title="Recordings" body={`Could not load recordings: ${error}`} />;
   if (!items) return <Empty title="Recordings" body="Loading…" />;
 
-  // ---- scheduled list ----------------------------------------------------
+  // ---- scheduled ------------------------------------------------------------
   if (view?.kind === 'scheduled') {
-    const rows: SchedRow[] = [
-      ...seriesTimers.map((s): SchedRow => ({ id: `s${s.Id}`, series: true, title: s.Name, channel: s.RecordAnyChannel ? 'Any channel' : s.ChannelName, newOnly: s.RecordNewOnly, cancel: () => jf.cancelSeriesTimer(s.Id) })),
-      ...[...timers].sort((a, b) => a.StartDate.localeCompare(b.StartDate)).map((t): SchedRow => ({ id: `t${t.Id}`, series: false, title: t.Name, channel: t.ChannelName, start: t.StartDate, end: t.EndDate, overview: t.Overview, fromSeries: !!t.SeriesTimerId, cancel: () => jf.cancelTimer(t.Id) })),
-    ];
-    if (!rows.length) return <Empty title="Scheduled" body="Nothing is scheduled. Open the TV guide, hold OK on a future programme and choose Record." />;
-    const heroOf = (r: SchedRow): HeroInfo => ({
-      label: r.series ? 'SERIES RECORDING' : r.fromSeries ? 'SCHEDULED · FROM A SERIES' : 'SCHEDULED',
-      title: r.title,
-      sub: r.channel,
-      meta: r.series
-        ? r.newOnly ? 'New episodes only' : 'Every episode'
-        : [r.start ? when(r.start) : '', r.start && r.end ? runtimeLabel((Date.parse(r.end) - Date.parse(r.start)) * 10_000) : ''].filter(Boolean).join(' · '),
-      overview: r.overview ?? 'Press OK to cancel this recording.',
-      lookup: r.title,
-      hint: r.channel,
-    });
-    return (
-      <>
-        <TileGrid
-          key={rows.map((r) => r.id).join()}
-          data={rows}
-          keyOf={(r) => r.id}
-          hero={heroOf}
-          renderTile={(r, onFocus) => (
-            <RecTile
-              width={TILE_W}
-              height={TILE_H}
-              wide
-              title={r.title}
-              lookup={r.title}
-              hint={r.channel}
-              subtitle={r.series ? `Series${r.channel ? ` · ${r.channel}` : ''}` : [r.channel, r.start ? when(r.start) : ''].filter(Boolean).join(' · ')}
-              badge={{ label: r.series ? 'series' : 'timer', color: RED }}
-              onFocusChange={(f) => f && onFocus()}
-              onPress={() => setConfirm(r)}
-            />
-          )}
-        />
-        {confirm && <ConfirmCancel row={confirm} onKeep={() => setConfirm(null)} onCancel={async () => { try { await confirm.cancel(); } catch {} setConfirm(null); load(); }} />}
-      </>
-    );
+    return <ScheduledPage jf={jf} timers={timers} seriesTimers={seriesTimers} onChanged={load} />;
   }
 
-  // ---- episodes of one show ----------------------------------------------------
-  if (view?.kind === 'group') {
-    const g = view.group;
-    const eps = [...g.items].sort(latestFirst);
-    return (
-      <TileGrid
-        data={eps}
-        keyOf={(i) => i.Id}
-        hero={(i) => heroForItem(i, jf, g.title)}
-        renderTile={(item, onFocus) => {
-          const p = item.UserData?.PlaybackPositionTicks ?? 0;
-          return (
-            <RecTile
-              width={TILE_W}
-              height={TILE_H}
-              wide
-              title={item.EpisodeTitle ?? item.Name}
-              hint={`${g.title} ${item.ChannelName ?? ''}`}
-              lookup={g.title}
-              subtitle={item.StartDate ? when(item.StartDate) : undefined}
-              jfUri={jf.landscape(item)}
-              badge={item.Status === 'InProgress' ? { label: 'recording', color: RED } : undefined}
-              progress={item.RunTimeTicks && p ? p / item.RunTimeTicks : undefined}
-              onFocusChange={(f) => f && onFocus()}
-              onPress={() => onPlay(item, p > 30 * TICKS ? p : 0)}
-            />
-          );
-        }}
-      />
-    );
+  // ---- one recording --------------------------------------------------------
+  if (view?.kind === 'rec') {
+    const item = items.find((i) => i.Id === view.id);
+    if (item) {
+      return <RecordingPage key={item.Id} jf={jf} item={item} show={recGroup?.series ? recGroup.title : undefined} onPlay={onPlay} onDeleted={(it) => removed([it], recGroup)} />;
+    }
+  }
+
+  // ---- a show -----------------------------------------------------------------
+  if (view?.kind === 'show') {
+    const g = groups.find((x) => x.key === view.key);
+    if (g) {
+      return <ShowPage key={g.key} jf={jf} group={g} onPlay={onPlay} onOpen={(it) => setView({ kind: 'rec', id: it.Id })} onDeletedAll={(x) => removed(x.items, x)} />;
+    }
   }
 
   // ---- grouped library -----------------------------------------------------------
@@ -358,7 +277,7 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
             jfUri={jf.landscape(first)}
             badge={g.items.some((i) => i.Status === 'InProgress') ? { label: 'recording', color: RED } : undefined}
             onFocusChange={(f) => f && onFocus()}
-            onPress={() => (g.series ? setView({ kind: 'group', group: g }) : onOpen(first.Id))}
+            onPress={() => setView(g.series ? { kind: 'show', key: g.key } : { kind: 'rec', id: first.Id })}
           />
         );
       }}

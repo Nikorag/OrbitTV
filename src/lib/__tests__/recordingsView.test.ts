@@ -1,0 +1,32 @@
+import { dayLabel, lengthLabel } from '../recordingsView';
+
+const now = new Date(2026, 11, 2, 15, 0); // 2 Dec 2026, 15:00 local
+
+describe('dayLabel', () => {
+  it('names today and tomorrow', () => {
+    expect(dayLabel(new Date(2026, 11, 2, 20, 0).toISOString(), now)).toBe('Today');
+    expect(dayLabel(new Date(2026, 11, 3, 9, 0).toISOString(), now)).toBe('Tomorrow');
+  });
+  it('falls back to a dated label further out', () => {
+    const label = dayLabel(new Date(2026, 11, 9, 9, 0).toISOString(), now);
+    expect(label).not.toBe('Today');
+    expect(label).not.toBe('Tomorrow');
+    expect(label).toMatch(/9/);
+  });
+  it('treats just after midnight as the next day', () => {
+    expect(dayLabel(new Date(2026, 11, 3, 0, 5).toISOString(), now)).toBe('Tomorrow');
+  });
+});
+
+describe('lengthLabel', () => {
+  const t = (h: number, m: number) => new Date(2026, 11, 2, h, m).toISOString();
+  it('formats hours and minutes', () => {
+    expect(lengthLabel(t(20, 0), t(21, 30))).toBe('1h 30m');
+    expect(lengthLabel(t(20, 0), t(21, 0))).toBe('1h');
+    expect(lengthLabel(t(20, 0), t(20, 25))).toBe('25m');
+  });
+  it('is empty without usable times', () => {
+    expect(lengthLabel(undefined, t(21, 0))).toBe('');
+    expect(lengthLabel(t(21, 0), t(20, 0))).toBe('');
+  });
+});
