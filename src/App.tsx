@@ -11,6 +11,8 @@ import { DetailScreen } from './screens/DetailScreen';
 import { PlayerScreen, PlaySource } from './screens/PlayerScreen';
 import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
 import { SearchScreen } from './screens/SearchScreen';
+import { ComingSoonScreen } from './screens/ComingSoonScreen';
+import type { ComingItem } from './lib/arr';
 import { GuideNav } from './components/GuideNav';
 import { RecordingsScreen } from './screens/RecordingsScreen';
 import { loadLastChannel, saveLastChannel } from './lib/storage';
@@ -25,7 +27,7 @@ import { colors, H, W } from './theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ContentFocus, ContentFocusContext } from './lib/contentFocus';
 
-type Route = { name: 'detail'; id: string } | { name: 'player'; source: PlaySource };
+type Route = { name: 'detail'; id: string } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PlaySource };
 
 export default function App() {
   return (
@@ -120,6 +122,7 @@ function Shell() {
   }, [app.jf]);
 
   const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
+  const openSoon = useCallback((item: ComingItem) => push({ name: 'soon', item }), [push]);
   const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
   const select = useCallback((k: MenuKey) => {
     if (k === 'quit') { BackHandler.exitApp(); return; }
@@ -186,7 +189,7 @@ function Shell() {
   else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
   else if (menu === 'sources') content = <SourcesScreen section={section} />;
   else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
-  else content = <HomeScreen onOpen={open} onPlayChannel={playChannel} onGoSources={goSources} />;
+  else content = <HomeScreen onOpen={open} onOpenSoon={openSoon} onPlayChannel={playChannel} onGoSources={goSources} />;
 
   // The 16:9 stage is letterboxed in other window shapes: paint the gutters to continue the page
   // (gradient + sidebar column) instead of leaving flat bars. The player's gutters are plain black.
@@ -220,10 +223,10 @@ function Shell() {
           <>
             <Backdrop disc2Top={menu === 'home' ? 150 : 120} />
             <ContentFocusContext.Provider value={contentFocus}>
-              <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} /> : content}</React.Fragment>
+              <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} onSoon={openSoon} /> : route?.name === 'soon' ? <ComingSoonScreen item={route.item} /> : content}</React.Fragment>
             </ContentFocusContext.Provider>
             <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
-              {menu === 'sources' && !route ? <SourcesNav section={section} onSection={setSection} onBack={() => setMenu('home')} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
+              {menu === 'sources' && !route ? <SourcesNav section={section} onSection={setSection} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
             </Sidebar>
           </>
         )}

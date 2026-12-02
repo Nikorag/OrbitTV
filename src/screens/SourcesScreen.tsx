@@ -7,30 +7,29 @@ import { EditModal } from '../components/EditModal';
 import { colors } from '../theme';
 import { useApp } from '../state/AppState';
 import type { Settings } from '../lib/storage';
+import { loadComingSoon } from '../lib/arr';
 
 export const SECTIONS = [
   { key: 'jellyfin', label: 'Jellyfin' },
   { key: 'iptv', label: 'IPTV playlist' },
+  { key: 'upcoming', label: 'Coming soon' },
   { key: 'playback', label: 'Playback' },
   { key: 'display', label: 'Display' },
   { key: 'about', label: 'About' },
 ];
 
 /** Left-hand section list shown in the sidebar on the Sources screen. */
-export function SourcesNav({ section, onSection, onBack, preferNav = true }: { section: string; onSection: (k: string) => void; onBack: () => void; preferNav?: boolean }) {
+export function SourcesNav({ section, onSection, preferNav = true }: { section: string; onSection: (k: string) => void; preferNav?: boolean }) {
   return (
     <>
       <T size={30} weight={500} style={{ position: 'absolute', left: 40, top: 348 }}>Sources</T>
       <View style={{ position: 'absolute', left: 40, top: 400 }}>
-        {SECTIONS.map((s, i) => (
-          <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center', paddingLeft: i * 6 }}>
+        {SECTIONS.map((s) => (
+          <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center' }}>
             {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? '#fff' : colors.textSoft}>{s.label}</T>}
           </Focusable>
         ))}
       </View>
-      <Focusable onPress={onBack} style={{ position: 'absolute', left: 22, bottom: 22, height: 44, paddingHorizontal: 20, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
-        <T size={17} weight={500}>Back to Home</T>
-      </Focusable>
     </>
   );
 }
@@ -52,8 +51,9 @@ export function SourcesScreen({ section }: { section: string }) {
   const app = useApp();
   const { settings, update } = app;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; busy?: boolean }>({});
 
-  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'tmdbKey', title: string, placeholder: string) => () =>
+  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey', title: string, placeholder: string) => () =>
     setEditing({ title, initial: settings[key], placeholder, onSubmit: (v) => { update({ [key]: v } as Partial<Settings>); setEditing(null); } });
 
   const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
@@ -90,6 +90,28 @@ export function SourcesScreen({ section }: { section: string }) {
           { id: 'resume', label: 'Resume last channel', hint: 'On startup, play the last channel you watched in the preview window. Press Back to make it full screen.', value: settings.resumeLast, onPress: cycle('resumeLast', ['On', 'Off']) },
           { id: 'hide', label: 'Hide empty channels', hint: 'Hide channels with no guide data once a guide is loaded.', value: settings.hideEmpty, onPress: cycle('hideEmpty', ['On', 'Off']) },
         ];
+      case 'upcoming': {
+        const mask = (k: string) => (k ? `••••${k.slice(-4)}` : 'Not set');
+        const check = async () => {
+          setArrCheck({ busy: true });
+          const d = await loadComingSoon({ url: settings.radarrUrl, key: settings.radarrKey }, { url: settings.sonarrUrl, key: settings.sonarrKey }, true);
+          const line = (on: boolean, err: string | undefined, n: number, what: string) => (!on ? 'Not set up' : err ? err : `Connected: ${n} upcoming ${what}`);
+          setArrCheck({
+            radarr: line(!!(settings.radarrUrl && settings.radarrKey), d.errors.radarr, d.movies.length, 'film' + (d.movies.length === 1 ? '' : 's')),
+            sonarr: line(!!(settings.sonarrUrl && settings.sonarrKey), d.errors.sonarr, d.episodes.length, 'episode' + (d.episodes.length === 1 ? '' : 's')),
+          });
+        };
+        const tone = (s?: string) => (!s ? undefined : s.startsWith('Connected') ? ('ok' as const) : s === 'Not set up' ? undefined : ('error' as const));
+        return [
+          { id: 'rad-url', label: 'Radarr address', hint: 'Upcoming films appear in a Coming soon row on Home.', value: settings.radarrUrl || 'Not set', onPress: text('radarrUrl', 'Radarr address', 'http://192.168.1.10:7878') },
+          { id: 'rad-key', label: 'Radarr API key', hint: 'Radarr > Settings > General > API Key.', value: mask(settings.radarrKey), onPress: () => setEditing({ title: 'Radarr API key', initial: settings.radarrKey, secret: true, onSubmit: (v) => { update({ radarrKey: v }); setEditing(null); } }) },
+          { id: 'son-url', label: 'Sonarr address', hint: 'Upcoming episodes appear on Home and in a Coming soon tab on each series.', value: settings.sonarrUrl || 'Not set', onPress: text('sonarrUrl', 'Sonarr address', 'http://192.168.1.10:8989') },
+          { id: 'son-key', label: 'Sonarr API key', hint: 'Sonarr > Settings > General > API Key.', value: mask(settings.sonarrKey), onPress: () => setEditing({ title: 'Sonarr API key', initial: settings.sonarrKey, secret: true, onSubmit: (v) => { update({ sonarrKey: v }); setEditing(null); } }) },
+          { id: 'arr-test', label: 'Check connections', value: arrCheck.busy ? 'Checking…' : 'Press OK', onPress: () => { check(); } },
+          ...(arrCheck.radarr ? [{ id: 'rad-status', label: 'Radarr', value: arrCheck.radarr, tone: tone(arrCheck.radarr), info: true } as Row] : []),
+          ...(arrCheck.sonarr ? [{ id: 'son-status', label: 'Sonarr', value: arrCheck.sonarr, tone: tone(arrCheck.sonarr), info: true } as Row] : []),
+        ];
+      }
       case 'playback':
         return [
           { id: 'direct', label: 'Prefer direct play', hint: 'Play the original file when the device can decode it. Falls back to server transcoding automatically.', value: settings.directPlay, onPress: cycle('directPlay', ['On', 'Off']) },
@@ -108,7 +130,7 @@ export function SourcesScreen({ section }: { section: string }) {
         ];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, settings, app.jfStatus, app.jf, app.liveStatus]);
+  }, [section, settings, app.jfStatus, app.jf, app.liveStatus, arrCheck]);
 
   return (
     <>

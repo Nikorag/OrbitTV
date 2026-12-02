@@ -21,6 +21,11 @@ export type Settings = {
   showClock: 'On' | 'Off';
   /** Start the last watched channel in the preview window when the app opens. */
   resumeLast: 'On' | 'Off';
+  /** Radarr / Sonarr for "Coming soon" (upcoming films and episodes). */
+  radarrUrl: string;
+  radarrKey: string;
+  sonarrUrl: string;
+  sonarrKey: string;
   /** What the Home hero shows. */
   heroSource: 'Mixed' | 'Jellyfin' | 'On Now';
 };
@@ -39,6 +44,10 @@ export const DEFAULT_SETTINGS: Settings = {
   autoplayNext: 'On',
   showClock: 'On',
   resumeLast: 'Off',
+  radarrUrl: '',
+  radarrKey: '',
+  sonarrUrl: '',
+  sonarrKey: '',
   heroSource: 'Mixed',
 };
 

@@ -15,6 +15,8 @@ type Props = {
   uri?: string;
   placeholder?: number;
   badge?: { label: string; color: string };
+  /** Greyed out (not available yet). */
+  dim?: boolean;
   /** 0..1 watch progress bar. */
   progress?: number;
   onPress?: () => void;
@@ -24,14 +26,14 @@ type Props = {
 };
 
 /** Focusable artwork tile used for picks, posters and episodes. */
-export function Tile({ width, height, title, subtitle, colors, uri, placeholder, badge, progress, onPress, onLongPress, preferred, onFocusChange }: Props) {
+export function Tile({ width, height, title, subtitle, colors, uri, placeholder, badge, progress, dim, onPress, onLongPress, preferred, onFocusChange }: Props) {
   return (
     <Focusable
       onPress={onPress}
       onLongPress={onLongPress}
       hasTVPreferredFocus={preferred}
       onFocusChange={onFocusChange}
-      style={{ width, height, borderWidth: 3, borderColor: 'transparent' }}
+      style={{ width, height, borderWidth: 3, borderColor: 'transparent', opacity: dim ? 0.6 : 1 }}
       focusedStyle={{ borderColor: '#fff', transform: [{ scale: 1.04 }] }}
     >
       <Art uri={uri} placeholder={placeholder} colors={colors} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
