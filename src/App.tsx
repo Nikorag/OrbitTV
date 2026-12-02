@@ -100,6 +100,18 @@ function Shell() {
     push({ name: 'player', source: { kind: 'vod', item, resumeTicks } });
   }, [push, app.jf]);
 
+  // Leaving a Jellyfin video always lands on Home with the main menu focused on Home (the video stays
+  // parked, paused, in the preview), not back through the detail page and list it was started from.
+  const exitVod = useCallback(() => {
+    contentFocus.current = { active: false, taken: false };
+    setStack([]);
+    setMenu('home');
+    setZone('menu');
+    setGuideNav(false);
+    navFocus.current = 0;
+    setGridTick((t) => t + 1);
+  }, []);
+
   const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
   const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
   const select = useCallback((k: MenuKey) => {
@@ -193,7 +205,7 @@ function Shell() {
           <PlayerScreen
             key={route.source.kind === 'vod' ? route.source.item.Id : 'live'}
             source={route.source}
-            onExit={pop}
+            onExit={route.source.kind === 'vod' ? exitVod : pop}
             onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c })}
           />
         ) : (
