@@ -159,6 +159,18 @@ export class JellyfinClient {
   async seriesTimers(): Promise<JfSeriesTimer[]> {
     return (await this.get<{ Items: JfSeriesTimer[] }>('/LiveTv/SeriesTimers')).Items;
   }
+  /**
+   * Total tuners across the Live TV tuner hosts, read from the server's live TV configuration (admin
+   * accounts only). Returns 0 when it can't be read or every host is "unlimited" (TunerCount 0).
+   */
+  async tunerCount(): Promise<number> {
+    try {
+      const c = await this.get<{ TunerHosts?: { TunerCount?: number }[] }>('/System/Configuration/livetv');
+      return (c.TunerHosts ?? []).reduce((n, h) => n + (h.TunerCount && h.TunerCount > 0 ? h.TunerCount : 0), 0);
+    } catch {
+      return 0;
+    }
+  }
   cancelTimer(id: string) {
     return this.del(`/LiveTv/Timers/${id}`);
   }

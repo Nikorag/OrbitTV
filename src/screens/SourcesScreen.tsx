@@ -116,6 +116,7 @@ export function SourcesScreen({ section }: { section: string }) {
         return [
           { id: 'direct', label: 'Prefer direct play', hint: 'Play the original file when the device can decode it. Falls back to server transcoding automatically.', value: settings.directPlay, onPress: cycle('directPlay', ['On', 'Off']) },
           { id: 'next', label: 'Autoplay next episode', hint: 'In the last 30 seconds of an episode an Up next card appears: press OK to play it now, Back to cancel, or do nothing and it starts after 10 seconds.', value: settings.autoplayNext, onPress: cycle('autoplayNext', ['On', 'Off']) },
+          { id: 'guard', label: 'Recording guard', hint: 'Ask before tuning a channel that would take a stream from a recording in progress. Auto uses the tuner count from Jellyfin (admin accounts) or 1; or set how many streams you can run at once.', value: settings.recordingGuard, onPress: cycle('recordingGuard', ['Auto', '1', '2', '3', '4', 'Off']) },
           { id: 'quality', label: 'Transcode quality', hint: 'Bitrate limit used when the server has to transcode.', value: settings.maxQuality, onPress: cycle('maxQuality', ['Auto', '1080p', '720p']) },
         ];
       case 'display':

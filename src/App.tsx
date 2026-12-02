@@ -18,6 +18,8 @@ import { RecordingsScreen } from './screens/RecordingsScreen';
 import { loadLastChannel, saveLastChannel } from './lib/storage';
 import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
+import { useRecordingGuard } from './components/useRecordingGuard';
+import { checkRecordingGuard } from './lib/recordingGuard';
 import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
 import { gradFor, MenuKey, Preview } from './data';
@@ -43,6 +45,7 @@ function Shell() {
   const [loaded] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold });
   const { width, height } = useWindowDimensions();
   const app = useApp();
+  const guard = useRecordingGuard();
   const [menu, setMenu] = useState<MenuKey>('home');
   const [stack, setStack] = useState<Route[]>([]);
   const [lastPlayed, setLastPlayed] = useState<Preview | null>(null);
@@ -92,10 +95,13 @@ function Shell() {
   }, [stack.length, menu, guideNav, pop, push, lastPlayed]);
 
   const playChannel = useCallback((c: LiveChannel) => {
-    vodSession.release(app.jf); // a parked film gives way to live TV
-    setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
-    push({ name: 'player', source: { kind: 'live', channel: c } });
-  }, [push, app.jf]);
+    // Tuning a channel can take a stream from a recording that is running: ask first.
+    guard.ask(c, () => {
+      vodSession.release(app.jf); // a parked film gives way to live TV
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      push({ name: 'player', source: { kind: 'live', channel: c } });
+    });
+  }, [push, app.jf, guard.ask]);
 
   const playItem = useCallback((item: JfItem, resumeTicks: number) => {
     setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
@@ -146,7 +152,10 @@ function Shell() {
     if (app.settings.resumeLast !== 'On') return;
     loadLastChannel().then((id) => {
       const c = id ? app.channels.find((x) => x.id === id) : undefined;
-      if (c) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      // Restoring starts the preview stream, so it must not take one from a recording either.
+      if (c) checkRecordingGuard(app.jf, app.settings.recordingGuard, c).then((r) => {
+        if (!r.block) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      });
     });
   }, [app.ready, app.channels, app.settings.resumeLast]);
 
@@ -230,6 +239,7 @@ function Shell() {
             </Sidebar>
           </>
         )}
+        {guard.dialog}
       </View>
     </View>
   );

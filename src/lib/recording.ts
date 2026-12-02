@@ -4,8 +4,8 @@ import type { EpgProgramme } from './xmltv';
 
 const channelCache = new WeakMap<JellyfinClient, Promise<JfLiveChannel[]>>();
 
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const normNoHd = (s: string) => norm(s.replace(/\b(hd|uhd|4k|fhd|sd)\b/gi, ''));
+export const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const normNoHd = (s: string) => norm(s.replace(/\b(hd|uhd|4k|fhd|sd)\b/gi, ''));
 
 /** Find the same channel on the Jellyfin server (matched by name, then channel number). */
 export async function findJfChannel(jf: JellyfinClient, ch: LiveChannel): Promise<JfLiveChannel> {

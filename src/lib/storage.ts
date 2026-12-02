@@ -19,6 +19,8 @@ export type Settings = {
   /** Offer the next episode near the end of a series episode and start it automatically. */
   autoplayNext: 'On' | 'Off';
   showClock: 'On' | 'Off';
+  /** Ask before tuning a channel that would take a tuner/connection away from a recording in progress. */
+  recordingGuard: 'Auto' | '1' | '2' | '3' | '4' | 'Off';
   /** Start the last watched channel in the preview window when the app opens. */
   resumeLast: 'On' | 'Off';
   /** Radarr / Sonarr for "Coming soon" (upcoming films and episodes). */
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxQuality: 'Auto',
   autoplayNext: 'On',
   showClock: 'On',
+  recordingGuard: 'Auto',
   resumeLast: 'Off',
   radarrUrl: '',
   radarrKey: '',
