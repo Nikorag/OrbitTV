@@ -23,6 +23,9 @@ import { pickLive } from '../lib/picks';
 import type { JellyfinClient } from '../lib/jellyfin';
 import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
 import { useComingSoon } from '../lib/useComingSoon';
+import { RequestDialog } from '../components/RequestDialog';
+import { useSeerrRequests } from '../lib/useSeerrRequests';
+import { SeerrResult } from '../lib/seerr';
 
 type Props = {
   onOpen: (id: string) => void;
@@ -124,6 +127,9 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   else for (let k = 0; k < Math.max(jfSlides.length, liveSlides.length); k++) slides.push(...[jfSlides[k], liveSlides[k]].filter(Boolean) as HeroData[]);
   if (!slides.length) slides = jfSlides.length ? jfSlides : liveSlides;
   const loadingHero = !!jf && randomHeroes === undefined && !slides.length;
+  const { requests, reload: reloadRequests } = useSeerrRequests();
+  const [asking, setAsking] = useState<SeerrResult | null>(null);
+  const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
   const nextUp = home ? nextUpRow(home.nextUp, home.resume) : [];
   const recent = home ? [...home.latestMovies, ...home.latestShows].slice(0, 14) : [];
   const nothing = !jf && channels.length === 0;
@@ -185,6 +191,14 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
             </Row>
           )}
 
+          {requests.length > 0 && (
+            <Row onReveal={revealRow} title="Your requests">
+              {requests.map(({ item, label }) => (
+                <Tile key={`${item.kind}${item.id}`} width={185} height={270} title={item.title} subtitle={label} colors={gradFor(item.title)} uri={item.poster} badge={{ label: item.kind === 'tv' ? 'series' : 'film', color: '#2b6fd9' }} onPress={() => setAsking(item)} />
+              ))}
+            </Row>
+          )}
+
           {jf && recent.length > 0 && (
             <Row onReveal={revealRow} title="Recently added">
               {recent.map((it) => (
@@ -202,16 +216,22 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     </>
   );
 
+  const dialog = asking ? <RequestDialog item={asking} cfg={seerrCfg} onClose={() => setAsking(null)} onRequested={reloadRequests} /> : null;
+
   if (nativePage) {
     return (
-      <View style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720, overflow: 'hidden' }}>
-        <Animated.View style={{ width: 960, transform: [{ translateY: pageY }] }} onLayout={(e) => { contentH.current = e.nativeEvent.layout.height; }}>
-          {content}
-        </Animated.View>
-      </View>
+      <>
+        <View style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720, overflow: 'hidden' }}>
+          <Animated.View style={{ width: 960, transform: [{ translateY: pageY }] }} onLayout={(e) => { contentH.current = e.nativeEvent.layout.height; }}>
+            {content}
+          </Animated.View>
+        </View>
+        {dialog}
+      </>
     );
   }
   return (
+    <>
     <ScrollView
       ref={vScroller}
       scrollEventThrottle={16}
@@ -221,6 +241,8 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     >
       {content}
     </ScrollView>
+    {dialog}
+    </>
   );
 }
 

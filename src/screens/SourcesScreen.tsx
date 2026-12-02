@@ -8,6 +8,7 @@ import { colors } from '../theme';
 import { useApp } from '../state/AppState';
 import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
+import { checkSeerr, seerrReady } from '../lib/seerr';
 
 export const SECTIONS = [
   { key: 'jellyfin', label: 'Jellyfin' },
@@ -51,9 +52,9 @@ export function SourcesScreen({ section }: { section: string }) {
   const app = useApp();
   const { settings, update } = app;
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; busy?: boolean }>({});
+  const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; seerr?: string; busy?: boolean }>({});
 
-  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey', title: string, placeholder: string) => () =>
+  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey' | 'seerrUrl', title: string, placeholder: string) => () =>
     setEditing({ title, initial: settings[key], placeholder, onSubmit: (v) => { update({ [key]: v } as Partial<Settings>); setEditing(null); } });
 
   const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
@@ -101,6 +102,16 @@ export function SourcesScreen({ section }: { section: string }) {
             sonarr: line(!!(settings.sonarrUrl && settings.sonarrKey), d.errors.sonarr, d.episodes.length, 'episode' + (d.episodes.length === 1 ? '' : 's')),
           });
         };
+        const checkSeerrNow = async () => {
+          setArrCheck((c) => ({ ...c, busy: true, seerr: undefined }));
+          let seerr: string;
+          if (!seerrReady({ url: settings.seerrUrl, key: settings.seerrKey })) seerr = 'Not set up';
+          else {
+            try { const n = await checkSeerr({ url: settings.seerrUrl, key: settings.seerrKey }); seerr = `Connected: ${n} request${n === 1 ? '' : 's'}`; }
+            catch (e) { seerr = e instanceof Error ? e.message : String(e); }
+          }
+          setArrCheck((c) => ({ ...c, busy: false, seerr }));
+        };
         const tone = (s?: string) => (!s ? undefined : s.startsWith('Connected') ? ('ok' as const) : s === 'Not set up' ? undefined : ('error' as const));
         return [
           { id: 'rad-url', label: 'Radarr address', hint: 'Upcoming films appear in a Coming soon row on Home.', value: settings.radarrUrl || 'Not set', onPress: text('radarrUrl', 'Radarr address', 'http://192.168.1.10:7878') },
@@ -110,6 +121,10 @@ export function SourcesScreen({ section }: { section: string }) {
           { id: 'arr-test', label: 'Check connections', value: arrCheck.busy ? 'Checking…' : 'Press OK', onPress: () => { check(); } },
           ...(arrCheck.radarr ? [{ id: 'rad-status', label: 'Radarr', value: arrCheck.radarr, tone: tone(arrCheck.radarr), info: true } as Row] : []),
           ...(arrCheck.sonarr ? [{ id: 'son-status', label: 'Sonarr', value: arrCheck.sonarr, tone: tone(arrCheck.sonarr), info: true } as Row] : []),
+          { id: 'seerr-url', label: 'Seerr address', hint: 'Seerr, Jellyseerr or Overseerr. Search then offers a Request button for films and shows that are not in your library, and Home lists your requests.', value: settings.seerrUrl || 'Not set', onPress: text('seerrUrl', 'Seerr address', 'http://192.168.1.10:5055') },
+          { id: 'seerr-key', label: 'Seerr API key', hint: 'Seerr > Settings > General > API Key. Requests are made as that account.', value: mask(settings.seerrKey), onPress: () => setEditing({ title: 'Seerr API key', initial: settings.seerrKey, secret: true, onSubmit: (v) => { update({ seerrKey: v }); setEditing(null); } }) },
+          { id: 'seerr-test', label: 'Check Seerr', value: arrCheck.busy ? 'Checking…' : 'Press OK', onPress: () => { checkSeerrNow(); } },
+          ...(arrCheck.seerr ? [{ id: 'seerr-status', label: 'Seerr', value: arrCheck.seerr, tone: tone(arrCheck.seerr), info: true } as Row] : []),
         ];
       }
       case 'playback':
