@@ -155,25 +155,27 @@ const ROW_W = 960;
 const ROW_PAD = 36;
 
 /**
- * A horizontal carousel. Focus alone doesn't scroll it reliably, so the cursor could jump to the menu while
- * tiles were still hidden off to the left: scroll explicitly so the focused tile is always in view, a sliver of
- * the previous one peeks out, and the first tile brings the row all the way back to the start.
+ * A horizontal carousel. Focus alone doesn't scroll it reliably, so scroll explicitly: the focused tile is kept
+ * centred (clamped at the two ends), which also brings the row all the way back to the start on the first tile.
  */
 function Row({ title, children, onReveal }: { title: string; children: React.ReactNode; onReveal?: (y: number, height: number) => void }) {
   const scroller = useRef<any>(null);
   const scrollX = useRef(0);
+  const contentW = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const layouts = useRef<{ x: number; width: number }[]>([]);
   const box = useRef<{ y: number; height: number } | null>(null);
   const reveal = (i: number) => {
     if (box.current) onReveal?.(box.current.y, box.current.height); // keep the whole row on screen vertically
     const l = layouts.current[i];
     if (!l) return;
-    const x = scrollX.current;
-    let target: number | null = null;
-    if (i === 0) target = 0;
-    else if (l.x - ROW_PAD < x) target = Math.max(0, l.x - ROW_PAD - 60);
-    else if (l.x + l.width + ROW_PAD > x + ROW_W) target = l.x + l.width + 60 - ROW_W;
-    if (target !== null && Math.abs(target - x) > 1) scroller.current?.scrollTo({ x: target, animated: true });
+    // Always centre the focused tile; only the first few (which can't be centred) rest against the left edge,
+    // and the last few against the right edge.
+    const max = Math.max(0, contentW.current - ROW_W);
+    const target = Math.min(max, Math.max(0, l.x + l.width / 2 - ROW_W / 2));
+    // Slightly deferred, so it lands after Android's own scroll-to-focus (which would otherwise win some of the time).
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => scroller.current?.scrollTo({ x: target, animated: true }), 30);
   };
   const items = React.Children.toArray(children);
   return (
@@ -185,6 +187,7 @@ function Row({ title, children, onReveal }: { title: string; children: React.Rea
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}
+        onContentSizeChange={(w) => { contentW.current = w; }}
         style={{ marginTop: 8 }}
         contentContainerStyle={{ paddingHorizontal: ROW_PAD, gap: 16, paddingVertical: 10 }}
       >
