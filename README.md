@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=ac1b62" /></a>
   <a href="https://github.com/Nikorag/OrbitTV/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Nikorag/OrbitTV/test.yml?branch=main&label=tests" /></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green" /></a>
   <img alt="Platform: Fire TV and Android TV" src="https://img.shields.io/badge/platform-Fire%20TV%20%7C%20Android%20TV-lightgrey" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK%2058-000020" />
   <img alt="Node 22+" src="https://img.shields.io/badge/node-%E2%89%A522-339933" />
@@ -287,4 +288,4 @@ Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIB
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved until one is added.
+[MIT](LICENSE)
