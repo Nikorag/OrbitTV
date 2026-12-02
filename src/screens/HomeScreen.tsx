@@ -134,12 +134,50 @@ export function HomeScreen({ onOpen, onPlayChannel, onGoSources }: Props) {
   );
 }
 
+const ROW_W = 960;
+const ROW_PAD = 36;
+
+/**
+ * A horizontal carousel. Focus alone doesn't scroll it reliably, so the cursor could jump to the menu while
+ * tiles were still hidden off to the left: scroll explicitly so the focused tile is always in view, a sliver of
+ * the previous one peeks out, and the first tile brings the row all the way back to the start.
+ */
 function Row({ title, children }: { title: string; children: React.ReactNode }) {
+  const scroller = useRef<any>(null);
+  const scrollX = useRef(0);
+  const layouts = useRef<{ x: number; width: number }[]>([]);
+  const reveal = (i: number) => {
+    const l = layouts.current[i];
+    if (!l) return;
+    const x = scrollX.current;
+    let target: number | null = null;
+    if (i === 0) target = 0;
+    else if (l.x - ROW_PAD < x) target = Math.max(0, l.x - ROW_PAD - 60);
+    else if (l.x + l.width + ROW_PAD > x + ROW_W) target = l.x + l.width + 60 - ROW_W;
+    if (target !== null && Math.abs(target - x) > 1) scroller.current?.scrollTo({ x: target, animated: true });
+  };
+  const items = React.Children.toArray(children);
   return (
     <>
       <T size={27} style={{ marginLeft: 36, marginTop: 4 }}>{title}</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
-        {children}
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}
+        style={{ marginTop: 8 }}
+        contentContainerStyle={{ paddingHorizontal: ROW_PAD, gap: 16, paddingVertical: 10 }}
+      >
+        {items.map((child, i) =>
+          React.isValidElement<{ onFocusChange?: (f: boolean) => void }>(child) ? (
+            <View key={child.key ?? i} onLayout={(e) => { layouts.current[i] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }; }}>
+              {React.cloneElement(child, { onFocusChange: (f: boolean) => { child.props.onFocusChange?.(f); if (f) reveal(i); } })}
+            </View>
+          ) : (
+            child
+          ),
+        )}
       </ScrollView>
     </>
   );
