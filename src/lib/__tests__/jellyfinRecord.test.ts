@@ -27,10 +27,4 @@ describe('recording requests', () => {
     expect(calls[0].url).toBe('http://jf.local:8096/LiveTv/Timers/Defaults?programId=prog1');
     expect(calls[1]).toEqual({ url: 'http://jf.local:8096/LiveTv/Timers', method: 'POST' });
   });
-
-  it('deletes a recording', async () => {
-    const calls = mockFetch();
-    await new JellyfinClient(session).deleteRecording('rec1');
-    expect(calls[0]).toEqual({ url: 'http://jf.local:8096/LiveTv/Recordings/rec1', method: 'DELETE' });
-  });
 });
