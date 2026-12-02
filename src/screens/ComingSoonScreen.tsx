@@ -5,6 +5,7 @@ import { T } from '../components/T';
 import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
 import { Tile } from '../components/Tile';
+import { FocusStrip } from '../components/FocusStrip';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import { ComingItem, episodeCode, RELEASE_TEXT, releaseLabel } from '../lib/arr';
@@ -51,11 +52,11 @@ export function ComingSoonScreen({ item }: { item: ComingItem }) {
       {item.kind === 'series' && item.upcoming && item.upcoming.length > 0 && (
         <>
           <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Upcoming episodes</T>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
+          <FocusStrip style={{ marginTop: 10 }}>
             {item.upcoming.map((e) => (
               <Tile key={e.id} dim width={282} height={158} title={`${episodeCode(e)} - ${e.episodeTitle ?? 'TBA'}`} subtitle={releaseLabel(e.date)} colors={gradFor(e.title)} uri={e.fanart ?? e.poster} />
             ))}
-          </ScrollView>
+          </FocusStrip>
         </>
       )}
       <View style={{ height: 24 }} />

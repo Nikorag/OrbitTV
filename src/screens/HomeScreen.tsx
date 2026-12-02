@@ -3,6 +3,7 @@ import { Animated, Image, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
+import { FocusStrip } from '../components/FocusStrip';
 import { LiveTile } from '../components/LiveTile';
 import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
@@ -186,56 +187,15 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   );
 }
 
-const ROW_W = 960;
-const ROW_PAD = 36;
-
-/**
- * A horizontal carousel. Focus alone doesn't scroll it reliably, so scroll explicitly: the focused tile is kept
- * centred (clamped at the two ends), which also brings the row all the way back to the start on the first tile.
- */
+/** A Home carousel: tiles centred as you move through them, and the page scrolled so the whole row stays on screen. */
 function Row({ title, children, onReveal }: { title: string; children: React.ReactNode; onReveal?: (y: number, height: number) => void }) {
-  const scroller = useRef<any>(null);
-  const scrollX = useRef(0);
-  const contentW = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const layouts = useRef<{ x: number; width: number }[]>([]);
   const box = useRef<{ y: number; height: number } | null>(null);
-  const reveal = (i: number) => {
-    if (box.current) onReveal?.(box.current.y, box.current.height); // keep the whole row on screen vertically
-    const l = layouts.current[i];
-    if (!l) return;
-    // Always centre the focused tile; only the first few (which can't be centred) rest against the left edge,
-    // and the last few against the right edge.
-    const max = Math.max(0, contentW.current - ROW_W);
-    const target = Math.min(max, Math.max(0, l.x + l.width / 2 - ROW_W / 2));
-    // Slightly deferred, so it lands after Android's own scroll-to-focus (which would otherwise win some of the time).
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => scroller.current?.scrollTo({ x: target, animated: true }), 30);
-  };
-  const items = React.Children.toArray(children);
   return (
     <View onLayout={(e) => { box.current = { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }; }}>
       <T size={27} style={{ marginLeft: 36, marginTop: 4 }}>{title}</T>
-      <ScrollView
-        ref={scroller}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}
-        onContentSizeChange={(w) => { contentW.current = w; }}
-        style={{ marginTop: 8 }}
-        contentContainerStyle={{ paddingHorizontal: ROW_PAD, gap: 16, paddingVertical: 10 }}
-      >
-        {items.map((child, i) =>
-          React.isValidElement<{ onFocusChange?: (f: boolean) => void }>(child) ? (
-            <View key={child.key ?? i} onLayout={(e) => { layouts.current[i] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }; }}>
-              {React.cloneElement(child, { onFocusChange: (f: boolean) => { child.props.onFocusChange?.(f); if (f) reveal(i); } })}
-            </View>
-          ) : (
-            child
-          ),
-        )}
-      </ScrollView>
+      <FocusStrip style={{ marginTop: 8 }} onItemFocus={() => { if (box.current) onReveal?.(box.current.y, box.current.height); }}>
+        {children}
+      </FocusStrip>
     </View>
   );
 }
