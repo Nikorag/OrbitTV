@@ -120,6 +120,18 @@ export class JellyfinClient {
     return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'DELETE' });
   }
 
+  // ---- watched state ----------------------------------------------------
+
+  /** Mark a film, episode, season or series watched / unwatched (a season or series applies to all its episodes). Resets the resume position. */
+  setPlayed(id: string, played: boolean) {
+    const path = `/Users/${this.s.userId}/PlayedItems/${id}`;
+    return played ? this.post(path, {}) : this.del(path);
+  }
+  /** Forget the resume position (the item leaves Continue watching) without changing whether it is watched. */
+  clearProgress(id: string) {
+    return this.post(`/Users/${this.s.userId}/Items/${id}/UserData`, { PlaybackPositionTicks: 0 });
+  }
+
   // ---- Live TV: recordings and timers -----------------------------------
 
   async liveChannels(): Promise<JfLiveChannel[]> {
