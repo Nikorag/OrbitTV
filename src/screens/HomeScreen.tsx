@@ -20,9 +20,12 @@ import { loadLastChannel } from '../lib/storage';
 import { pickLive } from '../lib/picks';
 import { getLibrary } from '../lib/library';
 import type { JellyfinClient } from '../lib/jellyfin';
+import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
+import { useComingSoon } from '../lib/useComingSoon';
 
 type Props = {
   onOpen: (id: string) => void;
+  onOpenSoon: (item: ComingItem) => void;
   onPlayChannel: (c: LiveChannel) => void;
   onGoSources: () => void;
 };
@@ -54,7 +57,7 @@ function useRandomHeroes(jf: JellyfinClient | null): JfItem[] | undefined {
   return items; // undefined while loading
 }
 
-export function HomeScreen({ onOpen, onPlayChannel, onGoSources }: Props) {
+export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: Props) {
   const { jf, home, homeError, channels, programmesFor, favourites, settings } = useApp();
 
   const [lastId, setLastId] = useState<string | undefined>();
@@ -63,6 +66,20 @@ export function HomeScreen({ onOpen, onPlayChannel, onGoSources }: Props) {
     () => pickLive({ channels, programmesFor, favourites, lastChannelId: lastId, limit: 4 }).map(({ c, p }) => ({ c, title: p.title })),
     [channels, favourites, programmesFor, lastId],
   );
+
+  // Coming soon: upcoming films (Radarr) and series (Sonarr, one tile per series), soonest first.
+  const coming = useComingSoon();
+  const soon = useMemo(() => [...coming.movies, ...groupBySeries(coming.episodes)].sort((a, b) => a.date - b.date).slice(0, 20), [coming.movies, coming.episodes]);
+  // A series Jellyfin already has opens its own page (with the Coming soon tab); anything else opens the Coming soon page.
+  const openSoon = async (c: ComingItem) => {
+    if (jf && c.kind === 'series') {
+      try {
+        const hit = (await jf.search(c.title, 10)).find((i) => i.Type === 'Series' && sameSeries(c, i));
+        if (hit) return onOpen(hit.Id);
+      } catch { /* fall through to the Coming soon page */ }
+    }
+    onOpenSoon(c);
+  };
 
   const randomHeroes = useRandomHeroes(jf);
   // Slides rotate every 10s: random Jellyfin titles and/or programmes on now, per Sources > Display > Home hero.
@@ -113,6 +130,24 @@ export function HomeScreen({ onOpen, onPlayChannel, onGoSources }: Props) {
                   <Tile key={it.Id} width={282} height={158} title={it.SeriesName ?? it.Name} subtitle={it.Type === 'Episode' ? itemTitle(it) : `${Math.max(1, Math.round((total - pos) / TICKS / 60))} min left`} colors={gradFor(it.Name)} uri={jf.landscape(it)} progress={total ? pos / total : undefined} onPress={() => onOpen(it.Id)} />
                 );
               })}
+            </Row>
+          )}
+
+          {soon.length > 0 && (
+            <Row title="Coming soon">
+              {soon.map((c) => (
+                <Tile
+                  key={c.id}
+                  width={282}
+                  height={158}
+                  title={c.title}
+                  subtitle={c.kind === 'movie' ? c.year?.toString() : `${episodeCode(c)}${c.season !== undefined && c.episode === 1 ? ' · new season' : ''}`}
+                  colors={gradFor(c.title)}
+                  uri={c.fanart ?? c.poster}
+                  badge={{ label: releaseLabel(c.date), color: '#2b6fd9' }}
+                  onPress={() => openSoon(c)}
+                />
+              ))}
             </Row>
           )}
 
