@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
@@ -6,7 +6,9 @@ import { Art } from '../components/Art';
 import { Focusable } from '../components/Focusable';
 import { RecTile } from '../components/RecTile';
 import { FocusStrip } from '../components/FocusStrip';
-import { gradFor } from '../data';
+import { fmtTime, gradFor } from '../data';
+import { useApp } from '../state/AppState';
+import { conflictLimit, conflictShort, conflictText, findConflicts } from '../lib/recordingConflicts';
 import { colors } from '../theme';
 import { useTitleArt } from '../lib/artwork';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
@@ -192,14 +194,18 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
 
 // ---- schedule ---------------------------------------------------------------------
 
-type Row = { id: string; title: string; channel?: string; start: string; end: string; overview?: string; fromSeries: boolean; cancel: () => Promise<void> };
+type Row = { id: string; clash?: string; clashShort?: string; title: string; channel?: string; start: string; end: string; overview?: string; fromSeries: boolean; cancel: () => Promise<void> };
 
 /** Upcoming recordings grouped by day with the time up front, plus the series being recorded. */
 export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: JellyfinClient; timers: JfTimer[]; seriesTimers: JfSeriesTimer[]; onChanged: () => void }) {
+  const { settings } = useApp();
+  const [limit, setLimit] = useState(0);
+  useEffect(() => { let alive = true; conflictLimit(jf, settings.recordingGuard).then((n) => { if (alive) setLimit(n); }).catch(() => {}); return () => { alive = false; }; }, [jf, settings.recordingGuard]);
+  const conflicts = useMemo(() => findConflicts(timers, limit), [timers, limit]);
   const [pick, setPick] = useState<{ kind: 'timer'; row: Row } | { kind: 'series'; s: JfSeriesTimer } | null>(null);
   const rows: Row[] = [...timers]
     .sort((a, b) => a.StartDate.localeCompare(b.StartDate))
-    .map((t) => ({ id: t.Id, title: t.Name, channel: t.ChannelName, start: t.StartDate, end: t.EndDate, overview: t.Overview, fromSeries: !!t.SeriesTimerId, cancel: () => jf.cancelTimer(t.Id) }));
+    .map((t) => ({ id: t.Id, clash: conflicts.get(t.Id) ? conflictText(conflicts.get(t.Id)!, limit, fmtTime) : undefined, clashShort: conflicts.get(t.Id) ? conflictShort(conflicts.get(t.Id)!) : undefined, title: t.Name, channel: t.ChannelName, start: t.StartDate, end: t.EndDate, overview: t.Overview, fromSeries: !!t.SeriesTimerId, cancel: () => jf.cancelTimer(t.Id) }));
   const days: { label: string; rows: Row[] }[] = [];
   for (const r of rows) {
     const label = dayLabel(r.start);
@@ -216,7 +222,7 @@ export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: Jel
       <ScrollView style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <T size={32} weight={500} style={{ marginTop: 26 }}>Scheduled</T>
         <T size={17} weight={300} color={colors.textSoft} style={{ marginBottom: 6 }}>
-          {rows.length ? `${rows.length} recording${rows.length === 1 ? '' : 's'} coming up${rows[0] ? `, next ${dayLabel(rows[0].start).toLowerCase()} at ${timeOf(rows[0].start)}` : ''}. Press OK for details or to cancel.` : 'No single recordings are scheduled.'}
+          {rows.length ? `${rows.length} recording${rows.length === 1 ? '' : 's'} coming up${conflicts.size ? ` (${conflicts.size} in conflict)` : ''}${rows[0] ? `, next ${dayLabel(rows[0].start).toLowerCase()} at ${timeOf(rows[0].start)}` : ''}. Press OK for details or to cancel.` : 'No single recordings are scheduled.'}
         </T>
 
         {days.map((d) => (
@@ -234,7 +240,9 @@ export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: Jel
                   <View style={{ flex: 1 }}>
                     <T size={22} weight={600} numberOfLines={1}>{r.title}</T>
                     <T size={16} weight={300} color={colors.textSoft} numberOfLines={1}>{[r.channel, r.fromSeries ? 'from a series recording' : ''].filter(Boolean).join(' · ')}</T>
+                    {r.clashShort ? <T size={15} weight={400} color="#ffb86b" numberOfLines={1}>{r.clashShort}</T> : null}
                   </View>
+                  {r.clash ? <View style={{ backgroundColor: '#c77a1c', paddingHorizontal: 8, paddingVertical: 2 }}><T size={13} weight={600}>CLASH</T></View> : null}
                   <View style={{ backgroundColor: RED, paddingHorizontal: 8, paddingVertical: 2 }}><T size={13} weight={600}>REC</T></View>
                 </Focusable>
               );
@@ -271,6 +279,7 @@ export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: Jel
             `${when(pick.row.start)} – ${timeOf(pick.row.end)}${lengthLabel(pick.row.start, pick.row.end) ? ` (${lengthLabel(pick.row.start, pick.row.end)})` : ''}`,
             pick.row.channel ?? '',
             pick.row.overview ?? '',
+            pick.row.clash ?? '',
             pick.row.fromSeries ? 'Part of a series recording: cancelling this removes only this episode.' : '',
           ].filter(Boolean)}
           confirmLabel="Cancel this recording"
