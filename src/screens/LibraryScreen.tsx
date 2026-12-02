@@ -75,9 +75,6 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
   const [data, setData] = useState<Loaded | null>(() => (jf ? cachedLibrary(jf, key) ?? null : null));
   const [error, setError] = useState<string | null>(null);
   const loadingMore = useRef(false);
-  const list = useRef<any>(null);
-  const scrollY = useRef(0);
-  const viewH = useRef(560);
 
   // First page.
   useEffect(() => {
@@ -106,18 +103,6 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jf, data, q.types, q.maxRating]);
 
-  // Keep the focused row fully on screen. Focus alone left the bottom row half cut off after scrolling back and forth.
-  const reveal = (index: number) => {
-    const row = Math.floor(index / COLS);
-    const top = PAD_TOP + row * ROW_H;
-    const bottom = top + CARD_H;
-    const y = scrollY.current;
-    let target: number | null = null;
-    if (top - 14 < y) target = Math.max(0, top - 14);
-    else if (bottom + PAD_BOTTOM > y + viewH.current) target = bottom + PAD_BOTTOM - viewH.current;
-    if (target !== null && Math.abs(target - y) > 1) list.current?.scrollToOffset({ offset: target, animated: true });
-  };
-
   if (!jf) {
     return <Empty title={q.title} body="Sign in to your Jellyfin server to browse your library." action="Open Sources" onAction={onGoSources} />;
   }
@@ -142,7 +127,6 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
         />
       ) : (
         <FlatList
-        ref={list}
         key={kind}
         data={data.items}
         numColumns={COLS}
@@ -156,11 +140,8 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
         windowSize={5}
         onEndReached={loadMore}
         onEndReachedThreshold={2}
-        scrollEventThrottle={16}
-        onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
-        onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}
-        renderItem={({ item, index }: { item: JfItem; index: number }) => (
-          <Tile width={CARD_W} height={CARD_H} title={item.Name} colors={gradFor(item.Name)} uri={jf.poster(item)} onFocusChange={(f) => f && reveal(index)} onPress={() => onOpen(item.Id)} />
+        renderItem={({ item }: { item: JfItem }) => (
+          <Tile width={CARD_W} height={CARD_H} title={item.Name} colors={gradFor(item.Name)} uri={jf.poster(item)} onPress={() => onOpen(item.Id)} />
         )}
       />
       )}

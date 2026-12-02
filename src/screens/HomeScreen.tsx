@@ -77,6 +77,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const vY = useRef(0);
   const contentH = useRef(0);
   const scrollPage = (y: number) => {
+    if (!nativePage) return; // the browser preview centres focus itself (webRemote)
     const max = Math.max(0, contentH.current - 720);
     const target = Math.min(max, Math.max(0, y));
     if (Math.abs(target - vY.current) < 1) return;

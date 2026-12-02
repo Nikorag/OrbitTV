@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, ScrollView, View } from 'react-native';
+import { BackHandler, Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Art } from '../components/Art';
@@ -144,8 +144,8 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
         </Banner>
         <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Btn preferred onFocusChange={(f) => f && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
-            <Btn danger onFocusChange={(f) => f && scroller.current?.scrollTo({ y: 0, animated: true })} label="Delete all" onPress={() => setConfirm(true)} />
+            <Btn preferred onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
+            <Btn danger onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label="Delete all" onPress={() => setConfirm(true)} />
           </View>
           {latest.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={4}>{latest.Overview}</T> : null}
         </View>
@@ -167,7 +167,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
                   jfUri={jf.landscape(e)}
                   badge={e.Status === 'InProgress' ? { label: 'recording', color: RED } : undefined}
                   progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined}
-                  onFocusChange={(f) => f && scroller.current?.scrollTo({ y: Math.max(0, stripY.current - 70), animated: true })}
+                  onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: Math.max(0, stripY.current - 70), animated: true })}
                   onPress={() => onOpen(e)}
                 />
               );

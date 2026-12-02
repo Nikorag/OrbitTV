@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ScrollView, StyleProp, View, ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleProp, View, ViewStyle } from 'react-native';
 
 type Props = {
   children: React.ReactNode;
@@ -25,6 +25,7 @@ export function FocusStrip({ children, style, contentStyle, onItemFocus }: Props
 
   const reveal = (i: number) => {
     onItemFocus?.(i);
+    if (Platform.OS === 'web') return; // the browser preview centres focus itself (webRemote)
     const l = layouts.current[i];
     if (!l) return;
     const max = Math.max(0, contentW.current - viewW.current);

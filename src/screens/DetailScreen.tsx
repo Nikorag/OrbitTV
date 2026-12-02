@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Art } from '../components/Art';
@@ -42,8 +42,9 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const scroller = useRef<any>(null);
   const epsY = useRef(0);
   // Bring the episode strip fully into view when it takes focus; return to the top for the buttons.
-  const scrollToEpisodes = () => scroller.current?.scrollTo({ y: Math.max(0, epsY.current - 70), animated: true });
-  const scrollToTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
+  const native = Platform.OS !== 'web'; // the browser preview centres focus itself (webRemote)
+  const scrollToEpisodes = () => native && scroller.current?.scrollTo({ y: Math.max(0, epsY.current - 70), animated: true });
+  const scrollToTop = () => native && scroller.current?.scrollTo({ y: 0, animated: true });
 
   useEffect(() => {
     if (!jf) return;
