@@ -1,13 +1,14 @@
 import { createVideoPlayer, VideoPlayer } from 'expo-video';
 import { TICKS } from './jellyfin';
 import type { JellyfinClient } from './jellyfin';
+import type { TrackChoice } from './tracks';
 
 /**
  * One shared player for Jellyfin video. Pressing Back while watching "parks" it: the player is paused
  * where it was (its last frame stays in the sidebar preview) instead of being torn down, so Back again
  * from the menu can bring it straight back full screen with no reload.
  */
-export type ParkedVod = { id: string; sessionId: string; mode: 'direct' | 'hls' };
+export type ParkedVod = { id: string; sessionId: string; mode: 'direct' | 'hls'; tracks?: TrackChoice };
 
 let player: VideoPlayer | null = null;
 let parked: ParkedVod | null = null;
