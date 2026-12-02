@@ -10,8 +10,10 @@ import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
 import { colors } from '../theme';
+import { useComingSoon } from '../lib/useComingSoon';
+import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
 
-type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void };
+type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void; onSoon: (item: ComingItem) => void };
 
 function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; onFocusChange?: (f: boolean) => void }) {
   return (
@@ -27,12 +29,15 @@ function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPr
   );
 }
 
-export function DetailScreen({ id, onPlay }: Props) {
+export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const { jf } = useApp();
   const [item, setItem] = useState<JfItem | null>(null);
   const [episodes, setEpisodes] = useState<JfItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [season, setSeason] = useState<number | null>(null);
+  const [tab, setTab] = useState<'now' | 'soon'>('now');
+  const [soonSeason, setSoonSeason] = useState<number | null>(null);
+  const coming = useComingSoon();
   const scroller = useRef<any>(null);
   const epsY = useRef(0);
   // Bring the episode strip fully into view when it takes focus; return to the top for the buttons.
@@ -74,6 +79,14 @@ export function DetailScreen({ id, onPlay }: Props) {
     return keys.map((k) => ({ n: k, label: k === 0 ? 'Other' : `Series ${k}`, eps: m.get(k)! }));
   }, [episodes]);
 
+  // Upcoming episodes (Sonarr) of this series, grouped by season for the Coming soon tab.
+  const soonEps = useMemo(() => (item?.Type === 'Series' ? coming.episodes.filter((e) => sameSeries(e, item)) : []), [item, coming.episodes]);
+  const soonSeasons = useMemo(() => {
+    const m = new Map<number, ComingItem[]>();
+    for (const e of soonEps) (m.get(e.season ?? 0) ?? m.set(e.season ?? 0, []).get(e.season ?? 0)!).push(e);
+    return [...m.keys()].sort((a, b) => a - b).map((k) => ({ n: k, label: k === 0 ? 'Other' : `Series ${k}`, eps: m.get(k)! }));
+  }, [soonEps]);
+
   if (!jf) return <Empty title="Not signed in" body="Sign in to Jellyfin in Sources." />;
   if (error) return <Empty title="Could not load" body={error} />;
   if (!item) return <Empty title="Loading…" body="" />;
@@ -114,22 +127,48 @@ export function DetailScreen({ id, onPlay }: Props) {
         {item.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={5}>{item.Overview}</T> : null}
       </View>
 
-      {episodes.length > 0 && (() => {
+      {(episodes.length > 0 || soonEps.length > 0) && (() => {
+        const hasSoon = soonEps.length > 0;
+        const showSoon = hasSoon && (tab === 'soon' || episodes.length === 0);
         const firstUnplayed = episodes.find((e) => !e.UserData?.Played) ?? episodes[0];
         const wanted = season ?? firstUnplayed?.ParentIndexNumber ?? 0;
         const cur = seasons.find((x) => x.n === wanted) ?? seasons[0];
+        const curSoon = soonSeasons.find((x) => x.n === soonSeason) ?? soonSeasons[0];
+        const tabs = showSoon ? soonSeasons : seasons;
+        const activeN = showSoon ? curSoon?.n : cur?.n;
+        const tabBox = { height: 48, minWidth: 130, paddingHorizontal: 22, alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: 'transparent' };
         return (
           <View onLayout={(e) => { epsY.current = e.nativeEvent.layout.y; }}>
-            <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
+            {hasSoon ? (
+              // Available now | Coming soon
+              <View style={{ flexDirection: 'row', gap: 8, marginLeft: 28, marginTop: 18 }}>
+                {(['now', 'soon'] as const).map((t) => {
+                  const on = (t === 'soon') === showSoon;
+                  return (
+                    <Focusable
+                      key={t}
+                      onFocusChange={(f) => { if (f) { setTab(t); scrollToEpisodes(); } }}
+                      onPress={() => setTab(t)}
+                      style={{ height: 48, paddingHorizontal: 8, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
+                      focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
+                    >
+                      <T size={27} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{t === 'now' ? 'Available now' : 'Coming soon'}</T>
+                    </Focusable>
+                  );
+                })}
+              </View>
+            ) : (
+              <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
+            )}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentContainerStyle={{ paddingHorizontal: 36, gap: 8, height: 64, alignItems: 'center' }}>
-              {seasons.map((x) => {
-                const on = x.n === cur.n;
+              {tabs.map((x) => {
+                const on = x.n === activeN;
                 return (
                   <Focusable
                     key={x.n}
-                    onFocusChange={(f) => { if (f) { setSeason(x.n); scrollToEpisodes(); } }}
-                    onPress={() => setSeason(x.n)}
-                    style={{ height: 48, minWidth: 130, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
+                    onFocusChange={(f) => { if (f) { (showSoon ? setSoonSeason : setSeason)(x.n); scrollToEpisodes(); } }}
+                    onPress={() => (showSoon ? setSoonSeason : setSeason)(x.n)}
+                    style={tabBox}
                     focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
                   >
                     <T size={21} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{x.label}</T>
@@ -138,13 +177,17 @@ export function DetailScreen({ id, onPlay }: Props) {
               })}
             </ScrollView>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 36, gap: 16, paddingVertical: 10 }}>
-              {cur.eps.map((e) => {
-                const p = e.UserData?.PlaybackPositionTicks ?? 0;
-                const code = `S${e.ParentIndexNumber ?? 0}:E${e.IndexNumber ?? '?'}`;
-                return (
-                  <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => f && scrollToEpisodes()} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} />
-                );
-              })}
+              {showSoon
+                ? curSoon?.eps.map((e) => (
+                    <Tile key={e.id} dim width={282} height={158} title={`${episodeCode(e)} - ${e.episodeTitle ?? 'TBA'}`} subtitle={releaseLabel(e.date)} colors={gradFor(e.title)} uri={e.fanart ?? e.poster} onFocusChange={(f) => f && scrollToEpisodes()} onPress={() => onSoon(e)} />
+                  ))
+                : cur?.eps.map((e) => {
+                    const p = e.UserData?.PlaybackPositionTicks ?? 0;
+                    const code = `S${e.ParentIndexNumber ?? 0}:E${e.IndexNumber ?? '?'}`;
+                    return (
+                      <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => f && scrollToEpisodes()} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} />
+                    );
+                  })}
             </ScrollView>
           </View>
         );

@@ -71,6 +71,7 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
 - **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
 - **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
+- **Coming soon (Radarr and Sonarr).** Optional. Upcoming films and episodes show in a *Coming soon* row on Home, with the release date on each tile. Opening one shows its details page with Play greyed out and when it will be available. For a series you already have, the page gains an *Available now | Coming soon* switch above the season tabs, so you can browse its upcoming episodes by season.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
 - **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
@@ -84,6 +85,7 @@ Screenshots are from a Fire TV Stick 4K Max.
 
 - A **Fire TV or Android TV** device (Fire TV Stick 4K Max tested). ARM 32 and 64-bit builds are produced.
 - A **Jellyfin server** (for movies, shows and recordings). Optional if you only want live TV.
+- Optional: **Radarr** and/or **Sonarr** (v3 or later) for the Coming soon row.
 - An **IPTV playlist** (M3U) and ideally an **XMLTV guide**. Optional if you only want Jellyfin.
 - For **recording**: Jellyfin Live TV configured with the same playlist and guide, so channel names match.
 - To build it yourself: Node.js 22+, JDK 17 and the Android SDK.
@@ -207,6 +209,8 @@ Everything is under **Sources**.
 | | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |
 | | Hide empty channels | On | Hide channels with no guide data once a guide is loaded |
 | | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
+| Coming soon | Radarr address and API key | | Upcoming films from Radarr's calendar (digital or disc release, else cinema date) |
+| | Sonarr address and API key | | Upcoming episodes from Sonarr's calendar. **Check connections** tests both |
 | Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
 | | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
 | | Transcode quality | Auto | Auto, 1080p or 720p |

@@ -13,6 +13,7 @@ export type JfItem = {
   SeriesName?: string;
   ParentIndexNumber?: number;
   IndexNumber?: number;
+  ProviderIds?: Record<string, string>;
   ImageTags?: { Primary?: string; Thumb?: string };
   BackdropImageTags?: string[];
   ImageBlurHashes?: Record<string, Record<string, string>>;
