@@ -13,6 +13,9 @@ import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
 import { colors } from '../theme';
 import { useComingSoon } from '../lib/useComingSoon';
 import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
+import { WatchMenu } from '../components/WatchMenu';
+import { useTVEventHandler } from '../lib/tv';
+import { allPlayed, countUnplayed, isResumable, patchItems, positionOf, withClearedProgress, withPlayed } from '../lib/watchState';
 
 type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void; onSoon: (item: ComingItem) => void };
 
@@ -31,7 +34,7 @@ function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPr
 }
 
 export function DetailScreen({ id, onPlay, onSoon }: Props) {
-  const { jf } = useApp();
+  const { jf, reloadHome } = useApp();
   const [item, setItem] = useState<JfItem | null>(null);
   const [episodes, setEpisodes] = useState<JfItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,8 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const [tab, setTab] = useState<'now' | 'soon'>('now');
   const [soonSeason, setSoonSeason] = useState<number | null>(null);
   const coming = useComingSoon();
+  const [menu, setMenu] = useState<JfItem | null>(null); // watched-state actions for one episode
+  const focusedEp = useRef<JfItem | null>(null);
   const scroller = useRef<any>(null);
   const epsY = useRef(0);
   // Bring the episode strip fully into view when it takes focus; return to the top for the buttons.
@@ -70,6 +75,37 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
     };
   }, [jf, id]);
 
+  // ---- watched state -----------------------------------------------------
+  // Update what's on screen straight away, then tell Jellyfin; put it back if the server refuses.
+  const applyWatch = async (ids: string[], serverCall: () => Promise<unknown>, fn: (it: JfItem) => JfItem) => {
+    const set = new Set(ids);
+    const before = { item, episodes };
+    setItem((it) => (it && set.has(it.Id) ? fn(it) : it));
+    setEpisodes((list) => patchItems(list, set, fn));
+    try {
+      await serverCall();
+      reloadHome(); // Continue watching may have changed
+    } catch {
+      setItem(before.item);
+      setEpisodes(before.episodes);
+      setError(null);
+    }
+  };
+  const markPlayed = (target: JfItem, played: boolean) => applyWatch([target.Id], () => jf!.setPlayed(target.Id, played), (it) => withPlayed(it, played));
+  const clearProgress = (target: JfItem) => applyWatch([target.Id], () => jf!.clearProgress(target.Id), withClearedProgress);
+  /** A whole series or one season: every episode in it. */
+  const markMany = (eps: JfItem[], played: boolean, serverId?: string) =>
+    applyWatch(
+      [...eps.map((e) => e.Id), ...(serverId ? [serverId] : [])],
+      () => (serverId ? jf!.setPlayed(serverId, played) : Promise.all(eps.map((e) => jf!.setPlayed(e.Id, played)))),
+      (it) => withPlayed(it, played),
+    );
+
+  // Long-press OK (R or O in the browser) on an episode opens its watched-state menu.
+  useTVEventHandler((e) => {
+    if (e.eventType === 'longSelect' && !menu && focusedEp.current) setMenu(focusedEp.current);
+  });
+
   // Series tabs: episodes grouped by season number; specials (season 0 / none) go under "Other".
   const seasons = useMemo(() => {
     const m = new Map<number, JfItem[]>();
@@ -99,9 +135,19 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const pos = target?.UserData?.PlaybackPositionTicks ?? 0;
   const resumable = pos > 30 * TICKS;
   const art = jf.backdrop(item, 1280) ?? jf.landscape(item, 1280);
+  const seriesWatched = isSeries && allPlayed(episodes);
+  const watched = isSeries ? seriesWatched : !!item.UserData?.Played;
+  const watchBtn = isSeries && !episodes.length ? null : (
+    <Btn
+      label={isSeries ? (watched ? 'Mark series unwatched' : 'Mark series watched') : watched ? 'Mark as unwatched' : 'Mark as watched'}
+      onFocusChange={(f) => f && scrollToTop()}
+      onPress={() => (isSeries ? markMany(episodes, !watched, item.Id) : markPlayed(item, !watched))}
+    />
+  );
   const meta = [item.ProductionYear, item.OfficialRating, runtimeLabel(item.RunTimeTicks), item.Genres?.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
 
   return (
+    <>
     <ScrollView ref={scroller} style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
       <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
         <Art uri={art} colors={gradFor(item.Name)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -125,6 +171,8 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
             />
           )}
           {target && resumable && <Btn label="Start over" onFocusChange={(f) => f && scrollToTop()} onPress={() => onPlay(target, 0)} />}
+          {watchBtn}
+          {!isSeries && resumable && <Btn label="Clear progress" onFocusChange={(f) => f && scrollToTop()} onPress={() => clearProgress(item)} />}
         </View>
         {item.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={5}>{item.Overview}</T> : null}
       </View>
@@ -187,7 +235,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                     const p = e.UserData?.PlaybackPositionTicks ?? 0;
                     const code = `S${e.ParentIndexNumber ?? 0}:E${e.IndexNumber ?? '?'}`;
                     return (
-                      <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => f && scrollToEpisodes()} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} />
+                      <Tile key={e.Id} width={282} height={158} title={`${code} - ${e.Name}`} subtitle={e.UserData?.Played ? 'Watched' : undefined} colors={gradFor(e.Name)} uri={jf.landscape(e)} onFocusChange={(f) => { if (f) { focusedEp.current = e; scrollToEpisodes(); } else if (focusedEp.current?.Id === e.Id) focusedEp.current = null; }} progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined} onPress={() => onPlay(e, p > 30 * TICKS ? p : 0)} onLongPress={() => setMenu(e)} />
                     );
                   })}
             </FocusStrip>
@@ -196,5 +244,24 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
       })()}
       <View style={{ height: 24 }} />
     </ScrollView>
+      {menu && (() => {
+        const m = episodes.find((x) => x.Id === menu.Id) ?? menu; // latest copy
+        const seasonEps = episodes.filter((x) => x.ParentIndexNumber === m.ParentIndexNumber);
+        const seasonDone = allPlayed(seasonEps);
+        const code = `S${m.ParentIndexNumber ?? 0}:E${m.IndexNumber ?? '?'}`;
+        return (
+          <WatchMenu
+            title={`${code} - ${m.Name}`}
+            subtitle={m.UserData?.Played ? 'Watched' : isResumable(m) ? `Stopped at ${Math.floor(positionOf(m) / TICKS / 60)}m` : `${countUnplayed(seasonEps)} unwatched in Series ${m.ParentIndexNumber ?? ''}`.trim()}
+            actions={[
+              { label: m.UserData?.Played ? 'Mark episode as unwatched' : 'Mark episode as watched', onPress: () => markPlayed(m, !m.UserData?.Played) },
+              ...(isResumable(m) ? [{ label: 'Clear resume point', onPress: () => clearProgress(m) }] : []),
+              { label: `${seasonDone ? 'Mark Series' : 'Mark Series'} ${m.ParentIndexNumber ?? ''} ${seasonDone ? 'unwatched' : 'watched'}`.replace('  ', ' '), onPress: () => markMany(seasonEps, !seasonDone) },
+            ]}
+            onClose={() => setMenu(null)}
+          />
+        );
+      })()}
+    </>
   );
 }

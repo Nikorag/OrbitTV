@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import type { JfSession } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
+import type { TrackPref } from './tracks';
 
 export type Settings = {
   jfUrl: string;
@@ -76,6 +77,14 @@ export const saveSettings = (s: Settings) => AsyncStorage.setItem(K.settings, JS
 
 export const loadSession = () => getJson<JfSession>(K.session);
 export const saveSession = (s: JfSession | null) => (s ? AsyncStorage.setItem(K.session, JSON.stringify(s)) : AsyncStorage.removeItem(K.session));
+
+/** Remembered audio/subtitle languages per series (see tracks.ts). */
+export const loadTrackPrefs = async () => (await getJson<Record<string, TrackPref>>('orbit.trackPrefs')) ?? {};
+export const saveTrackPref = async (seriesId: string, pref: TrackPref) => {
+  const all = await loadTrackPrefs();
+  all[seriesId] = pref;
+  await AsyncStorage.setItem('orbit.trackPrefs', JSON.stringify(all)).catch(() => {});
+};
 
 export const loadFavourites = async () => (await getJson<string[]>(K.favs)) ?? [];
 export const saveFavourites = (ids: string[]) => AsyncStorage.setItem(K.favs, JSON.stringify(ids));

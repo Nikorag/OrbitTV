@@ -13,6 +13,9 @@ import { T } from '../components/T';
 import { useApp } from '../state/AppState';
 import { useRecordingGuard } from '../components/useRecordingGuard';
 import { findFromStart, markOffered, OFFER_SECONDS, wasOffered, worthOffering } from '../lib/fromStart';
+import { TrackMenu } from '../components/TrackMenu';
+import { choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
+import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
 import { fmtTime } from '../data';
 import { useProgrammeArt } from '../lib/artwork';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
@@ -60,6 +63,13 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const mode = useRef<'direct' | 'hls'>('direct');
   const sessionId = useRef(`orbit-${Date.now().toString(36)}`);
   const resumed = useRef(false);
+  // Audio / subtitle choice (Jellyfin video). A non-default choice needs a server stream, so it forces HLS.
+  const [streams, setStreams] = useState<JfStream[]>([]);
+  const [choice, setChoice] = useState<TrackChoice>({});
+  const choiceRef = useRef<TrackChoice>({});
+  const [menu, setMenu] = useState(false);
+  const pendingSeek = useRef<number | null>(null);
+  const prefs = useRef<Record<string, TrackPref>>({});
 
   /** Live TV: the channel/time being browsed in the banner (not yet tuned). */
   const [browse, setBrowse] = useState<{ id: string; t: number } | null>(null);
@@ -83,7 +93,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       if (source.kind !== 'vod' || !jf) return;
       mode.current = m;
       const id = source.item.Id;
-      const uri = m === 'direct' ? jf.directUrl(id) : jf.hlsUrl(id, sessionId.current, BITRATE[settings.maxQuality], Platform.OS === 'web');
+      const uri = m === 'direct' ? jf.directUrl(id) : jf.hlsUrl(id, sessionId.current, BITRATE[settings.maxQuality], Platform.OS === 'web', choiceRef.current);
       if (Platform.OS === 'web') {
         setVodSrc({ url: uri, hls: m === 'hls' });
         return;
@@ -108,6 +118,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         // Coming back from the menu: it is still loaded and paused where it was.
         mode.current = parked.mode;
         sessionId.current = parked.sessionId;
+        choiceRef.current = parked.tracks ?? {};
+        setChoice(choiceRef.current);
         resumed.current = true;
         setBuffering(false);
         player.play();
@@ -136,7 +148,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     setError(null);
     if (source.kind === 'vod' && !resumed.current) {
       resumed.current = true;
-      if (source.resumeTicks > 0) ctl.currentTime = source.resumeTicks / TICKS;
+      const t = pendingSeek.current ?? source.resumeTicks / TICKS; // after switching tracks, carry on from where we were
+      pendingSeek.current = null;
+      if (t > 0) ctl.currentTime = t;
     }
   }, [source, ctl]);
 
@@ -161,6 +175,50 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     });
     return () => sub.remove();
   }, [player, source.kind, onVodReady, onMediaError]);
+
+  // ---- audio / subtitle tracks ---------------------------------------------
+  /** Restart the stream with these tracks, from the current position. */
+  const applyChoice = useCallback((c: TrackChoice, all: JfStream[] = streams) => {
+    if (source.kind !== 'vod' || !jf) return;
+    const pos = ctl.currentTime || source.resumeTicks / TICKS;
+    const old = sessionId.current;
+    jf.reportStopped(source.item.Id, old, Math.floor(pos * TICKS));
+    sessionId.current = `orbit-${Date.now().toString(36)}`; // a new transcode job for the new tracks
+    jf.reportStart(source.item.Id, sessionId.current, Math.floor(pos * TICKS));
+    choiceRef.current = c;
+    setChoice(c);
+    pendingSeek.current = pos;
+    resumed.current = false;
+    setBuffering(true);
+    loadVod(isDefaultChoice(all, c) && settings.directPlay === 'On' ? 'direct' : 'hls');
+  }, [source, jf, ctl, streams, loadVod, settings.directPlay]);
+
+  useEffect(() => {
+    if (source.kind !== 'vod' || !jf) return;
+    let alive = true;
+    Promise.all([jf.mediaStreams(source.item.Id), loadTrackPrefs()]).then(([s, p]) => {
+      if (!alive) return;
+      prefs.current = p;
+      setStreams(s);
+      // Carry the series' remembered languages over, unless we've resumed a parked video that already has its own.
+      const fromPref = choiceFromPref(s, source.item.SeriesId ? p[source.item.SeriesId] : undefined);
+      if (!isDefaultChoice(s, fromPref) && !Object.keys(choiceRef.current).length) applyChoice(fromPref, s);
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jf, source]);
+
+  const chooseTracks = useCallback((part: TrackChoice) => {
+    const next = { ...choiceRef.current, ...part };
+    applyChoice(next);
+    const sid = source.kind === 'vod' ? source.item.SeriesId : undefined;
+    if (sid) {
+      const pref = prefFromChoice(streams, part, prefs.current[sid]);
+      prefs.current = { ...prefs.current, [sid]: pref };
+      saveTrackPref(sid, pref);
+    }
+  }, [applyChoice, source, streams]);
+  const canPickTracks = source.kind === 'vod' && hasTrackChoices(streams);
 
   const endRef = useRef<() => void>(() => {});
 
@@ -191,7 +249,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         if (Platform.OS !== 'web' && !error) {
           // Park it: paused here, last frame kept in the preview; Back again from the menu resumes it full screen.
           jf.reportProgress(source.item.Id, sessionId.current, ticks, true);
-          vodSession.park({ id: source.item.Id, sessionId: sessionId.current, mode: mode.current });
+          vodSession.park({ id: source.item.Id, sessionId: sessionId.current, mode: mode.current, tracks: choiceRef.current });
         } else {
           jf.reportStopped(source.item.Id, sessionId.current, ticks);
           if (Platform.OS !== 'web') vodSession.release();
@@ -301,7 +359,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   };
 
   useTVEventHandler((e) => {
-    if (actions) return; // the options dialog has focus
+    if (actions || menu) return; // a dialog or menu has focus
     if (live) {
       if (offer) {
         if (e.eventType === 'select') { const it = offer.item; setOffer(null); onWatchFromStart?.(it); return; } // accept
@@ -367,6 +425,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         showOverlay();
         break;
       case 'up':
+        if (canPickTracks) { setMenu(true); break; }
+        showOverlay();
+        break;
       case 'down':
         showOverlay();
         break;
@@ -394,7 +455,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       {!live && Platform.OS !== 'web' && <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
 
       {/* Invisible focus target: without a focused view Android never delivers remote keys to the app. */}
-      {!actions && <Focusable hasTVPreferredFocus trap={['left', 'right', 'up', 'down']} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720 }} />}
+      {!actions && !menu && <Focusable hasTVPreferredFocus trap={['left', 'right', 'up', 'down']} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720 }} />}
 
       {(buffering || error) && !overlay && (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 330, alignItems: 'center' }}>
@@ -412,6 +473,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
           playing={ctl.playing}
           seekDir={seekDir}
           now={now}
+          hint={canPickTracks ? 'Press UP for audio and subtitles' : undefined}
         />
       )}
 
@@ -440,6 +502,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       )}
 
       {guard.dialog}
+
+      {menu && <TrackMenu streams={streams} choice={choice} onChoose={chooseTracks} onClose={() => { setMenu(false); showOverlay(); }} />}
 
       {actions && (
         <ProgrammeActions
@@ -588,7 +652,7 @@ function PlayGlyph({ playing, seekDir }: { playing: boolean; seekDir: 'back' | '
   );
 }
 
-function VodControls({ title, cur, dur, playing, seekDir, now }: { title: string; cur: number; dur: number; playing: boolean; seekDir: 'back' | 'fwd' | null; now: number }) {
+function VodControls({ title, cur, dur, playing, seekDir, now, hint }: { title: string; cur: number; dur: number; playing: boolean; seekDir: 'back' | 'fwd' | null; now: number; hint?: string }) {
   const pct = dur > 0 ? Math.min(1, Math.max(0, cur / dur)) : 0;
   const x = BAR_L + pct * BAR_W;
   const day = new Date(now).toLocaleDateString(undefined, { weekday: 'long' });
@@ -605,6 +669,7 @@ function VodControls({ title, cur, dur, playing, seekDir, now }: { title: string
       </View>
       <T size={21} weight={500} color="#8ad4ff" style={{ position: 'absolute', left: x - 50, width: 100, textAlign: 'center', top: 180 }}>{clockStr(cur)}</T>
       <T size={21} weight={300} color="#e3ecff" style={{ position: 'absolute', left: 60, top: 210 }}>{day}, {fmtTime(now)}</T>
+      {hint ? <T size={19} weight={300} color="#8ad4ff" style={{ position: 'absolute', right: 60, top: 212 }}>{hint}</T> : null}
     </Glass>
   );
 }

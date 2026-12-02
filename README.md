@@ -70,9 +70,10 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
 - **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
 - **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
-- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
+- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, play, pause and seek with a progress bar, audio and subtitle track selection (remembered per series), and mark as watched or unwatched.
 - **Coming soon (Radarr and Sonarr).** Optional. Upcoming films and episodes show in a *Coming soon* row on Home, with the release date on each tile. Opening one shows its details page with Play greyed out and when it will be available. For a series you already have, the page gains an *Available now | Coming soon* switch above the season tabs, so you can browse its upcoming episodes by season.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
+- **Next up.** A Home row with the next unwatched episode of each show you're following (Jellyfin's Next Up), under Continue watching.
 - **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
 - **Search.** A letter strip down the side; searches your Jellyfin movies and shows and your live channels.
@@ -181,6 +182,8 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | OK / Play-Pause | Play or pause, and show the controls |
 | Left / Right | Seek 10 seconds |
 | Rewind / Fast-forward | Seek 30 seconds |
+| Hold OK (R or O in the browser) on an episode | Mark it or its season watched or unwatched, or clear its resume point |
+| Up | Open the audio and subtitle menu (when the video has a choice) |
 | OK on the *Up next* card | Play the next episode now |
 | Back on the *Up next* card | Cancel it and keep watching |
 | Back | Pause and go Home with the picture parked in the preview (Back again resumes it full screen) |
