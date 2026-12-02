@@ -12,6 +12,7 @@ import { vodSession } from '../lib/vodSession';
 import { T } from '../components/T';
 import { useApp } from '../state/AppState';
 import { useRecordingGuard } from '../components/useRecordingGuard';
+import { findFromStart, markOffered, OFFER_SECONDS, wasOffered, worthOffering } from '../lib/fromStart';
 import { fmtTime } from '../data';
 import { useProgrammeArt } from '../lib/artwork';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
@@ -31,7 +32,7 @@ function clockStr(sec: number) {
   return `${h ? h + ':' : ''}${h ? String(m).padStart(2, '0') : m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void }) {
+export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWatchFromStart }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void; onWatchFromStart?: (item: JfItem) => void }) {
   const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
   const guard = useRecordingGuard();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
@@ -200,6 +201,27 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
     onExit();
   }, [source, jf, ctl, onExit, error]);
 
+  // ---- watch from start (live programme that is also in the library) --------
+  const [offer, setOffer] = useState<{ item: JfItem; at: number } | null>(null);
+  const tunedId = source.kind === 'live' ? channel?.id : undefined;
+  useEffect(() => {
+    setOffer(null);
+    if (source.kind !== 'live' || !jf || !channel || settings.offerFromStart !== 'On' || !onWatchFromStart) return;
+    const t = Date.now();
+    const p = programmesFor(channel).find((x) => x.start <= t && t < x.stop);
+    if (!p || !worthOffering(p, t) || wasOffered(channel, p)) return; // once per programme per session
+    markOffered(channel, p);
+    let alive = true;
+    findFromStart(jf, channel, p).then((item) => { if (alive && item) setOffer({ item, at: Date.now() }); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tunedId]);
+  useEffect(() => {
+    if (!offer) return;
+    const t = setTimeout(() => setOffer(null), OFFER_SECONDS * 1000);
+    return () => clearTimeout(t);
+  }, [offer]);
+
   // ---- up next (series episodes) ------------------------------------------
   const [nextEp, setNextEp] = useState<JfItem | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -239,6 +261,10 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (offer) { // dismiss the Watch from start card; live TV carries on
+        setOffer(null);
+        return true;
+      }
       if (cardOn) { // cancel the Up next card; the episode carries on
         setDismissed(true);
         return true;
@@ -252,7 +278,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
       return true;
     });
     return () => sub.remove();
-  }, [exit, source.kind, overlay, error, cardOn]);
+  }, [exit, source.kind, overlay, error, cardOn, offer]);
 
   useEffect(() => () => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -277,6 +303,11 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
   useTVEventHandler((e) => {
     if (actions) return; // the options dialog has focus
     if (live) {
+      if (offer) {
+        if (e.eventType === 'select') { const it = offer.item; setOffer(null); onWatchFromStart?.(it); return; } // accept
+        if (e.eventType === 'left') { setOffer(null); return; } // dismiss
+        setOffer(null); // anything else (channel up/down...) dismisses it and carries on
+      }
       if (!channel || !channels.length || !browseCh) return;
       const k = e.eventType;
       if (k === 'up' || k === 'down') {
@@ -371,7 +402,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
         </View>
       )}
 
-      {overlay && live && browseCh && <ChannelBanner ch={browseCh} t={browseT} now={now} tuned={browseCh.id === channel?.id} prev={chAt(browseIdx - 1)} next={chAt(browseIdx + 1)} programmes={programmesFor(browseCh)} />}
+      {overlay && live && browseCh && !offer && <ChannelBanner ch={browseCh} t={browseT} now={now} tuned={browseCh.id === channel?.id} prev={chAt(browseIdx - 1)} next={chAt(browseIdx + 1)} programmes={programmesFor(browseCh)} />}
 
       {overlay && source.kind === 'vod' && !cardOn && (
         <VodControls
@@ -381,6 +412,22 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
           playing={ctl.playing}
           seekDir={seekDir}
           now={now}
+        />
+      )}
+
+      {offer && live && jf && (
+        <NextBanner
+          heading="Watch from start"
+          status={`Dismisses in ${Math.max(0, Math.ceil(OFFER_SECONDS - (now - offer.at) / 1000))}s`}
+          okLabel="Watch now"
+          backLabel="Dismiss"
+          imageUri={jf.landscape(offer.item, 460)}
+          title={offer.item.SeriesName ?? offer.item.Name}
+          code={offer.item.Type === 'Episode' ? `S${offer.item.ParentIndexNumber ?? 0}:E${offer.item.IndexNumber ?? '?'}` : offer.item.ProductionYear ? String(offer.item.ProductionYear) : 'Recording'}
+          overview={offer.item.Type === 'Episode' ? `${offer.item.Name}. ${offer.item.Overview ?? ''}` : offer.item.Overview}
+          secs={Math.max(0, Math.ceil(OFFER_SECONDS - (now - offer.at) / 1000))}
+          total={OFFER_SECONDS}
+          running
         />
       )}
 
@@ -418,8 +465,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext }: { 
 }
 
 // ---- Up next banner (same glass look as the live TV channel overlay) --------------
-function NextBanner({ imageUri, title, code, overview, secs, running }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean }) {
-  const pct = running ? Math.min(1, Math.max(0, 1 - secs / NEXT_COUNTDOWN_S)) : 0;
+function NextBanner({ imageUri, title, code, overview, secs, running, heading = 'Up next', status, okLabel = 'Play now', backLabel = 'Cancel', total = NEXT_COUNTDOWN_S }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean; heading?: string; status?: string; okLabel?: string; backLabel?: string; total?: number }) {
+  const pct = running ? Math.min(1, Math.max(0, 1 - secs / total)) : 0;
   const action = (key: string, label: string, top: number, primary?: boolean) => (
     <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? '#fff' : 'rgba(255,255,255,0.35)' }}>
       <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>{key}</T>
@@ -430,8 +477,8 @@ function NextBanner({ imageUri, title, code, overview, secs, running }: { imageU
     <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: 236 }}>
       {/* left: what this is, and the countdown */}
       <View style={{ position: 'absolute', left: 50, width: 270, top: 84, alignItems: 'flex-end', gap: 6 }}>
-        <T size={26} weight={600}>Up next</T>
-        <T size={19} weight={300} color="#e0e0e0">{running ? `Playing in ${secs}s` : 'Paused'}</T>
+        <T size={26} weight={600}>{heading}</T>
+        <T size={19} weight={300} color="#e0e0e0">{status ?? (running ? `Playing in ${secs}s` : 'Paused')}</T>
       </View>
 
       {/* the next episode */}
@@ -452,8 +499,8 @@ function NextBanner({ imageUri, title, code, overview, secs, running }: { imageU
       </View>
 
       {/* actions */}
-      {action('OK', 'Play now', 30, true)}
-      {action('BACK', 'Cancel', 116)}
+      {action('OK', okLabel, 30, true)}
+      {action('BACK', backLabel, 116)}
     </Glass>
   );
 }

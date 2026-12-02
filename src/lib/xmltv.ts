@@ -1,6 +1,25 @@
 import { gunzipSync, strFromU8 } from 'fflate';
 
-export type EpgProgramme = { start: number; stop: number; title: string; desc?: string; category?: string };
+export type EpgProgramme = {
+  start: number; stop: number; title: string; desc?: string; category?: string;
+  /** Episode title (`<sub-title>`) and numbers (`<episode-num>`), when the guide has them. */
+  subTitle?: string; season?: number; episode?: number;
+};
+
+/**
+ * Season and episode from an `<episode-num>` value. `xmltv_ns` is zero-based "3.14.0/1" (season.episode.part);
+ * `onscreen` is human text like "S04E15" or "S4 E15". Anything else (dd_progid, series ids) gives nothing.
+ */
+export function parseEpisodeNum(system: string | undefined, text: string): { season?: number; episode?: number } {
+  const t = text.trim();
+  if ((system ?? '').toLowerCase() === 'xmltv_ns') {
+    const [s, e] = t.split('.');
+    const season = parseInt(s, 10), episode = parseInt(e, 10);
+    return { season: Number.isNaN(season) ? undefined : season + 1, episode: Number.isNaN(episode) ? undefined : episode + 1 };
+  }
+  const m = /S\s*(\d{1,3})\s*[-. ]?\s*E\s*(\d{1,4})/i.exec(t);
+  return m ? { season: +m[1], episode: +m[2] } : {};
+}
 /** XMLTV channel id -> programmes sorted by start time. */
 export type EpgData = {
   fetchedAt: number;
@@ -98,12 +117,20 @@ export async function parseXmltv(xml: string, opts: ParseOpts): Promise<EpgData>
     const title = /<title[^>]*>([\s\S]*?)<\/title>/.exec(body)?.[1];
     const desc = /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(body)?.[1];
     const category = /<category[^>]*>([\s\S]*?)<\/category>/.exec(body)?.[1];
+    const subTitle = /<sub-title[^>]*>([\s\S]*?)<\/sub-title>/.exec(body)?.[1];
+    let season: number | undefined, episode: number | undefined;
+    for (const m of body.matchAll(/<episode-num([^>]*)>([\s\S]*?)<\/episode-num>/g)) {
+      const r = parseEpisodeNum(/system="([^"]*)"/.exec(m[1])?.[1], decodeEntities(m[2]));
+      if (r.season !== undefined && r.episode !== undefined) { season = r.season; episode = r.episode; break; }
+    }
     (byChannel[id] ??= []).push({
       start,
       stop,
       title: title ? decodeEntities(title).trim() : 'Untitled',
       desc: desc ? decodeEntities(desc).trim() : undefined,
       category: category ? decodeEntities(category).trim() : undefined,
+      ...(subTitle ? { subTitle: decodeEntities(subTitle).trim() } : {}),
+      ...(season !== undefined ? { season, episode } : {}),
     });
   }
   for (const list of Object.values(byChannel)) list.sort((x, y) => x.start - y.start);
