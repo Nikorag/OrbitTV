@@ -1,0 +1,451 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Image, Platform, View } from 'react-native';
+import { Focusable } from '../components/Focusable';
+import { ProgrammeActions } from '../components/ProgrammeActions';
+import { Glass } from '../components/Glass';
+import { LiveVideoSlot } from '../components/LiveVideoSlot';
+import { liveStream, useLiveStatus } from '../lib/liveStream';
+import { WebVodVideo } from '../components/WebVodVideo';
+import { dbg } from '../lib/dbg';
+import { useTVEventHandler } from '../lib/tv';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { T } from '../components/T';
+import { useApp } from '../state/AppState';
+import { fmtTime } from '../data';
+import { useProgrammeArt } from '../lib/artwork';
+import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
+import type { LiveChannel } from '../lib/m3u';
+import type { EpgProgramme } from '../lib/xmltv';
+
+export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod'; item: JfItem; resumeTicks: number };
+
+const BITRATE = { Auto: 40_000_000, '1080p': 8_000_000, '720p': 4_000_000 } as const;
+
+function clockStr(sec: number) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  return `${h ? h + ':' : ''}${h ? String(m).padStart(2, '0') : m}:${String(s).padStart(2, '0')}`;
+}
+
+export function PlayerScreen({ source, onExit, onChannelChange }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void }) {
+  const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
+  const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
+  const player = useVideoPlayer(null, (p) => {
+    p.loop = false;
+  });
+  // In the browser Jellyfin video plays in a plain <video> (hls.js for transcodes); `ctl` gives both the same API.
+  const vodEl = useRef<HTMLVideoElement | null>(null);
+  const [vodSrc, setVodSrc] = useState<{ url: string; hls: boolean } | null>(null);
+  const webCtl = useMemo(() => ({
+    get playing() { const v = vodEl.current; return !!v && !v.paused; },
+    get currentTime() { return vodEl.current?.currentTime ?? 0; },
+    set currentTime(x: number) { if (vodEl.current) vodEl.current.currentTime = x; },
+    get duration() { const d = vodEl.current?.duration ?? 0; return Number.isFinite(d) ? d : 0; },
+    play() { vodEl.current?.play().catch(() => {}); },
+    pause() { vodEl.current?.pause(); },
+    seekBy(n: number) { const v = vodEl.current; if (v) v.currentTime = Math.max(0, v.currentTime + n); },
+  }), []);
+  const webVod = Platform.OS === 'web' && source.kind === 'vod';
+  const ctl = (webVod ? webCtl : player) as typeof player;
+  const [channel, setChannel] = useState<LiveChannel | null>(source.kind === 'live' ? source.channel : null);
+  const [overlay, setOverlay] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [buffering, setBuffering] = useState(true);
+  const [, setTick] = useState(0);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mode = useRef<'direct' | 'hls'>('direct');
+  const sessionId = useRef(`orbit-${Date.now().toString(36)}`);
+  const resumed = useRef(false);
+
+  /** Live TV: the channel/time being browsed in the banner (not yet tuned). */
+  const [browse, setBrowse] = useState<{ id: string; t: number } | null>(null);
+  const [seekDir, setSeekDir] = useState<'back' | 'fwd' | null>(null);
+  const seekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showOverlay = useCallback(() => {
+    setOverlay(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      // a paused film keeps its controls on screen
+      if (source.kind === 'vod' && !ctl.playing) return;
+      setOverlay(false);
+      setBrowse(null);
+    }, 6000);
+  }, [source.kind, ctl]);
+
+  // ---- load media -------------------------------------------------------
+  const loadVod = useCallback(
+    (m: 'direct' | 'hls') => {
+      if (source.kind !== 'vod' || !jf) return;
+      mode.current = m;
+      const id = source.item.Id;
+      const uri = m === 'direct' ? jf.directUrl(id) : jf.hlsUrl(id, sessionId.current, BITRATE[settings.maxQuality], Platform.OS === 'web');
+      if (Platform.OS === 'web') {
+        setVodSrc({ url: uri, hls: m === 'hls' });
+        return;
+      }
+      player.replace({ uri, contentType: m === 'hls' ? 'hls' : 'auto' });
+      player.play();
+    },
+    [source, jf, player, settings.maxQuality],
+  );
+
+  useEffect(() => {
+    setError(null);
+    setBuffering(true);
+    resumed.current = false;
+    if (source.kind === 'live') {
+      const ch = channel ?? source.channel;
+      liveStream.play(ch.url); // shared with the sidebar preview: no-op if it is already playing
+    } else {
+      liveStream.stop();
+      loadVod(settings.directPlay === 'On' ? 'direct' : 'hls');
+      jf?.reportStart(source.item.Id, sessionId.current, source.resumeTicks);
+    }
+    showOverlay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel?.id, source]);
+
+  // Live status comes from the shared live player.
+  const liveStatus = useLiveStatus();
+  useEffect(() => {
+    if (source.kind !== 'live') return;
+    if (liveStatus.state === 'ready') { setBuffering(false); setError(null); }
+    else if (liveStatus.state === 'loading') setBuffering(true);
+    else if (liveStatus.state === 'error') { setBuffering(false); setError(liveStatus.message ?? 'This stream could not be played.'); }
+  }, [liveStatus, source.kind]);
+
+  // ---- status, resume, fallback ------------------------------------------
+  const onVodReady = useCallback(() => {
+    setBuffering(false);
+    setError(null);
+    if (source.kind === 'vod' && !resumed.current) {
+      resumed.current = true;
+      if (source.resumeTicks > 0) ctl.currentTime = source.resumeTicks / TICKS;
+    }
+  }, [source, ctl]);
+
+  const onMediaError = useCallback(
+    (msg?: string) => {
+      if (source.kind === 'vod' && mode.current === 'direct') {
+        loadVod('hls'); // codec/container not playable directly: let the server transcode
+      } else {
+        setBuffering(false);
+        setError(msg ?? 'This stream could not be played.');
+      }
+    },
+    [source, loadVod],
+  );
+
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status, error: err }) => {
+      if (status === 'readyToPlay') onVodReady();
+      else if (status === 'loading') setBuffering(true);
+      else if (status === 'error') onMediaError(err?.message);
+    });
+    return () => sub.remove();
+  }, [player, onVodReady, onMediaError]);
+
+  // ---- clock + Jellyfin progress -------------------------------------------
+  useEffect(() => {
+    let n = 0;
+    const id = setInterval(() => {
+      setTick((t) => t + 1);
+      if (source.kind === 'vod' && jf && ++n % 15 === 0) {
+        try {
+          jf.reportProgress(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS), !ctl.playing);
+        } catch {}
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [ctl, jf, source]);
+
+  const stopped = useRef(false);
+  const exit = useCallback(() => {
+    if (!stopped.current) {
+      stopped.current = true;
+      if (source.kind === 'vod' && jf) {
+        try {
+          jf.reportStopped(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS));
+        } catch {}
+      }
+      try {
+        ctl.pause();
+      } catch {}
+    }
+    onExit();
+  }, [source, jf, ctl, onExit]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (source.kind === 'live' && overlay && !error) {
+        setOverlay(false);
+        setBrowse(null);
+        return true;
+      }
+      exit();
+      return true;
+    });
+    return () => sub.remove();
+  }, [exit, source.kind, overlay, error]);
+
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
+
+  // ---- remote -------------------------------------------------------------
+  const live = source.kind === 'live';
+  const now = Date.now();
+
+  const browseCh = (browse && channels.find((c) => c.id === browse.id)) || channel;
+  const browseT = browse?.t ?? now;
+  const browseIdx = browseCh ? channels.findIndex((c) => c.id === browseCh.id) : -1;
+  const chAt = (i: number) => channels[(i + channels.length) % channels.length];
+
+  const seek = (secs: number) => {
+    try { ctl.seekBy(secs); } catch {}
+    setSeekDir(secs < 0 ? 'back' : 'fwd');
+    if (seekTimer.current) clearTimeout(seekTimer.current);
+    seekTimer.current = setTimeout(() => setSeekDir(null), 900);
+  };
+
+  useTVEventHandler((e) => {
+    if (actions) return; // the options dialog has focus
+    dbg(`player key ${e.eventType}/${e.eventKeyAction} live=${live} ch=${!!channel} n=${channels.length} b=${!!browseCh}`);
+    if (live) {
+      if (!channel || !channels.length || !browseCh) return;
+      const k = e.eventType;
+      if (k === 'up' || k === 'down') {
+        const next = chAt(browseIdx + (k === 'down' ? 1 : -1)); // up: next number, matching the guide order
+        setBrowse({ id: next.id, t: Date.now() });
+        showOverlay();
+      } else if (k === 'left' || k === 'right') {
+        const progs = programmesFor(browseCh);
+        const cur = progs.find((p) => p.start <= browseT && browseT < p.stop);
+        let nt = browseT;
+        if (k === 'right') nt = cur ? cur.stop : (progs.find((p) => p.start > browseT)?.start ?? browseT);
+        else nt = cur ? cur.start - 1 : (progs.filter((p) => p.stop <= browseT).pop()?.stop ?? browseT + 1) - 1;
+        setBrowse({ id: browseCh.id, t: nt });
+        showOverlay();
+      } else if (k === 'select' || k === 'playPause') {
+        const later = programmesFor(browseCh).find((p) => p.start <= browseT && browseT < p.stop);
+        if (overlay && later && later.start > now) {
+          // A future programme: offer to record it rather than tuning.
+          if (hideTimer.current) clearTimeout(hideTimer.current);
+          setActions({ c: browseCh, p: later });
+        } else if (!overlay) { setBrowse(null); showOverlay(); }
+        else if (browseCh.id !== channel.id) {
+          setChannel(browseCh);
+          onChannelChange(browseCh);
+          setBrowse(null);
+          showOverlay();
+        } else {
+          setOverlay(false);
+          setBrowse(null);
+        }
+      }
+      return;
+    }
+    switch (e.eventType) {
+      case 'select':
+      case 'playPause':
+        ctl.playing ? ctl.pause() : ctl.play();
+        showOverlay();
+        break;
+      case 'left':
+        seek(-10);
+        showOverlay();
+        break;
+      case 'rewind':
+        seek(-30);
+        showOverlay();
+        break;
+      case 'right':
+        seek(10);
+        showOverlay();
+        break;
+      case 'fastForward':
+        seek(30);
+        showOverlay();
+        break;
+      case 'up':
+      case 'down':
+        showOverlay();
+        break;
+    }
+  });
+
+  // ---- render -------------------------------------------------------------
+  const dur = ctl.duration;
+  const cur = ctl.currentTime;
+
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: '#000' }}>
+      {live && <LiveVideoSlot fit="contain" />}
+      {webVod && vodSrc && (
+        <WebVodVideo
+          key={vodSrc.url}
+          url={vodSrc.url}
+          hls={vodSrc.hls}
+          onElement={(el) => { vodEl.current = el; }}
+          onReady={onVodReady}
+          onLoading={() => setBuffering(true)}
+          onError={onMediaError}
+        />
+      )}
+      {!live && Platform.OS !== 'web' && <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
+
+      {/* Invisible focus target: without a focused view Android never delivers remote keys to the app. */}
+      {!actions && <Focusable hasTVPreferredFocus trap={['left', 'right', 'up', 'down']} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720 }} />}
+
+      {(buffering || error) && !overlay && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 330, alignItems: 'center' }}>
+          <T size={22}>{error ?? 'Loading…'}</T>
+        </View>
+      )}
+
+      {overlay && live && browseCh && <ChannelBanner ch={browseCh} t={browseT} now={now} tuned={browseCh.id === channel?.id} prev={chAt(browseIdx - 1)} next={chAt(browseIdx + 1)} programmes={programmesFor(browseCh)} />}
+
+      {overlay && source.kind === 'vod' && (
+        <VodControls
+          title={source.item.SeriesName ? `${source.item.SeriesName}: ${itemTitle(source.item)}` : source.item.Name}
+          cur={cur}
+          dur={dur}
+          playing={ctl.playing}
+          seekDir={seekDir}
+          now={now}
+        />
+      )}
+
+      {error && (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 60, backgroundColor: 'rgba(0,0,12,0.8)' }}>
+          <T size={20} color="#ffd9d9">{error}</T>
+        </View>
+      )}
+
+      {actions && (
+        <ProgrammeActions
+          channel={actions.c}
+          prog={actions.p}
+          isFavourite={favourites.includes(actions.c.id)}
+          onToggleFavourite={() => toggleFavourite(actions.c.id)}
+          onWatch={() => {
+            const c = actions.c;
+            setActions(null);
+            setChannel(c);
+            onChannelChange(c);
+            setBrowse(null);
+            showOverlay();
+          }}
+          onClose={() => { setActions(null); showOverlay(); }}
+        />
+      )}
+    </View>
+  );
+}
+
+// ---- Sky-style live TV banner ------------------------------------------------
+function Thumb({ ch, prog, w, h }: { ch: LiveChannel; prog?: EpgProgramme; w: number; h: number }) {
+  const art = useProgrammeArt(prog, ch);
+  return (
+    <View style={{ width: w, height: h, overflow: 'hidden', backgroundColor: '#111' }}>
+      <Image source={art.placeholder} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} resizeMode="cover" />
+      {art.uri ? <Image source={{ uri: art.uri }} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} resizeMode="cover" /> : null}
+    </View>
+  );
+}
+
+function Badge({ children }: { children: string }) {
+  return (
+    <View style={{ borderWidth: 1, borderColor: '#fff', paddingHorizontal: 4, height: 20, justifyContent: 'center' }}>
+      <T size={13} weight={600}>{children}</T>
+    </View>
+  );
+}
+
+function ChannelBanner({ ch, t, now, programmes }: { ch: LiveChannel; t: number; now: number; tuned: boolean; prev: LiveChannel; next: LiveChannel; programmes: EpgProgramme[] }) {
+  const prog = programmes.find((p) => p.start <= t && t < p.stop);
+  const idx = prog ? programmes.indexOf(prog) : -1;
+  const following = (idx >= 0 ? programmes.slice(idx + 1) : programmes.filter((p) => p.start > t)).slice(0, 2);
+  const isNow = !!prog && prog.start <= now && now < prog.stop;
+  const pct = prog && isNow ? Math.min(1, (now - prog.start) / (prog.stop - prog.start)) : 0;
+  const day = new Date(now).toLocaleDateString(undefined, { weekday: 'long' });
+  const hd = /\bHD\b/i.test(ch.name);
+  return (
+    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: 236 }}>
+      {/* left: channel selector */}
+      <T size={24} color="#f0f0f0" style={{ position: 'absolute', left: 262, top: 70, width: 40, textAlign: 'center' }}>⌃</T>
+      <View style={{ position: 'absolute', left: 50, width: 270, top: 104, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 }}>
+        <T size={23} weight={600} numberOfLines={1} style={{ flexShrink: 1 }}>{ch.name}</T>
+        <T size={26} weight={400}>{String(ch.num)}</T>
+      </View>
+      <T size={24} color="#f0f0f0" style={{ position: 'absolute', left: 262, top: 142, width: 40, textAlign: 'center' }}>⌄</T>
+      <T size={19} weight={300} color="#e0e0e0" style={{ position: 'absolute', left: 60, top: 188 }}>{day}, {fmtTime(now)}</T>
+
+      {/* selected programme */}
+      <View style={{ position: 'absolute', left: 350, top: 16, width: 650, height: 204, flexDirection: 'row', padding: 12, gap: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
+        <View style={{ width: 230 }}>
+          <Thumb ch={ch} prog={prog} w={230} h={129} />
+          <View style={{ height: 3, backgroundColor: 'rgba(255,255,255,0.25)' }}>
+            <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+            <T size={21} weight={600}>{prog ? fmtTime(prog.start) : ''}</T>
+            {hd && <Badge>HD</Badge>}
+          </View>
+        </View>
+        <View style={{ flex: 1, gap: 10, paddingTop: 2 }}>
+          <T size={24} weight={600} numberOfLines={1}>{prog?.title ?? ch.name}</T>
+          <T size={19} weight={400} color="#f2f2f2" numberOfLines={4} style={{ lineHeight: 28 }}>{prog?.desc ?? (prog ? `${fmtTime(prog.start)} – ${fmtTime(prog.stop)}` : 'No guide information')}</T>
+        </View>
+      </View>
+
+      {/* up next */}
+      {following.map((p, i) => (
+        <View key={p.start} style={{ position: 'absolute', left: 1040 + i * 230, top: 18, width: 200 }}>
+          <T size={18} weight={400} numberOfLines={1} color="#ececec">{p.title}</T>
+          <View style={{ marginTop: 10 }}><Thumb ch={ch} prog={p} w={200} h={112} /></View>
+          <T size={20} weight={600} style={{ marginTop: 12 }}>{fmtTime(p.start)}</T>
+        </View>
+      ))}
+    </Glass>
+  );
+}
+
+// ---- Sky-style play / pause / seek controls (Jellyfin) -------------------------
+const BAR_L = 190;
+const BAR_W = 900;
+
+function PlayGlyph({ playing, seekDir }: { playing: boolean; seekDir: 'back' | 'fwd' | null }) {
+  if (seekDir) return <T size={15} weight={600} color="#fff">{seekDir === 'back' ? '◀◀' : '▶▶'}</T>;
+  if (!playing) return <T size={17} weight={600} color="#fff" style={{ marginLeft: 3 }}>▶</T>;
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      <View style={{ width: 5, height: 16, backgroundColor: '#fff' }} />
+      <View style={{ width: 5, height: 16, backgroundColor: '#fff' }} />
+    </View>
+  );
+}
+
+function VodControls({ title, cur, dur, playing, seekDir, now }: { title: string; cur: number; dur: number; playing: boolean; seekDir: 'back' | 'fwd' | null; now: number }) {
+  const pct = dur > 0 ? Math.min(1, Math.max(0, cur / dur)) : 0;
+  const x = BAR_L + pct * BAR_W;
+  const day = new Date(now).toLocaleDateString(undefined, { weekday: 'long' });
+  return (
+    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 270 }}>
+      <T size={28} weight={500} numberOfLines={1} style={{ position: 'absolute', left: BAR_L, width: BAR_W, top: 50, textAlign: 'center' }}>{title}</T>
+      <T size={22} weight={500} style={{ position: 'absolute', left: 60, top: 130, width: 120 }}>{clockStr(0)}</T>
+      <View style={{ position: 'absolute', left: BAR_L, top: 142, width: BAR_W, height: 4, backgroundColor: 'rgba(255,255,255,0.35)' }}>
+        <View style={{ width: pct * BAR_W, height: 4, backgroundColor: 'rgba(255,255,255,0.9)' }} />
+      </View>
+      <T size={22} weight={500} style={{ position: 'absolute', left: BAR_L + BAR_W + 24, top: 130 }}>{clockStr(dur)}</T>
+      <View style={{ position: 'absolute', left: x - 24, top: 120, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: '#2b86d9', backgroundColor: '#17508f', alignItems: 'center', justifyContent: 'center' }}>
+        <PlayGlyph playing={playing} seekDir={seekDir} />
+      </View>
+      <T size={21} weight={500} color="#8ad4ff" style={{ position: 'absolute', left: x - 50, width: 100, textAlign: 'center', top: 180 }}>{clockStr(cur)}</T>
+      <T size={21} weight={300} color="#e3ecff" style={{ position: 'absolute', left: 60, top: 210 }}>{day}, {fmtTime(now)}</T>
+    </Glass>
+  );
+}

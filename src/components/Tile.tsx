@@ -1,0 +1,56 @@
+import React from 'react';
+import { View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Art } from './Art';
+import { Focusable } from './Focusable';
+import { T } from './T';
+import type { Grad } from '../data';
+
+type Props = {
+  width: number;
+  height: number;
+  title: string;
+  subtitle?: string;
+  colors: Grad;
+  uri?: string;
+  placeholder?: number;
+  badge?: { label: string; color: string };
+  /** 0..1 watch progress bar. */
+  progress?: number;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  preferred?: boolean;
+  onFocusChange?: (focused: boolean) => void;
+};
+
+/** Focusable artwork tile used for picks, posters and episodes. */
+export function Tile({ width, height, title, subtitle, colors, uri, placeholder, badge, progress, onPress, onLongPress, preferred, onFocusChange }: Props) {
+  return (
+    <Focusable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      hasTVPreferredFocus={preferred}
+      onFocusChange={onFocusChange}
+      style={{ width, height, borderWidth: 3, borderColor: 'transparent' }}
+      focusedStyle={{ borderColor: '#fff', transform: [{ scale: 1.04 }] }}
+    >
+      <Art uri={uri} placeholder={placeholder} colors={colors} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.6 }} />
+        {badge && (
+          <View style={{ position: 'absolute', left: 10, bottom: subtitle ? 58 : 40, backgroundColor: badge.color, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <T size={14} weight={600}>{badge.label}</T>
+          </View>
+        )}
+        <View style={{ position: 'absolute', left: 10, right: 10, bottom: progress != null ? 14 : 10 }}>
+          <T size={width > 200 ? 22 : 16} weight={500} numberOfLines={subtitle ? 1 : 2}>{title}</T>
+          {subtitle ? <T size={15} weight={300} color="#dbe7ff" numberOfLines={1}>{subtitle}</T> : null}
+        </View>
+        {progress != null && (
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.3)' }}>
+            <View style={{ width: `${Math.round(progress * 100)}%`, height: 4, backgroundColor: '#8ad4ff' }} />
+          </View>
+        )}
+      </Art>
+    </Focusable>
+  );
+}

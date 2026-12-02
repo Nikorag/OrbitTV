@@ -1,0 +1,205 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, StatusBar, useWindowDimensions, View } from 'react-native';
+import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
+import { Backdrop } from './components/Backdrop';
+import { Sidebar } from './components/Sidebar';
+import { AppProvider, useApp } from './state/AppState';
+import { HomeScreen } from './screens/HomeScreen';
+import { GuideScreen } from './screens/GuideScreen';
+import { LibraryScreen } from './screens/LibraryScreen';
+import { DetailScreen } from './screens/DetailScreen';
+import { PlayerScreen, PlaySource } from './screens/PlayerScreen';
+import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
+import { SearchScreen } from './screens/SearchScreen';
+import { GuideNav } from './components/GuideNav';
+import { RecordingsScreen } from './screens/RecordingsScreen';
+import { loadLastChannel, saveLastChannel } from './lib/storage';
+import { warmLibraries } from './lib/library';
+import { liveStream } from './lib/liveStream';
+import { dbg } from './lib/dbg';
+import { gradFor, MenuKey, Preview } from './data';
+import type { LiveChannel } from './lib/m3u';
+import type { JfItem } from './lib/jellyfin';
+import { colors, H, W } from './theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ContentFocus, ContentFocusContext } from './lib/contentFocus';
+
+type Route = { name: 'detail'; id: string } | { name: 'player'; source: PlaySource };
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  );
+}
+
+let renders = 0;
+function Shell() {
+  if (++renders % 25 === 0) dbg(`Shell render #${renders}`);
+  const [loaded] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold });
+  const { width, height } = useWindowDimensions();
+  const app = useApp();
+  const [menu, setMenu] = useState<MenuKey>('home');
+  const [stack, setStack] = useState<Route[]>([]);
+  const [lastPlayed, setLastPlayed] = useState<Preview | null>(null);
+  const [section, setSection] = useState('jellyfin');
+  const [guideGroup, setGuideGroup] = useState('All');
+  const [guideNav, setGuideNav] = useState(false); // sidebar shows the guide's filter menu instead of the main menu
+  const [navTick, setNavTick] = useState(0); // bump to remount the filter menu so it takes focus
+  const [gridTick, setGridTick] = useState(0); // bump to remount the guide so the grid takes focus
+  const [navHidden, setNavHidden] = useState(false); // briefly unmount the filter menu so focus moves to the grid
+  const navFocus = useRef(0); // how many filter-menu items hold focus (0 = focus is elsewhere)
+  const [zone, setZone] = useState<'menu' | 'content'>('menu');
+  const contentFocus = useRef<ContentFocus>({ active: false, taken: false });
+
+  const route = stack[stack.length - 1];
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
+
+  // Back: pop detail/player; from a menu screen go Home; on Home exit the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length) {
+        pop();
+        return true;
+      }
+      if (menu === 'guide' && guideNav) {
+        if (navFocus.current > 0) { setGuideNav(false); setZone('menu'); } // filter menu -> main menu
+        else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
+        return true;
+      }
+      // Something is playing in the preview window: Back from the menu returns to it full screen.
+      if (lastPlayed?.channel && liveStream.url) {
+        push({ name: 'player', source: { kind: 'live', channel: lastPlayed.channel } });
+        return true;
+      }
+      if (menu !== 'home') {
+        setMenu('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [stack.length, menu, guideNav, pop, push, lastPlayed]);
+
+  const playChannel = useCallback((c: LiveChannel) => {
+    setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+    push({ name: 'player', source: { kind: 'live', channel: c } });
+  }, [push]);
+
+  const playItem = useCallback((item: JfItem, resumeTicks: number) => {
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400) });
+    push({ name: 'player', source: { kind: 'vod', item, resumeTicks } });
+  }, [push, app.jf]);
+
+  const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
+  const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
+  const select = useCallback((k: MenuKey) => {
+    if (k === 'quit') { BackHandler.exitApp(); return; }
+    // The guide opens its filter menu first; every other screen hands focus straight to its content.
+    contentFocus.current = { active: k !== 'guide', taken: false };
+    setZone(k === 'guide' ? 'menu' : 'content');
+    if (k === 'guide') { navFocus.current = 0; setNavTick((t) => t + 1); }
+    setStack([]);
+    setMenu(k);
+    setGridTick((t) => t + 1); // remount so the screen's first focusable takes focus, even when re-selecting the current page
+    setGuideNav(k === 'guide');
+  }, []);
+
+  // Remember the last live channel; optionally restore it (in the preview) on startup.
+  const lastId = lastPlayed?.channel?.id;
+  useEffect(() => { if (lastId) saveLastChannel(lastId); }, [lastId]);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !app.ready || !app.channels.length) return;
+    restored.current = true;
+    if (app.settings.resumeLast !== 'On') return;
+    loadLastChannel().then((id) => {
+      const c = id ? app.channels.find((x) => x.id === id) : undefined;
+      if (c) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+    });
+  }, [app.ready, app.channels, app.settings.resumeLast]);
+
+  // Fetch the movie/TV listings and artwork in the background once signed in.
+  useEffect(() => {
+    if (!app.jf) return;
+    let cancelled = false;
+    const id = setTimeout(() => warmLibraries(app.jf!, () => cancelled), 1500);
+    return () => { cancelled = true; clearTimeout(id); };
+  }, [app.jf]);
+
+  if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: '#0a2bb8' }} />;
+
+  const first = app.channels[0];
+  const preview: Preview = lastPlayed ?? (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: ['#0b2fb0', '#061a6e'] });
+
+  // Layout is authored at 1280x720; scale it to the actual screen.
+  // Fit the stage inside the window; when the window is only slightly off 16:9, fill it instead
+  // (trimming a sliver of the edges) so there are no gutters.
+  const fit = Math.min(width / W, height / H);
+  const fill = Math.max(width / W, height / H);
+  const stretch = fill / fit <= 1.12; // window close to 16:9: stretch a touch rather than crop or letterbox
+  const scaleX = stretch ? width / W : fit;
+  const scaleY = stretch ? height / H : fit;
+  const stage = {
+    position: 'absolute' as const,
+    left: 0,
+    top: 0,
+    width: W,
+    height: H,
+    overflow: 'hidden' as const,
+    transform: [{ translateX: width / 2 - W / 2 }, { translateY: height / 2 - H / 2 }, { scaleX }, { scaleY }],
+  };
+
+  let content: React.ReactNode;
+  if (menu === 'guide') content = <GuideScreen group={guideGroup} focusGrid={zone === 'content'} onPlay={playChannel} onGoSources={goSources} />;
+  else if (menu === 'favourites') content = <GuideScreen favouritesOnly onPlay={playChannel} onGoSources={goSources} />;
+  else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
+  else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
+  else if (menu === 'sources') content = <SourcesScreen section={section} />;
+  else if (menu === 'movies' || menu === 'shows' || menu === 'kids') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
+  else content = <HomeScreen onOpen={open} onPlayChannel={playChannel} onGoSources={goSources} />;
+
+  // The 16:9 stage is letterboxed in other window shapes: paint the gutters to continue the page
+  // (gradient + sidebar column) instead of leaving flat bars. The player's gutters are plain black.
+  const inPlayer = route?.name === 'player';
+  const offX = (width - W * scaleX) / 2;
+  const offY = (height - H * scaleY) / 2;
+  return (
+    <View style={{ flex: 1, backgroundColor: inPlayer ? '#000' : colors.bgB }}>
+      <StatusBar hidden />
+      {!inPlayer && (
+        <>
+          <LinearGradient colors={[colors.bgA, colors.bgB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          {offY > 0.5 && (
+            <>
+              <View style={{ position: 'absolute', left: offX, width: 320 * scaleX, top: 0, height: offY + 1, backgroundColor: colors.sideA }} />
+              <View style={{ position: 'absolute', left: offX, width: 320 * scaleX, bottom: 0, height: offY + 1, backgroundColor: colors.sideB }} />
+            </>
+          )}
+        </>
+      )}
+      <View style={stage}>
+        {route?.name === 'player' ? (
+          <PlayerScreen
+            key={route.source.kind === 'vod' ? route.source.item.Id : 'live'}
+            source={route.source}
+            onExit={pop}
+            onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c })}
+          />
+        ) : (
+          <>
+            <Backdrop disc2Top={menu === 'home' ? 150 : 120} />
+            <ContentFocusContext.Provider value={contentFocus}>
+              <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} /> : content}</React.Fragment>
+            </ContentFocusContext.Provider>
+            <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
+              {menu === 'sources' && !route ? <SourcesNav section={section} onSection={setSection} onBack={() => setMenu('home')} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
+            </Sidebar>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}

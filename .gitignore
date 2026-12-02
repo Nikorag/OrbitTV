@@ -1,0 +1,37 @@
+# dependencies
+node_modules/
+
+# Expo / build output
+.expo/
+dist/
+web-build/
+ios/
+
+# Android build output (the android/ project itself is tracked: it holds the TV customisations)
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/captures/
+*.iml
+.idea/
+*.hprof
+
+# release artefacts and signing material
+*.apk
+*.aab
+*.jks
+*.p12
+*.keystore
+!android/app/debug.keystore
+
+# local env / secrets
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+
+# one lockfile only (npm)
+pnpm-lock.yaml
