@@ -179,7 +179,10 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | OK / Play-Pause | Play or pause, and show the controls |
 | Left / Right | Seek 10 seconds |
 | Rewind / Fast-forward | Seek 30 seconds |
-| Back | Stop and return (the resume point is saved) |
+| OK on the *Up next* card | Play the next episode now |
+| Back on the *Up next* card | Cancel it and keep watching |
+| Back | Pause and go Home with the picture parked in the preview (Back again resumes it full screen) |
+| End of an episode or film | Plays the next episode, or returns Home if there isn't one |
 
 ### In the browser
 
@@ -205,6 +208,7 @@ Everything is under **Sources**.
 | | Hide empty channels | On | Hide channels with no guide data once a guide is loaded |
 | | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
 | Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
+| | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now |

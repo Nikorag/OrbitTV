@@ -16,6 +16,8 @@ export type Settings = {
   hideEmpty: 'On' | 'Off';
   directPlay: 'On' | 'Off';
   maxQuality: 'Auto' | '1080p' | '720p';
+  /** Offer the next episode near the end of a series episode and start it automatically. */
+  autoplayNext: 'On' | 'Off';
   showClock: 'On' | 'Off';
   /** Start the last watched channel in the preview window when the app opens. */
   resumeLast: 'On' | 'Off';
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideEmpty: 'On',
   directPlay: 'On',
   maxQuality: 'Auto',
+  autoplayNext: 'On',
   showClock: 'On',
   resumeLast: 'Off',
   heroSource: 'Mixed',
