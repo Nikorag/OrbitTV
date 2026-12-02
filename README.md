@@ -217,6 +217,7 @@ Everything is under **Sources**.
 | Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
 | | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
 | | Recording guard | Auto | Before tuning a channel that would take a stream from a recording in progress, asks first (*Watch anyway* or *Cancel*). Watching the channel that is being recorded is always allowed. Auto uses Jellyfin's tuner count (needs an admin account to read it) or 1; or pick 1-4 streams, or Off |
+| | Offer to watch from start | On | When you tune to a programme that is also in your Jellyfin library (matched by series name plus season and episode, or episode title; films by exact title) or being recorded, a card offers to play it from the beginning and dismisses itself after 5 seconds. Needs `<sub-title>` or `<episode-num>` in your guide for series |
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now |
