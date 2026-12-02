@@ -1,6 +1,7 @@
 {
   "name": "orbit-tv",
   "version": "1.0.0",
+  "license": "MIT",
   "main": "index.js",
   "private": true,
   "scripts": {
