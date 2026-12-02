@@ -200,6 +200,14 @@ export class JellyfinClient {
     return r.Items;
   }
 
+  /** The next unwatched episode of each series the user is following (not ones already part-way through). */
+  async nextUp(limit = 16): Promise<JfItem[]> {
+    const r = await this.get<{ Items: JfItem[] }>(
+      `/Shows/NextUp?UserId=${this.s.userId}&Limit=${limit}&EnableResumable=false&EnableRewatching=false&Fields=${JellyfinClient.FIELDS}`,
+    );
+    return r.Items;
+  }
+
   async resume(limit = 12): Promise<JfItem[]> {
     const r = await this.get<{ Items: JfItem[] }>(
       `/Users/${this.s.userId}/Items/Resume?Limit=${limit}&MediaTypes=Video&Fields=${JellyfinClient.FIELDS}`,
