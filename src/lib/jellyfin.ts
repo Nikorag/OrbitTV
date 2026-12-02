@@ -1,3 +1,5 @@
+import type { JfStream } from './tracks';
+
 export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string };
 
 export type JfItem = {
@@ -210,6 +212,14 @@ export class JellyfinClient {
     return r.Items;
   }
 
+  /** The next unwatched episode of each series the user is following (not ones already part-way through). */
+  async nextUp(limit = 16): Promise<JfItem[]> {
+    const r = await this.get<{ Items: JfItem[] }>(
+      `/Shows/NextUp?UserId=${this.s.userId}&Limit=${limit}&EnableResumable=false&EnableRewatching=false&Fields=${JellyfinClient.FIELDS}`,
+    );
+    return r.Items;
+  }
+
   async resume(limit = 12): Promise<JfItem[]> {
     const r = await this.get<{ Items: JfItem[] }>(
       `/Users/${this.s.userId}/Items/Resume?Limit=${limit}&MediaTypes=Video&Fields=${JellyfinClient.FIELDS}`,
@@ -263,6 +273,12 @@ export class JellyfinClient {
     return this.get<JfItem>(`/Users/${this.s.userId}/Items/${id}`);
   }
 
+  /** Audio, video and subtitle streams of a video's first media source. */
+  async mediaStreams(id: string): Promise<JfStream[]> {
+    const it = await this.get<{ MediaSources?: { MediaStreams?: JfStream[] }[] }>(`/Users/${this.s.userId}/Items/${id}?Fields=MediaSources`);
+    return it.MediaSources?.[0]?.MediaStreams ?? [];
+  }
+
   async episodes(seriesId: string): Promise<JfItem[]> {
     const r = await this.get<{ Items: JfItem[] }>(
       `/Shows/${seriesId}/Episodes?UserId=${this.s.userId}&Fields=Overview,RunTimeTicks`,
@@ -304,7 +320,7 @@ export class JellyfinClient {
 
   /** HLS with server-side transcoding as needed. `maxBitrate` in bits per second. */
   /** `webSafe` limits codecs to what every browser decodes (H.264 / AAC). */
-  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false): string {
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null } = {}): string {
     const q = [
       `MediaSourceId=${id}`,
       `DeviceId=${this.s.deviceId}`,
@@ -317,6 +333,10 @@ export class JellyfinClient {
       `SegmentContainer=ts`,
       `BreakOnNonKeyFrames=true`,
     ];
+    if (tracks.audio !== undefined) q.push(`AudioStreamIndex=${tracks.audio}`);
+    // Burn the chosen subtitles into the picture: works for every format (including image-based PGS).
+    if (tracks.subtitle != null) q.push(`SubtitleStreamIndex=${tracks.subtitle}`, `SubtitleMethod=Encode`);
+    else if (tracks.subtitle === null) q.push(`SubtitleStreamIndex=-1`);
     return `${this.s.baseUrl}/Videos/${id}/master.m3u8?${q.join('&')}`;
   }
 
