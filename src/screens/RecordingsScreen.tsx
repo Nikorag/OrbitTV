@@ -166,6 +166,29 @@ function TileGrid<I>({ data, keyOf, hero, renderTile, header }: { data: I[]; key
   );
 }
 
+type SchedRow = { id: string; series: boolean; title: string; channel?: string; start?: string; end?: string; overview?: string; newOnly?: boolean; fromSeries?: boolean; cancel: () => Promise<void> };
+
+function ConfirmCancel({ row, onKeep, onCancel }: { row: SchedRow; onKeep: () => void; onCancel: () => void }) {
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onKeep(); return true; });
+    return () => sub.remove();
+  }, [onKeep]);
+  const btn = { height: 50, paddingHorizontal: 26, justifyContent: 'center' as const, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' };
+  const on = { backgroundColor: colors.focusBg, borderColor: colors.focusBorder };
+  return (
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.92)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 640, gap: 14 }}>
+        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{row.series ? 'SERIES RECORDING' : 'SCHEDULED RECORDING'}</T>
+        <T size={32} weight={500} numberOfLines={2}>{row.title}</T>
+        <T size={18} color={colors.textSoft}>{row.series ? 'Cancelling stops all future episodes being recorded.' : 'Cancel this recording?'}</T>
+        <View style={{ height: 8 }} />
+        <Focusable hasTVPreferredFocus onPress={onKeep} style={btn} focusedStyle={on}><T size={20} weight={500}>Keep it</T></Focusable>
+        <Focusable onPress={onCancel} style={btn} focusedStyle={on}><T size={20} weight={500}>{row.series ? 'Cancel series recording' : 'Cancel recording'}</T></Focusable>
+      </View>
+    </View>
+  );
+}
+
 /** Recordings made by Jellyfin Live TV, grouped by show (or listed individually for films), plus what is scheduled. */
 export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id: string) => void; onPlay: (item: JfItem, resumeTicks: number) => void; onGoSources: () => void }) {
   const { jf } = useApp();
@@ -174,6 +197,7 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
   const [seriesTimers, setSeriesTimers] = useState<JfSeriesTimer[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View_>(null);
+  const [confirm, setConfirm] = useState<SchedRow | null>(null);
 
   const load = useCallback(async () => {
     if (!jf) return;
@@ -222,28 +246,46 @@ export function RecordingsScreen({ onOpen, onPlay, onGoSources }: { onOpen: (id:
 
   // ---- scheduled list ----------------------------------------------------
   if (view?.kind === 'scheduled') {
-    const rows: { id: string; title: string; sub: string; cancel: () => Promise<void> }[] = [
-      ...seriesTimers.map((s) => ({ id: `s${s.Id}`, title: s.Name, sub: `Series recording${s.ChannelName && !s.RecordAnyChannel ? ` · ${s.ChannelName}` : ''}`, cancel: () => jf.cancelSeriesTimer(s.Id) })),
-      ...timers.map((t) => ({ id: `t${t.Id}`, title: t.Name, sub: `${t.ChannelName ?? ''} · ${when(t.StartDate)}`, cancel: () => jf.cancelTimer(t.Id) })),
+    const rows: SchedRow[] = [
+      ...seriesTimers.map((s): SchedRow => ({ id: `s${s.Id}`, series: true, title: s.Name, channel: s.RecordAnyChannel ? 'Any channel' : s.ChannelName, newOnly: s.RecordNewOnly, cancel: () => jf.cancelSeriesTimer(s.Id) })),
+      ...[...timers].sort((a, b) => a.StartDate.localeCompare(b.StartDate)).map((t): SchedRow => ({ id: `t${t.Id}`, series: false, title: t.Name, channel: t.ChannelName, start: t.StartDate, end: t.EndDate, overview: t.Overview, fromSeries: !!t.SeriesTimerId, cancel: () => jf.cancelTimer(t.Id) })),
     ];
+    if (!rows.length) return <Empty title="Scheduled" body="Nothing is scheduled. Open the TV guide, hold OK on a future programme and choose Record." />;
+    const heroOf = (r: SchedRow): HeroInfo => ({
+      label: r.series ? 'SERIES RECORDING' : r.fromSeries ? 'SCHEDULED · FROM A SERIES' : 'SCHEDULED',
+      title: r.title,
+      sub: r.channel,
+      meta: r.series
+        ? r.newOnly ? 'New episodes only' : 'Every episode'
+        : [r.start ? when(r.start) : '', r.start && r.end ? runtimeLabel((Date.parse(r.end) - Date.parse(r.start)) * 10_000) : ''].filter(Boolean).join(' · '),
+      overview: r.overview ?? 'Press OK to cancel this recording.',
+      lookup: r.title,
+      hint: r.channel,
+    });
     return (
-      <ScrollView style={{ position: 'absolute', left: 356, top: 0, width: 900, height: 720 }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <T size={32} weight={500} style={{ marginTop: 26 }}>Scheduled</T>
-        <T size={17} weight={300} color={colors.textSoft} style={{ marginBottom: 12 }}>Press OK to cancel a recording. Back returns.</T>
-        {rows.length === 0 && <T size={20} weight={300} color={colors.textSoft}>Nothing is scheduled.</T>}
-        {rows.map((r, i) => (
-          <Focusable
-            key={r.id}
-            hasTVPreferredFocus={i === 0}
-            onPress={async () => { try { await r.cancel(); } catch {} load(); }}
-            style={{ minHeight: 64, paddingHorizontal: 18, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent', borderBottomColor: colors.line }}
-            focusedStyle={{ backgroundColor: 'rgba(8,36,160,0.55)', borderColor: '#8fb0ff' }}
-          >
-            <T size={21} weight={600} numberOfLines={1}>{r.title}</T>
-            <T size={16} weight={300} color={colors.textSoft} numberOfLines={1}>{r.sub}</T>
-          </Focusable>
-        ))}
-      </ScrollView>
+      <>
+        <TileGrid
+          key={rows.map((r) => r.id).join()}
+          data={rows}
+          keyOf={(r) => r.id}
+          hero={heroOf}
+          renderTile={(r, onFocus) => (
+            <RecTile
+              width={TILE_W}
+              height={TILE_H}
+              wide
+              title={r.title}
+              lookup={r.title}
+              hint={r.channel}
+              subtitle={r.series ? `Series${r.channel ? ` · ${r.channel}` : ''}` : [r.channel, r.start ? when(r.start) : ''].filter(Boolean).join(' · ')}
+              badge={{ label: r.series ? 'series' : 'timer', color: RED }}
+              onFocusChange={(f) => f && onFocus()}
+              onPress={() => setConfirm(r)}
+            />
+          )}
+        />
+        {confirm && <ConfirmCancel row={confirm} onKeep={() => setConfirm(null)} onCancel={async () => { try { await confirm.cancel(); } catch {} setConfirm(null); load(); }} />}
+      </>
     );
   }
 
