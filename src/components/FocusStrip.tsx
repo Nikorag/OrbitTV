@@ -40,6 +40,9 @@ export function FocusStrip({ children, style, contentStyle, onItemFocus }: Props
       ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
+      // Android detaches off-screen children by default, and a detached tile can't take focus - which sent the
+      // cursor to the menu when the tile to the left was scrolled out of view.
+      removeClippedSubviews={false}
       onLayout={(e) => { viewW.current = e.nativeEvent.layout.width; }}
       onContentSizeChange={(w) => { contentW.current = w; }}
       style={style}

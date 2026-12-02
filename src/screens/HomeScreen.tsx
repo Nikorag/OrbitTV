@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, View } from 'react-native';
+import { Animated, Easing, Image, Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
@@ -68,15 +68,26 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     [channels, favourites, programmesFor, lastId],
   );
 
-  // Keep the focused row fully on screen (focus alone left the lower rows hanging off the bottom).
+  // Keep the focused row fully on screen. On the TV the page is moved with a transform rather than a ScrollView:
+  // Android's own scroll-to-focus jumped instantly and then our animated scroll glided on top of it, which made
+  // the screen jolt. With no native scrolling there is one smooth movement. (The browser keeps a normal ScrollView.)
+  const nativePage = Platform.OS !== 'web';
   const vScroller = useRef<any>(null);
+  const pageY = useRef(new Animated.Value(0)).current;
   const vY = useRef(0);
+  const contentH = useRef(0);
+  const scrollPage = (y: number) => {
+    const max = Math.max(0, contentH.current - 720);
+    const target = Math.min(max, Math.max(0, y));
+    if (Math.abs(target - vY.current) < 1) return;
+    vY.current = target;
+    if (nativePage) Animated.timing(pageY, { toValue: -target, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    else vScroller.current?.scrollTo({ y: target, animated: true });
+  };
   const revealRow = (y: number, h: number) => {
     const view = 720;
-    let target: number | null = null;
-    if (y + h + 24 > vY.current + view) target = y + h + 24 - view;
-    else if (y - 16 < vY.current) target = Math.max(0, y - 16);
-    if (target !== null && Math.abs(target - vY.current) > 1) vScroller.current?.scrollTo({ y: target, animated: true });
+    if (y + h + 24 > vY.current + view) scrollPage(y + h + 24 - view);
+    else if (y - 16 < vY.current) scrollPage(Math.max(0, y - 16));
   };
 
   // Coming soon: upcoming films (Radarr) and series (Sonarr, one tile per series), soonest first.
@@ -114,15 +125,9 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const recent = home ? [...home.latestMovies, ...home.latestShows].slice(0, 14) : [];
   const nothing = !jf && channels.length === 0;
 
-  return (
-    <ScrollView
-      ref={vScroller}
-      scrollEventThrottle={16}
-      onScroll={(e) => { vY.current = e.nativeEvent.contentOffset.y; }}
-      style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}
-      showsVerticalScrollIndicator={false}
-    >
-      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => vScroller.current?.scrollTo({ y: 0, animated: true })} />}
+  const content = (
+    <>
+      {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => scrollPage(0)} />}
 
       {nothing ? (
         <Empty style={{ position: 'relative', left: 36, top: 0, marginTop: 10 }} title="Nothing here yet" body="Connect your Jellyfin server and an IPTV playlist to fill this screen." action="Open Sources" onAction={onGoSources} />
@@ -183,6 +188,27 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
         </>
       )}
       <View style={{ height: 24 }} />
+    </>
+  );
+
+  if (nativePage) {
+    return (
+      <View style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720, overflow: 'hidden' }}>
+        <Animated.View style={{ width: 960, transform: [{ translateY: pageY }] }} onLayout={(e) => { contentH.current = e.nativeEvent.layout.height; }}>
+          {content}
+        </Animated.View>
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      ref={vScroller}
+      scrollEventThrottle={16}
+      onScroll={(e) => { vY.current = e.nativeEvent.contentOffset.y; }}
+      style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}
+      showsVerticalScrollIndicator={false}
+    >
+      {content}
     </ScrollView>
   );
 }
