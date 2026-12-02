@@ -50,6 +50,9 @@ function showOf(it: JfItem, timerNames: Map<string, string>): string | null {
 
 
 /** What the banner above the tiles shows for whichever tile has the cursor. */
+/** Control-room artwork for the Scheduled tile. */
+const SCHEDULED_ART = require('../../assets/scheduled.jpg');
+
 type HeroInfo = {
   label: string;
   title: string;
@@ -262,7 +265,7 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
       hero={(c) => (c.kind === 'scheduled' ? scheduledHero() : heroForGroup(c.g, jf))}
       renderTile={(c, onFocus) => {
         if (c.kind === 'scheduled') {
-          return <Tile width={TILE_W} height={TILE_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} badge={{ label: 'timers', color: RED }} onFocusChange={(f) => f && onFocus()} onPress={() => setView({ kind: 'scheduled' })} />;
+          return <Tile width={TILE_W} height={TILE_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} placeholder={SCHEDULED_ART} badge={{ label: 'timers', color: RED }} onFocusChange={(f) => f && onFocus()} onPress={() => setView({ kind: 'scheduled' })} />;
         }
         const g = c.g;
         const first = [...g.items].sort(latestFirst)[0];

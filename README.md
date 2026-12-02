@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=ac1b62" /></a>
+  <a href="https://github.com/Nikorag/OrbitTV/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Nikorag/OrbitTV?sort=semver&color=0c3ad8" /></a>
   <a href="https://github.com/Nikorag/OrbitTV/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Nikorag/OrbitTV/test.yml?branch=main&label=tests" /></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green" /></a>
   <a href="https://ko-fi.com/nikorag"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white" /></a>
@@ -70,10 +70,11 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
 - **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
 - **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
-- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, and play, pause and seek with a progress bar.
+- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, play, pause and seek with a progress bar, audio and subtitle track selection (remembered per series), and mark as watched or unwatched.
 - **Coming soon (Radarr and Sonarr).** Optional. Upcoming films and episodes show in a *Coming soon* row on Home, with the release date on each tile. Opening one shows its details page with Play greyed out and when it will be available. For a series you already have, the page gains an *Available now | Coming soon* switch above the season tabs, so you can browse its upcoming episodes by season.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
 - **Recording clashes.** Scheduling a recording that overlaps others (more channels than you have streams, padding included) warns you straight away with *Keep both* or *Cancel this recording*, and the Scheduled page flags clashing recordings. The limit is the Recording guard setting, or Jellyfin's tuner count.
+- **Next up.** A Home row with the next unwatched episode of each show you're following (Jellyfin's Next Up), under Continue watching.
 - **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
 - **Search.** A letter strip down the side; searches your Jellyfin movies and shows and your live channels.
@@ -182,6 +183,8 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | OK / Play-Pause | Play or pause, and show the controls |
 | Left / Right | Seek 10 seconds |
 | Rewind / Fast-forward | Seek 30 seconds |
+| Hold OK (R or O in the browser) on an episode | Mark it or its season watched or unwatched, or clear its resume point |
+| Up | Open the audio and subtitle menu (when the video has a choice) |
 | OK on the *Up next* card | Play the next episode now |
 | Back on the *Up next* card | Cancel it and keep watching |
 | Back | Pause and go Home with the picture parked in the preview (Back again resumes it full screen) |
@@ -215,6 +218,7 @@ Everything is under **Sources**.
 | Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
 | | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
 | | Recording guard | Auto | Before tuning a channel that would take a stream from a recording in progress, asks first (*Watch anyway* or *Cancel*). Watching the channel that is being recorded is always allowed. Auto uses Jellyfin's tuner count (needs an admin account to read it) or 1; or pick 1-4 streams, or Off |
+| | Offer to watch from start | On | When you tune to a programme that is also in your Jellyfin library (matched by series name plus season and episode, or episode title; films by exact title) or being recorded, a card offers to play it from the beginning and dismisses itself after 5 seconds. Needs `<sub-title>` or `<episode-num>` in your guide for series |
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now |
