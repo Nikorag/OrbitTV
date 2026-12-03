@@ -292,6 +292,7 @@ Unit tests cover the logic that doesn't depend on the TV's focus engine: the pla
 | Workflow | When | What |
 |---|---|---|
 | [**Tests**](.github/workflows/test.yml) | Every pull request and push to `main` | `npm ci`, typecheck, Jest |
+| [**Security**](.github/workflows/security.yml) | Every pull request, push to `main` and weekly | CodeQL, `npm audit`, dependency review, secret scan |
 | [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM), and attaches `orbit-tv-v1.2.0.apk` to a GitHub release |
 
 To cut a release:
@@ -312,6 +313,7 @@ Checks are in place to keep quality up and to catch regressions and security fla
 - CI runs the TypeScript typecheck and the full Jest suite on every pull request and push to `main`, and again before any release APK is built (see [Tests and CI](#tests-and-ci)).
 - New logic is kept in UI-free modules with unit tests, so behaviour is pinned down and regressions show up as failing tests.
 - Changes are exercised in the browser preview and on a real Fire TV before release, because focus and remote handling can't be proven by unit tests alone.
+- A [**Security** workflow](.github/workflows/security.yml) runs on every pull request, on `main` and weekly: CodeQL static analysis, `npm audit` on runtime dependencies (high and critical fail the build), dependency review of anything a PR adds, and a secret scan. Dependabot proposes dependency and Actions updates.
 - Credentials are handled conservatively: Jellyfin passwords are never stored (only the access token), and the app talks only to the servers you configure (see [Privacy](#privacy)).
 
 None of this makes the software flawless. Orbit is a personal tool I built for my own household and have made public in case it's useful to others. It is provided as is, so if you find a bug or a security problem, please [open an issue](https://github.com/Nikorag/OrbitTV/issues/new/choose).
