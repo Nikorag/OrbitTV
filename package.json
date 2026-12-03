@@ -80,7 +80,8 @@
         "testEnvironment": "jsdom",
         "rootDir": ".",
         "testMatch": [
-          "<rootDir>/src/components/**/*.test.tsx"
+          "<rootDir>/src/components/**/*.test.tsx",
+          "<rootDir>/src/screens/**/*.test.tsx"
         ],
         "setupFiles": [
           "<rootDir>/jest.setup.js"

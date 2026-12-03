@@ -6,7 +6,7 @@ import type { StorybookConfig } from '@storybook/react-native-web-vite';
 
 const config: StorybookConfig = {
   framework: { name: '@storybook/react-native-web-vite', options: {} },
-  stories: ['../src/components/**/*.stories.@(ts|tsx)'],
+  stories: ['../src/components/**/*.stories.@(ts|tsx)', '../src/screens/**/*.stories.@(ts|tsx)'],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
   // react-native-svg asks for React Native's asset registry; react-native-web ships an equivalent.
   viteFinal: async (cfg) => {
