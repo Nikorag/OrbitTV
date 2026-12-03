@@ -13,7 +13,7 @@ export function Empty({ title, body, action, onAction, style }: { title: string;
       {action && (
         <Focusable
           onPress={onAction}
-          style={{ marginTop: 10, alignSelf: 'flex-start', height: 48, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
+          style={{ marginTop: 10, alignSelf: 'flex-start', height: 48, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }}
           focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
         >
           <T size={19} weight={500}>{action}</T>

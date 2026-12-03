@@ -130,11 +130,11 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
             key={k}
             style={{
               position: 'absolute', left: sel ? 4 : 0, width: sel ? 56 : 64, top: CENTER_Y + d * ROW - ROW / 2, height: ROW, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: sel ? (stripFocused ? '#fff' : 'rgba(255,255,255,0.55)') : 'transparent',
+              backgroundColor: sel ? (stripFocused ? colors.white : 'rgba(255,255,255,0.55)') : 'transparent',
               opacity: sel ? 1 : Math.max(0.25, 1 - Math.abs(d) * 0.15),
             }}
           >
-            <T size={small ? 13 : 26} weight={sel ? 600 : 400} color={sel ? colors.bgB : '#fff'}>{k}</T>
+            <T size={small ? 13 : 26} weight={sel ? 600 : 400} color={sel ? colors.bgB : colors.white}>{k}</T>
           </View>
         );
       })}

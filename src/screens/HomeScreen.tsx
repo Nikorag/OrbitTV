@@ -26,6 +26,7 @@ import { useComingSoon } from '../lib/useComingSoon';
 import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
 import { useSeerrRequests } from '../lib/useSeerrRequests';
 import { SeerrResult } from '../lib/seerr';
+import { colors as palette } from '../theme';
 
 type Props = {
   onOpen: (id: string) => void;
@@ -148,7 +149,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
                 <LiveTile key={c.id} c={c} width={282} height={158} title={title} subtitle={c.name} onPress={() => onPlayChannel(c)} />
               ))}
               {jf && [...home?.resume.filter((r) => r.Type === 'Episode').slice(0, 1) ?? [], ...(home?.latestMovies ?? [])].slice(0, 4).map((m) => (
-                <Tile key={m.Id} width={282} height={158} title={m.Name} colors={gradFor(m.Name)} uri={jf.landscape(m)} badge={{ label: 'jellyfin', color: '#7a4dff' }} onPress={() => onOpen(m.Id)} />
+                <Tile key={m.Id} width={282} height={158} title={m.Name} colors={gradFor(m.Name)} uri={jf.landscape(m)} badge={{ label: 'jellyfin', color: palette.jellyfin }} onPress={() => onOpen(m.Id)} />
               ))}
             </Row>
           )}
@@ -312,11 +313,11 @@ function HeroCarousel({ slides, onOpen, onPlayChannel, onFocused }: { slides: He
       {n > 1 && (
         <View style={{ position: 'absolute', right: 120, bottom: 70, flexDirection: 'row', gap: 8 }}>
           {slides.map((_, k) => (
-            <View key={k} style={{ width: k === at ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: k === at ? '#fff' : 'rgba(255,255,255,0.45)' }} />
+            <View key={k} style={{ width: k === at ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: k === at ? palette.white : 'rgba(255,255,255,0.45)' }} />
           ))}
         </View>
       )}
-      {focused && <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, right: 4, bottom: 4, borderWidth: 3, borderColor: '#fff' }} />}
+      {focused && <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, right: 4, bottom: 4, borderWidth: 3, borderColor: palette.white }} />}
     </Focusable>
   );
 }
@@ -328,7 +329,7 @@ function Hero({ item, live }: { item?: JfItem; live?: { c: LiveChannel; p: EpgPr
     const hashes = item?.ImageBlurHashes;
     const hash = hashes && (Object.values(hashes.Backdrop ?? {})[0] ?? Object.values(hashes.Thumb ?? {})[0] ?? Object.values(hashes.Primary ?? {})[0]);
     const px = hash ? decodeBlurhash(hash) : null;
-    return px ? contrastingText(averageRegion(px, 16, 9, 0.08, 0.3, 0.8, 0.7)) : { color: '#ffffff', soft: '#e6eeff', shadow: 'rgba(0,0,0,0.55)' };
+    return px ? contrastingText(averageRegion(px, 16, 9, 0.08, 0.3, 0.8, 0.7)) : { color: palette.white, soft: '#e6eeff', shadow: palette.shade };
   }, [item]);
   const shadow = { textShadowColor: text.shadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
   return (
@@ -347,13 +348,13 @@ function Hero({ item, live }: { item?: JfItem; live?: { c: LiveChannel; p: EpgPr
         </>
       )}
       {live && <LinearGradient colors={['rgba(2,10,50,0.8)', 'rgba(2,10,50,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
-      <LinearGradient colors={['rgba(11,54,212,0)', '#0b36d4']} locations={[0.45, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <LinearGradient colors={['rgba(11,54,212,0)', palette.heroBlue]} locations={[0.45, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <View style={{ position: 'absolute', left: 90, right: 120, top: 118, gap: 10 }}>
-        {live && <T size={16} weight={600} color={live.c ? '#ff8f8f' : '#fff'} style={{ letterSpacing: 2 }}>ON NOW</T>}
+        {live && <T size={16} weight={600} color={live.c ? palette.dangerBorder : palette.white} style={{ letterSpacing: 2 }}>ON NOW</T>}
         {live ? (
           <>
-            <T size={live.p.title.length > 18 ? 44 : 58} weight={600} color="#fff" style={{ letterSpacing: 1.2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 6 }} numberOfLines={2}>{live.p.title.toUpperCase()}</T>
-            <T size={20} color="#eaf1ff" style={{ textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 6 }}>{`${live.c.num} ${live.c.name} · until ${fmtTime(live.p.stop)}`}</T>
+            <T size={live.p.title.length > 18 ? 44 : 58} weight={600} color="#fff" style={{ letterSpacing: 1.2, textShadowColor: palette.shade, textShadowRadius: 6 }} numberOfLines={2}>{live.p.title.toUpperCase()}</T>
+            <T size={20} color="#eaf1ff" style={{ textShadowColor: palette.shade, textShadowRadius: 6 }}>{`${live.c.num} ${live.c.name} · until ${fmtTime(live.p.stop)}`}</T>
           </>
         ) : (
           <>

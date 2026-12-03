@@ -34,13 +34,13 @@ export function EditModal({ title, initial, secret, placeholder, onSubmit, onCan
           keyboardType={secret ? 'default' : 'url'}
           returnKeyType="done"
           onSubmitEditing={() => onSubmit(value.trim())}
-          style={{ height: 60, paddingHorizontal: 18, fontSize: 22, color: '#fff', backgroundColor: 'rgba(8,36,160,0.7)', borderWidth: 2, borderColor: '#8fb0ff' }}
+          style={{ height: 60, paddingHorizontal: 18, fontSize: 22, color: colors.white, backgroundColor: 'rgba(8,36,160,0.7)', borderWidth: 2, borderColor: '#8fb0ff' }}
         />
         <View style={{ flexDirection: 'row', gap: 14 }}>
-          <Focusable onPress={() => onSubmit(value.trim())} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
+          <Focusable onPress={() => onSubmit(value.trim())} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
             <T size={19} weight={500}>Save</T>
           </Focusable>
-          <Focusable onPress={onCancel} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
+          <Focusable onPress={onCancel} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
             <T size={19} weight={500}>Cancel</T>
           </Focusable>
         </View>

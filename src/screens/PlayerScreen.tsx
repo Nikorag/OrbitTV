@@ -22,6 +22,7 @@ import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
 import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/nextEpisode';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
+import { colors } from '../theme';
 
 export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod'; item: JfItem; resumeTicks: number };
 
@@ -532,7 +533,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
 function NextBanner({ imageUri, title, code, overview, secs, running, heading = 'Up next', status, okLabel = 'Play now', backLabel = 'Cancel', total = NEXT_COUNTDOWN_S }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean; heading?: string; status?: string; okLabel?: string; backLabel?: string; total?: number }) {
   const pct = running ? Math.min(1, Math.max(0, 1 - secs / total)) : 0;
   const action = (key: string, label: string, top: number, primary?: boolean) => (
-    <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? '#fff' : 'rgba(255,255,255,0.35)' }}>
+    <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? colors.white : 'rgba(255,255,255,0.35)' }}>
       <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>{key}</T>
       <T size={21} weight={600}>{label}</T>
     </View>
@@ -551,7 +552,7 @@ function NextBanner({ imageUri, title, code, overview, secs, running, heading = 
           <View style={{ width: 230, height: 129, overflow: 'hidden', backgroundColor: '#111' }}>
             {imageUri ? <Image source={{ uri: imageUri }} style={{ width: 230, height: 129 }} resizeMode="cover" /> : null}
           </View>
-          <View style={{ height: 3, backgroundColor: 'rgba(255,255,255,0.25)' }}>
+          <View style={{ height: 3, backgroundColor: colors.line }}>
             <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
           </View>
           <T size={21} weight={600} style={{ marginTop: 12 }}>{code}</T>
@@ -582,7 +583,7 @@ function Thumb({ ch, prog, w, h }: { ch: LiveChannel; prog?: EpgProgramme; w: nu
 
 function Badge({ children }: { children: string }) {
   return (
-    <View style={{ borderWidth: 1, borderColor: '#fff', paddingHorizontal: 4, height: 20, justifyContent: 'center' }}>
+    <View style={{ borderWidth: 1, borderColor: colors.white, paddingHorizontal: 4, height: 20, justifyContent: 'center' }}>
       <T size={13} weight={600}>{children}</T>
     </View>
   );
@@ -611,7 +612,7 @@ function ChannelBanner({ ch, t, now, programmes }: { ch: LiveChannel; t: number;
       <View style={{ position: 'absolute', left: 350, top: 16, width: 650, height: 204, flexDirection: 'row', padding: 12, gap: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
         <View style={{ width: 230 }}>
           <Thumb ch={ch} prog={prog} w={230} h={129} />
-          <View style={{ height: 3, backgroundColor: 'rgba(255,255,255,0.25)' }}>
+          <View style={{ height: 3, backgroundColor: colors.line }}>
             <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
@@ -646,8 +647,8 @@ function PlayGlyph({ playing, seekDir }: { playing: boolean; seekDir: 'back' | '
   if (!playing) return <T size={17} weight={600} color="#fff" style={{ marginLeft: 3 }}>▶</T>;
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
-      <View style={{ width: 5, height: 16, backgroundColor: '#fff' }} />
-      <View style={{ width: 5, height: 16, backgroundColor: '#fff' }} />
+      <View style={{ width: 5, height: 16, backgroundColor: colors.white }} />
+      <View style={{ width: 5, height: 16, backgroundColor: colors.white }} />
     </View>
   );
 }

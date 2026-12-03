@@ -27,7 +27,7 @@ function Btn({ label, onPress, preferred, disabled }: { label: string; onPress: 
     <Focusable
       onPress={disabled ? undefined : onPress}
       hasTVPreferredFocus={preferred}
-      style={{ height: 50, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', opacity: disabled ? 0.45 : 1 }}
+      style={{ height: 50, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline, opacity: disabled ? 0.45 : 1 }}
       focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
     >
       <T size={20} weight={500}>{label}</T>
@@ -138,7 +138,7 @@ export function ProgrammeActions({ channel, prog, isFavourite, onToggleFavourite
         ))}
         <Btn label={isFavourite ? 'Remove from favourites' : 'Add channel to favourites'} onPress={() => { onToggleFavourite(); onClose(); }} />
         <Btn label="Close" onPress={onClose} />
-        <T size={17} weight={300} color={note?.error ? '#ffb4b4' : '#9af0c0'} style={{ minHeight: 44, lineHeight: 24 }}>
+        <T size={17} weight={300} color={note?.error ? colors.errorText : colors.ok} style={{ minHeight: 44, lineHeight: 24 }}>
           {busy ? 'Working…' : note?.text ?? (!jf ? 'Sign in to Jellyfin in Sources to record.' : !checked ? 'Checking Jellyfin…' : '')}
         </T>
       </View>

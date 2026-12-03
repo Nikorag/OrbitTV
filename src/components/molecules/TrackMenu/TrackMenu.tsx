@@ -36,7 +36,7 @@ export function TrackMenu({ streams, choice, onChoose, onClose }: { streams: JfS
   const colStyle = { width: 520, gap: 8 } as const;
 
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.94)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ flexDirection: 'row', gap: 40 }}>
         <View style={colStyle}>
           <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>AUDIO</T>

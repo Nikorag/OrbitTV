@@ -25,7 +25,7 @@ function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPr
       onPress={onPress}
       hasTVPreferredFocus={preferred}
       onFocusChange={onFocusChange}
-      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
+      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }}
       focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
     >
       <T size={19} weight={500}>{label}</T>
@@ -151,7 +151,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
     <ScrollView ref={scroller} style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
       <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
         <Art uri={art} colors={gradFor(item.Name)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <LinearGradient colors={['rgba(11,54,212,0.1)', '#0b36d4']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={['rgba(11,54,212,0.1)', colors.heroBlue]} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>
           <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{(item.Type === 'Series' ? 'TV SHOW' : item.Type).toUpperCase()}</T>
           <T size={46} weight={600} numberOfLines={2}>{itemTitle(item)}</T>
@@ -202,7 +202,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                       style={{ height: 48, paddingHorizontal: 8, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
                       focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
                     >
-                      <T size={27} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{t === 'now' ? 'Available now' : 'Coming soon'}</T>
+                      <T size={27} weight={on ? 600 : 400} color={on ? colors.white : colors.textSoft}>{t === 'now' ? 'Available now' : 'Coming soon'}</T>
                     </Focusable>
                   );
                 })}
@@ -221,7 +221,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                     style={tabBox}
                     focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
                   >
-                    <T size={21} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{x.label}</T>
+                    <T size={21} weight={on ? 600 : 400} color={on ? colors.white : colors.textSoft}>{x.label}</T>
                   </Focusable>
                 );
               })}

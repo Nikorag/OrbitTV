@@ -95,7 +95,7 @@ function PreviewArt({ preview, uri, placeholder }: { preview: Preview; uri?: str
       {preview.liveUrl ? <LivePreview key={preview.liveUrl} url={preview.liveUrl} /> : null}
       {preview.vodParked ? <VodVideoSlot /> : null}
       <View style={{ position: 'absolute', left: 8, bottom: 8, right: 8, flexDirection: 'row' }}>
-        <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
+        <View style={{ backgroundColor: colors.shade, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
           <T size={13} weight={500} numberOfLines={1}>{preview.label}</T>
         </View>
       </View>
@@ -113,7 +113,7 @@ function MenuItem({ label, selected, onPress, preferred }: { label: string; sele
     >
       {(focused) => (
         <>
-          <T size={19} weight={focused || selected ? 600 : 400} color={focused || selected ? '#fff' : colors.textSoft}>{label}</T>
+          <T size={19} weight={focused || selected ? 600 : 400} color={focused || selected ? colors.white : colors.textSoft}>{label}</T>
           {focused && <Glow />}
         </>
       )}

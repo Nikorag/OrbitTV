@@ -15,7 +15,7 @@ import { runtimeLabel, TICKS } from '../lib/jellyfin';
 import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 import { dayLabel, Group, lengthLabel, latestFirst, timeOf, when } from '../lib/recordingsView';
 
-const RED = '#e5322d';
+const RED = colors.live;
 
 // ---- shared bits ----------------------------------------------------------
 
@@ -25,8 +25,8 @@ export function Btn({ label, onPress, preferred, danger, onFocusChange }: { labe
       onPress={onPress}
       hasTVPreferredFocus={preferred}
       onFocusChange={onFocusChange}
-      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
-      focusedStyle={{ backgroundColor: danger ? '#a31d1d' : colors.focusBg, borderColor: danger ? '#ff8f8f' : colors.focusBorder }}
+      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }}
+      focusedStyle={{ backgroundColor: danger ? '#a31d1d' : colors.focusBg, borderColor: danger ? colors.dangerBorder : colors.focusBorder }}
     >
       <T size={19} weight={500}>{label}</T>
     </Focusable>
@@ -47,11 +47,11 @@ export function ConfirmDialog({ eyebrow, title, lines, confirmLabel, keepLabel =
     try { await onConfirm(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); }
   };
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.94)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 680, gap: 12 }}>
         <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
         <T size={32} weight={500} numberOfLines={2}>{title}</T>
-        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? '#fff' : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
+        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? colors.white : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
         <View style={{ height: 8 }} />
         <Btn preferred label={keepLabel} onPress={onKeep} />
         <Btn danger label={busy ? 'Working…' : confirmLabel} onPress={busy ? () => {} : go} />
@@ -69,11 +69,11 @@ export function ChoiceDialog({ eyebrow, title, lines, choices, onBack }: { eyebr
     return () => sub.remove();
   }, [onBack, busy]);
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.94)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 680, gap: 12 }}>
         <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
         <T size={32} weight={500} numberOfLines={2}>{title}</T>
-        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? '#fff' : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
+        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? colors.white : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
         <View style={{ height: 8 }} />
         {choices.map((c, i) => (
           <Btn key={c.label} preferred={i === 0} danger={c.danger} label={busy ? 'Working…' : c.label} onPress={busy ? () => {} : async () => { setBusy(true); try { await c.run(); } finally { setBusy(false); } }} />
@@ -88,7 +88,7 @@ function Banner({ art, title, lookup, hint, children }: { art?: string; title: s
   return (
     <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
       <Art uri={art ?? fallback.uri} placeholder={art ? undefined : fallback.placeholder} colors={gradFor(title)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <LinearGradient colors={['rgba(11,54,212,0.1)', '#0b36d4']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <LinearGradient colors={['rgba(11,54,212,0.1)', colors.heroBlue]} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>{children}</View>
     </View>
   );

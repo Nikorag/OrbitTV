@@ -10,7 +10,7 @@ function Btn({ label, onPress, preferred, disabled }: { label: string; onPress: 
     <Focusable
       onPress={disabled ? undefined : onPress}
       hasTVPreferredFocus={preferred}
-      style={{ height: 50, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', opacity: disabled ? 0.45 : 1 }}
+      style={{ height: 50, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline, opacity: disabled ? 0.45 : 1 }}
       focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
     >
       <T size={20} weight={500}>{label}</T>
@@ -84,7 +84,7 @@ export function RequestDialog({ item, cfg, onClose, onRequested }: { item: Seerr
                   <Focusable
                     key={s.number}
                     onPress={open ? () => toggle(s.number) : undefined}
-                    style={{ minHeight: 40, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', opacity: open ? 1 : 0.6 }}
+                    style={{ minHeight: 40, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.line, opacity: open ? 1 : 0.6 }}
                     focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
                   >
                     <T size={19} weight={600} color={colors.accent} style={{ width: 22 }}>{picked.has(s.number) ? '✓' : ''}</T>
@@ -106,7 +106,7 @@ export function RequestDialog({ item, cfg, onClose, onRequested }: { item: Seerr
             />
             <Btn label="Close" onPress={onClose} />
           </View>
-          <T size={17} weight={300} color={note?.error ? '#ffb4b4' : '#9af0c0'} style={{ minHeight: 24 }}>{note?.text ?? ''}</T>
+          <T size={17} weight={300} color={note?.error ? colors.errorText : colors.ok} style={{ minHeight: 24 }}>{note?.text ?? ''}</T>
         </View>
       </View>
     </View>

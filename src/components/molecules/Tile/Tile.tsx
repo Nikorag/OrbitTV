@@ -5,6 +5,7 @@ import { Art } from '../../atoms/Art/Art';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { T } from '../../atoms/T/T';
 import type { Grad } from '../../../data';
+import { colors as palette } from '../../../theme';
 
 type Props = {
   width: number;
@@ -34,7 +35,7 @@ export function Tile({ width, height, title, subtitle, colors, uri, placeholder,
       hasTVPreferredFocus={preferred}
       onFocusChange={onFocusChange}
       style={{ width, height, borderWidth: 3, borderColor: 'transparent', opacity: dim ? 0.6 : 1 }}
-      focusedStyle={{ borderColor: '#fff', transform: [{ scale: 1.04 }] }}
+      focusedStyle={{ borderColor: palette.white, transform: [{ scale: 1.04 }] }}
     >
       <Art uri={uri} placeholder={placeholder} colors={colors} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.6 }} />
@@ -50,7 +51,7 @@ export function Tile({ width, height, title, subtitle, colors, uri, placeholder,
         </View>
         {progress != null && (
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.3)' }}>
-            <View style={{ width: `${Math.round(progress * 100)}%`, height: 4, backgroundColor: '#8ad4ff' }} />
+            <View style={{ width: `${Math.round(progress * 100)}%`, height: 4, backgroundColor: palette.accent }} />
           </View>
         )}
       </Art>

@@ -189,11 +189,11 @@ function Shell() {
     return () => { cancelled = true; clearTimeout(id); };
   }, [app.jf]);
 
-  if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: '#0a2bb8' }} />;
+  if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: colors.bgB }} />;
 
   const first = app.channels[0];
   const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
-  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: ['#0b2fb0', '#061a6e'] });
+  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: [colors.focusBg, '#061a6e'] });
 
   // Layout is authored at 1280x720; scale it to the actual screen.
   // Fit the stage inside the window; when the window is only slightly off 16:9, fill it instead

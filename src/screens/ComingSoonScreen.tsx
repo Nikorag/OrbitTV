@@ -25,7 +25,7 @@ export function ComingSoonScreen({ item }: { item: ComingItem }) {
     <ScrollView style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
       <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
         <Art uri={art} colors={gradFor(item.title)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <LinearGradient colors={['rgba(11,54,212,0.1)', '#0b36d4']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={['rgba(11,54,212,0.1)', colors.heroBlue]} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>
           <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{`COMING SOON · ${KIND[item.kind]}`}</T>
           <T size={46} weight={600} numberOfLines={2}>{item.title}</T>
@@ -39,7 +39,7 @@ export function ComingSoonScreen({ item }: { item: ComingItem }) {
           {/* Focusable so the screen takes focus (and Back works), but there is nothing to play yet. */}
           <Focusable
             hasTVPreferredFocus
-            style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', opacity: 0.45 }}
+            style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, opacity: 0.45 }}
             focusedStyle={{ borderColor: 'rgba(255,255,255,0.45)' }}
           >
             <T size={19} weight={500}>Play</T>

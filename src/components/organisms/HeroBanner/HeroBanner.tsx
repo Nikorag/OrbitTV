@@ -8,7 +8,7 @@ import { colors } from '../../../theme';
 import { useTitleArt } from '../../../lib/artwork';
 
 export const HERO_H = 252;
-export const RED = '#e5322d';
+export const RED = colors.live;
 
 /** What the banner shows: details of whatever tile has the cursor. */
 export type HeroInfo = {
@@ -35,7 +35,7 @@ export function HeroBanner({ info }: { info: HeroInfo | null }) {
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H, overflow: 'hidden' }}>
       {info && <HeroArt info={info} />}
-      <LinearGradient colors={['#0b36d4', '#0b36d4', 'rgba(11,54,212,0)']} locations={[0, 0.42, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H }} />
+      <LinearGradient colors={[colors.heroBlue, colors.heroBlue, 'rgba(11,54,212,0)']} locations={[0, 0.42, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H }} />
       <LinearGradient colors={['rgba(11,54,212,0)', 'rgba(11,54,212,0.9)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 50 }} />
       {info && (
         <View style={{ position: 'absolute', left: 24, top: 28, width: 470, gap: 5 }}>
@@ -50,7 +50,7 @@ export function HeroBanner({ info }: { info: HeroInfo | null }) {
           {info.lines?.map((l, i) => <T key={i} size={17} weight={300} color="#eef3ff" numberOfLines={1}>{l}</T>)}
           {info.progress != null && (
             <View style={{ width: 300, height: 4, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.3)' }}>
-              <View style={{ width: `${Math.round(info.progress * 100)}%`, height: 4, backgroundColor: '#8ad4ff' }} />
+              <View style={{ width: `${Math.round(info.progress * 100)}%`, height: 4, backgroundColor: colors.accent }} />
             </View>
           )}
         </View>

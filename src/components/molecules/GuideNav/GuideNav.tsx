@@ -33,7 +33,7 @@ export function GuideNav({ group, onGroup, onFocusIn, preferNav, hidden }: { gro
             style={{ height: 38, paddingHorizontal: 18, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
             focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
           >
-            <T size={g === active ? 21 : 19} weight={g === active ? 600 : 400} color={g === active ? '#fff' : colors.textSoft} numberOfLines={1}>
+            <T size={g === active ? 21 : 19} weight={g === active ? 600 : 400} color={g === active ? colors.white : colors.textSoft} numberOfLines={1}>
               {g}
             </T>
           </Focusable>
