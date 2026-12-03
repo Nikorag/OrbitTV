@@ -3,6 +3,7 @@ import { dbg } from '../lib/dbg';
 import { DEFAULT_SETTINGS, deviceId, loadFavourites, loadLiveCache, loadSession, loadSettings, saveFavourites, saveLiveCache, saveSession, saveSettings, Settings } from '../lib/storage';
 import { JellyfinClient, JfError, JfItem, JfSession, signIn } from '../lib/jellyfin';
 import { LiveChannel, parseM3U } from '../lib/m3u';
+import { liveUrls } from '../lib/xtream';
 import { EpgData, EpgProgramme, fetchText, parseXmltv } from '../lib/xmltv';
 
 export type Status = { kind: 'idle' | 'busy' | 'ok' | 'error'; message?: string };
@@ -71,15 +72,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSession(sess);
       setFavourites(favs);
       if (sess) setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
-      if (cache && cache.m3uUrl === s.m3uUrl) {
+      const urls = liveUrls(s);
+      if (cache && cache.m3uUrl === urls.m3uUrl) {
         setChannels(cache.channels);
         setEpg(cache.epg);
         setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
       }
       setReady(true);
       // refresh in the background when stale
-      if (s.m3uUrl) {
-        const stale = !cache || cache.m3uUrl !== s.m3uUrl || cache.epgUrl !== s.epgUrl || Date.now() - cache.fetchedAt > intervalMs(s.refresh);
+      if (urls.m3uUrl) {
+        const stale = !cache || cache.m3uUrl !== urls.m3uUrl || cache.epgUrl !== urls.epgUrl || Date.now() - cache.fetchedAt > intervalMs(s.refresh);
         dbg(`boot: stale=${stale}`);
         if (stale) refreshLive().catch(() => {});
       }
@@ -143,9 +145,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ---- Live TV --------------------------------------------------------
   const refreshLive = useCallback(async () => {
-    const { m3uUrl, epgUrl } = settingsRef.current;
+    const { m3uUrl, epgUrl } = liveUrls(settingsRef.current);
     if (!m3uUrl) {
-      setLiveStatus({ kind: 'error', message: 'Set a playlist URL first.' });
+      setLiveStatus({ kind: 'error', message: 'Set a playlist URL or Xtream login first.' });
       return;
     }
     setLiveStatus({ kind: 'busy', message: 'Loading playlist…' });
