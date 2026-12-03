@@ -55,7 +55,7 @@ jobs:
       # The ubuntu runner already ships the Android SDK (ANDROID_HOME) with licences accepted;
       # android-actions/setup-android fails on the runner's current sdkmanager, so it is not used.
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Install dependencies
         run: npm ci
