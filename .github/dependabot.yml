@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # jsdom 26+ (jest-environment-jsdom 30) drops font-family values containing underscores (our Figtree_400Regular),
+      # which breaks the component tests. Revisit once its cssstyle dependency parses them.
+      - dependency-name: jest-environment-jsdom
+        update-types: [version-update:semver-major]
     groups:
       # react and react-dom must always be the same version, so they update together
       react:
