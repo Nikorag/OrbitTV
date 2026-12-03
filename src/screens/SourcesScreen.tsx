@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { T } from '../components/atoms/T/T';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { Glow } from '../components/atoms/Glow/Glow';
@@ -158,7 +158,9 @@ export function SourcesScreen({ section }: { section: string }) {
 
   return (
     <>
-      <View style={{ position: 'absolute', left: 380, top: 110, width: 820, borderTopWidth: 1, borderTopColor: colors.line }}>
+      {/* The list scrolls inside its own box. If it were allowed to overflow, focusing a row near the bottom scrolled the
+          whole stage (sidebar included) and exposed the empty strip below it. */}
+      <ScrollView style={{ position: 'absolute', left: 380, top: 110, width: 820, height: 610 }} contentContainerStyle={{ borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {rows.map((r) => {
           const body = (f: boolean) => (
             <>
@@ -179,7 +181,7 @@ export function SourcesScreen({ section }: { section: string }) {
             </Focusable>
           );
         })}
-      </View>
+      </ScrollView>
       {editing && <EditModal {...editing} onCancel={() => setEditing(null)} />}
     </>
   );
