@@ -2,3 +2,4 @@
 export class File { exists = false; }
 export const Paths = { cache: '' };
 export const createVideoPlayer = () => ({ play() {}, pause() {}, replace() {}, addListener: () => ({ remove() {} }) });
+export const VideoView = () => null;
