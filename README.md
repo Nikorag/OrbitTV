@@ -302,6 +302,20 @@ git tag v1.2.0 && git push origin v1.2.0
 
 The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`). Release builds are signed with the debug key, which is fine for sideloading.
 
+## AI usage disclosure
+
+Roughly 96% of this project's code was written by AI (Claude, via Claude Code). It is directed, reviewed and accepted by a senior software architect with 15 years of experience, who decides what gets built, how it is structured and what ships. The AI writes most of the code. A person owns the design and the result.
+
+Checks are in place to keep quality up and to catch regressions and security flaws:
+
+- Every change goes through a pull request tied to an issue. Nothing is committed straight to `main`.
+- CI runs the TypeScript typecheck and the full Jest suite on every pull request and push to `main`, and again before any release APK is built (see [Tests and CI](#tests-and-ci)).
+- New logic is kept in UI-free modules with unit tests, so behaviour is pinned down and regressions show up as failing tests.
+- Changes are exercised in the browser preview and on a real Fire TV before release, because focus and remote handling can't be proven by unit tests alone.
+- Credentials are handled conservatively: Jellyfin passwords are never stored (only the access token), and the app talks only to the servers you configure (see [Privacy](#privacy)).
+
+None of this makes the software flawless. It is a hobby project provided as is, so if you find a bug or a security problem, please [open an issue](https://github.com/Nikorag/OrbitTV/issues/new/choose).
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers setup, running on a TV, the Fire TV focus gotchas and the pull request checklist. Use the [issue templates](https://github.com/Nikorag/OrbitTV/issues/new/choose) for bugs and feature requests.
