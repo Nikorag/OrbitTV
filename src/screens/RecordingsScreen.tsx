@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Art } from '../components/Art';
 import { T } from '../components/T';
 import { Tile } from '../components/Tile';
+import { HeroBanner as RecHero, HeroInfo, HERO_H, RED } from '../components/HeroBanner';
 import { RecTile } from '../components/RecTile';
 import { RecordingPage, ScheduledPage, ShowPage } from './RecordingPages';
 import { Group, latestFirst, when } from '../lib/recordingsView';
@@ -18,8 +19,6 @@ import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jell
 
 const TILE_W = 282; // landscape tiles, three to a row
 const TILE_H = 158;
-const HERO_H = 252;
-const RED = '#e5322d';
 
 type View_ = { kind: 'show'; key: string } | { kind: 'rec'; id: string } | { kind: 'scheduled' } | null;
 
@@ -49,23 +48,9 @@ function showOf(it: JfItem, timerNames: Map<string, string>): string | null {
 }
 
 
-/** What the banner above the tiles shows for whichever tile has the cursor. */
+
 /** Control-room artwork for the Scheduled tile. */
 const SCHEDULED_ART = require('../../assets/scheduled.jpg');
-
-type HeroInfo = {
-  label: string;
-  title: string;
-  sub?: string;
-  meta?: string;
-  overview?: string;
-  lines?: string[];
-  recording?: boolean;
-  progress?: number;
-  jfUri?: string;
-  lookup?: string;
-  hint?: string;
-};
 
 function heroForItem(it: JfItem, jf: JellyfinClient, show?: string): HeroInfo {
   const p = it.UserData?.PlaybackPositionTicks ?? 0;
@@ -97,40 +82,6 @@ function heroForGroup(g: Group, jf: JellyfinClient): HeroInfo {
     meta: [latest.StartDate ? when(latest.StartDate) : '', unwatched ? `${unwatched} unwatched` : 'All watched'].filter(Boolean).join(' · '),
     progress: undefined,
   };
-}
-
-function RecHeroArt({ info }: { info: HeroInfo }) {
-  const art = useTitleArt(info.jfUri ? undefined : info.lookup ?? info.title, info.hint, true);
-  return <Art uri={info.jfUri ?? art.uri} placeholder={info.jfUri ? undefined : art.placeholder} colors={gradFor(info.title)} style={{ position: 'absolute', right: 0, top: 0, width: 560, height: HERO_H }} />;
-}
-
-/** Banner across the top: artwork fading in from the right, details of the selected recording on the left. */
-function RecHero({ info }: { info: HeroInfo | null }) {
-  return (
-    <View style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H, overflow: 'hidden' }}>
-      {info && <RecHeroArt info={info} />}
-      <LinearGradient colors={['#0b36d4', '#0b36d4', 'rgba(11,54,212,0)']} locations={[0, 0.42, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, width: 912, height: HERO_H }} />
-      <LinearGradient colors={['rgba(11,54,212,0)', 'rgba(11,54,212,0.9)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 50 }} />
-      {info && (
-        <View style={{ position: 'absolute', left: 24, top: 28, width: 470, gap: 5 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{info.label}</T>
-            {info.recording && <View style={{ backgroundColor: RED, paddingHorizontal: 8, paddingVertical: 1 }}><T size={13} weight={600}>RECORDING NOW</T></View>}
-          </View>
-          <T size={36} weight={600} numberOfLines={1}>{info.title}</T>
-          {info.sub ? <T size={19} weight={500} color="#eef3ff" numberOfLines={1}>{info.sub}</T> : null}
-          {info.meta ? <T size={16} weight={300} color={colors.textSoft} numberOfLines={1}>{info.meta}</T> : null}
-          {info.overview ? <T size={17} weight={300} color="#eef3ff" numberOfLines={3} style={{ lineHeight: 24, marginTop: 4 }}>{info.overview}</T> : null}
-          {info.lines?.map((l, i) => <T key={i} size={17} weight={300} color="#eef3ff" numberOfLines={1}>{l}</T>)}
-          {info.progress != null && (
-            <View style={{ width: 300, height: 4, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.3)' }}>
-              <View style={{ width: `${Math.round(info.progress * 100)}%`, height: 4, backgroundColor: '#8ad4ff' }} />
-            </View>
-          )}
-        </View>
-      )}
-    </View>
-  );
 }
 
 type Cell = { kind: 'scheduled' } | { kind: 'group'; g: Group };
