@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: write # only used to commit baselines when update_baselines is chosen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
