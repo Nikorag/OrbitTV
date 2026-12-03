@@ -40,7 +40,7 @@ export function installMockJellyfin(): () => void {
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-    if (!url.startsWith(MOCK_BASE)) return real(input, init);
+    if (new URL(url).origin !== MOCK_BASE) return real(input, init);
     const body = JSON.stringify(respond(url));
     return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) } as Response;
   }) as typeof fetch;
