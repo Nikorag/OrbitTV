@@ -18,7 +18,7 @@ test('ready needs all three', () => {
   expect(xtreamReady({ ...login, xtreamPass: ' ' })).toBe(false);
 });
 test('guide inferred from a get.php playlist', () => {
-  expect(guideFromPlaylist('http://h:80/get.php?username=u&password=p&type=m3u_plus')).toBe('http://h:80/xmltv.php?username=u&password=p');
+  expect(guideFromPlaylist('http://h:8080/get.php?username=u&password=p&type=m3u_plus')).toBe('http://h:8080/xmltv.php?username=u&password=p');
   expect(guideFromPlaylist('http://h/list.m3u')).toBe('');
 });
 test('login wins, plain urls pass through', () => {

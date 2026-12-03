@@ -129,7 +129,7 @@ EXPO_TV=1 ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64
 Open **Sources** at the bottom of the menu.
 
 1. **Jellyfin:** enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.
-2. **IPTV playlist:** enter the M3U URL and, if you have one, the XMLTV guide URL. Orbit downloads and caches both; choose how often to refresh.
+2. **IPTV playlist:** for an Xtream Codes provider enter the server, username and password (Orbit builds the playlist and guide URLs); otherwise enter the M3U URL and, if you have one, the XMLTV guide URL. Orbit downloads and caches both; choose how often to refresh.
 3. Optional: a free **TMDB API key** for better programme artwork.
 
 Then go to **Home**. Text entry uses the TV's on-screen keyboard.
@@ -208,7 +208,7 @@ Everything is under **Sources**.
 | Section | Setting | Default | |
 |---|---|---|---|
 | Jellyfin | Server address, username, password | | Sign in; shows connection status |
-| IPTV playlist | Playlist URL (M3U), Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
+| IPTV playlist | Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
 | | TMDB API key | none | Optional; TVMaze is used without it |
 | | Refresh playlist | Daily | Manual, Daily or Weekly. **Refresh now** forces it |
 | | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |
