@@ -13,8 +13,10 @@ const config: StorybookConfig = {
     cfg.resolve = cfg.resolve ?? {};
     const alias = cfg.resolve.alias;
     const stub = path.resolve(here, 'stubs/expo.ts');
-    const extra = { 'expo-file-system': stub, 'expo-video': stub, '@react-native/assets-registry/registry': path.resolve(here, '../node_modules/react-native-web/dist/modules/AssetRegistry/index.js') };
-    cfg.resolve.alias = Array.isArray(alias) ? [...alias, ...Object.entries(extra).map(([find, replacement]) => ({ find, replacement }))] : { ...(alias ?? {}), ...extra };
+    const extra: Record<string, string> = { 'expo-file-system': stub, 'expo-video': stub, '@react-native/assets-registry/registry': path.resolve(here, '../node_modules/react-native-web/dist/modules/AssetRegistry/index.js') };
+    // react-native-svg's entry pulls in native TurboModules, which the dev server's optimiser can't bundle.
+    const svgWeb = { find: /^react-native-svg$/, replacement: path.resolve(here, 'stubs/svg.tsx') };
+    cfg.resolve.alias = Array.isArray(alias) ? [...alias, ...Object.entries(extra).map(([find, replacement]) => ({ find, replacement })), svgWeb] : [...Object.entries({ ...(alias ?? {}), ...extra }).map(([find, replacement]) => ({ find, replacement })), svgWeb];
     return cfg;
   },
   core: { disableTelemetry: true },
