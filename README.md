@@ -314,7 +314,7 @@ Checks are in place to keep quality up and to catch regressions and security fla
 - Changes are exercised in the browser preview and on a real Fire TV before release, because focus and remote handling can't be proven by unit tests alone.
 - Credentials are handled conservatively: Jellyfin passwords are never stored (only the access token), and the app talks only to the servers you configure (see [Privacy](#privacy)).
 
-None of this makes the software flawless. It is a hobby project provided as is, so if you find a bug or a security problem, please [open an issue](https://github.com/Nikorag/OrbitTV/issues/new/choose).
+None of this makes the software flawless. Orbit is a personal tool I built for my own household and have made public in case it's useful to others. It is provided as is, so if you find a bug or a security problem, please [open an issue](https://github.com/Nikorag/OrbitTV/issues/new/choose).
 
 ## Contributing
 
