@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/figtree": "*",
-    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-tvos/config-tv": "^0.1.7",
     "expo": "~58.1.0",
     "expo-build-properties": "~58.0.12",
@@ -46,6 +46,7 @@
     "@types/jest": "^30.0.0",
     "@types/react": "*",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "babel-preset-expo": "^58.0.27",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^29.7.0",
@@ -53,7 +54,6 @@
     "playwright-core": "^1.57.0",
     "pngjs": "^7.0.0",
     "storybook": "^11.0.1",
-    "@typescript/native": "npm:typescript@^7.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^7.3.8"
   },
