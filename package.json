@@ -68,7 +68,8 @@
           "<rootDir>/jest.setup.js"
         ],
         "moduleNameMapper": {
-          "\\.(jpg|jpeg|png|webp)$": "<rootDir>/test/fileStub.js"
+          "\\.(jpg|jpeg|png|webp)$": "<rootDir>/test/fileStub.js",
+          "^expo-file-system$": "<rootDir>/test/expoStubs.js"
         },
         "transformIgnorePatterns": [
           "node_modules/(?!(@react-native-async-storage)/)"

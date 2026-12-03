@@ -28,7 +28,7 @@ export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod';
 const BITRATE = { Auto: 40_000_000, '1080p': 8_000_000, '720p': 4_000_000 } as const;
 
 export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWatchFromStart }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void; onWatchFromStart?: (item: JfItem) => void }) {
-  const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
+  const { jf, store, programmesFor, settings, favourites, toggleFavourite } = useApp();
   const guard = useRecordingGuard();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
   const player = vodSession.player; // shared, so Back can park it paused instead of tearing it down
@@ -338,10 +338,10 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const live = source.kind === 'live';
   const now = Date.now();
 
-  const browseCh = (browse && channels.find((c) => c.id === browse.id)) || channel;
+  const browseCh = (browse && store.get(browse.id)) || channel;
   const browseT = browse?.t ?? now;
-  const browseIdx = browseCh ? channels.findIndex((c) => c.id === browseCh.id) : -1;
-  const chAt = (i: number) => channels[(i + channels.length) % channels.length];
+  const browseIdx = browseCh ? store.indexOf(browseCh.id) : -1;
+  const chAt = (i: number) => store.at(((i % store.count) + store.count) % store.count) as LiveChannel;
 
   const seek = (secs: number) => {
     try { ctl.seekBy(secs); } catch {}
@@ -358,7 +358,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         if (e.eventType === 'left') { setOffer(null); return; } // dismiss
         setOffer(null); // anything else (channel up/down...) dismisses it and carries on
       }
-      if (!channel || !channels.length || !browseCh) return;
+      if (!channel || !store.count || !browseCh) return;
       const k = e.eventType;
       if (k === 'up' || k === 'down') {
         const next = chAt(browseIdx + (k === 'down' ? 1 : -1)); // up: next number, matching the guide order

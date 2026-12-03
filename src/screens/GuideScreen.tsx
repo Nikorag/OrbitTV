@@ -83,7 +83,7 @@ type Props = {
 };
 
 export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, onPlay, onGoSources }: Props) {
-  const { jf, channels, epg, programmesFor, settings, favourites, toggleFavourite, liveStatus } = useApp();
+  const { jf, store, epg, programmesFor, settings, favourites, toggleFavourite, liveStatus } = useApp();
   const now = useNow(30000);
   const [shift, setShift] = useState(0); // in half-hours
   const [selId, setSelId] = useState<string | null>(null);
@@ -93,7 +93,8 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
   const loadTimers = React.useCallback(() => { jf?.timers().then(setTimers, () => {}); }, [jf]);
   useEffect(() => { loadTimers(); }, [loadTimers]);
   const [actions, setActions] = useState<{ c: LiveChannel; p?: EpgProgramme } | null>(null);
-  const listRef = useRef<FlatList<LiveChannel>>(null);
+  const listRef = useRef<FlatList<number>>(null);
+  const favSet = useMemo(() => new Set(favourites), [favourites]);
 
   const baseStart = Math.floor(now / HALF_HOUR) * HALF_HOUR;
   const wStart = baseStart + shift * HALF_HOUR;
@@ -102,17 +103,16 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
   const byGroup = settings.groupBy === 'Playlist group';
   const activeGroup = group;
 
+  // The list is a view onto the store: positions into the one playlist, never a copy of the channels.
   const list = useMemo(() => {
-    let l = channels;
-    if (favouritesOnly) l = l.filter((c) => favourites.includes(c.id));
-    if (byGroup && activeGroup !== 'All') l = l.filter((c) => c.group === activeGroup);
+    const base = { group: byGroup ? activeGroup : 'All', sort: byGroup ? 'playlist' : 'number', ids: favouritesOnly ? favSet : undefined } as const;
+    const all = store.view(base);
     if (settings.hideEmpty === 'On' && epg) {
-      const withData = l.filter((c) => programmesFor(c).length > 0);
-      if (withData.length) l = withData; // never hide everything just because ids don't match
+      const withData = store.view({ ...base, keep: (c) => programmesFor(c).length > 0 });
+      if (withData.length) return withData; // never hide everything just because ids don't match
     }
-    if (!byGroup) l = [...l].sort((a, b) => a.num - b.num);
-    return l;
-  }, [channels, favouritesOnly, favourites, byGroup, activeGroup, settings.hideEmpty, epg, programmesFor]);
+    return all;
+  }, [store, favouritesOnly, favSet, byGroup, activeGroup, settings.hideEmpty, epg, programmesFor]);
 
   const layoutRow = useCallback((c: LiveChannel): Cell[] => {
     const progs = programmesFor(c).filter((p) => p.stop > wStart && p.start < wEnd);
@@ -133,8 +133,8 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
   }, [programmesFor, wStart, wEnd, epg]);
 
   // ---- D-pad: up/down change channel, left/right move through time ---------
-  const curIdx = Math.max(0, list.findIndex((c) => c.id === selId));
-  const curCh = list[curIdx];
+  const curIdx = Math.max(0, selId ? list.indexOf(selId) : 0);
+  const curCh = list.at(curIdx);
   const t = Math.min(Math.max(selT ?? now, wStart), wEnd - 1);
   const progAt = (c: LiveChannel | undefined, at: number) => (c ? programmesFor(c).find((p) => p.start <= at && at < p.stop) : undefined);
   const curProg = progAt(curCh, t);
@@ -156,7 +156,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
       const ni = Math.min(Math.max(curIdx + (e.eventType === 'down' ? 1 : -1), 0), list.length - 1);
       if (ni === curIdx) return;
       setSelT(t);
-      setSelId(list[ni].id);
+      setSelId(list.at(ni)!.id);
       listRef.current?.scrollToIndex({ index: ni, viewPosition: 0.4, animated: false });
     } else if (e.eventType === 'right') {
       goTime(curProg ? curProg.stop : curStart + HALF_HOUR);
@@ -165,7 +165,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
     }
   });
 
-  if (!channels.length) {
+  if (!store.count) {
     return (
       <Empty
         title={favouritesOnly ? 'No favourites yet' : liveStatus.kind === 'busy' ? 'Loading channels…' : 'No channels yet'}
@@ -175,7 +175,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
       />
     );
   }
-  if (!list.length) {
+  if (!list.length || !curCh) {
     return <Empty title="No favourites yet" body="Hold OK on a channel in the TV guide and choose Add channel to favourites." />;
   }
 
@@ -228,24 +228,27 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
         ref={listRef}
         scrollEnabled={false}
         style={{ width: 924, height: 430 }}
-        data={list}
+        data={list.positions}
         extraData={`${wStart}|${favourites.length}|${cur.c.id}|${t}|${gridFocused}|${timers.length}`}
-        keyExtractor={(c) => c.id}
+        keyExtractor={(p) => String(p)}
         showsVerticalScrollIndicator={false}
         getItemLayout={(_, i) => ({ length: ROW_H, offset: ROW_H * i, index: i })}
         initialNumToRender={10}
         windowSize={7}
-        renderItem={({ item: c }) => (
+        renderItem={({ item: p }) => {
+          const c = store.all[p];
+          return (
           <GuideRow
             c={c}
             isSel={c.id === cur.c.id}
-            fav={favourites.includes(c.id)}
+            fav={favSet.has(c.id)}
             selT={c.id === cur.c.id ? t : 0}
             gridFocused={gridFocused}
             layoutRow={layoutRow}
             timers={timers}
           />
-        )}
+          );
+        }}
       />
       </Focusable>
       {actions && (

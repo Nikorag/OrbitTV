@@ -23,7 +23,7 @@ type Props = { onOpen: (id: string) => void; onPlay: (c: LiveChannel) => void };
 
 /** Letter/number strip on the left; results on the right. Up/Down scrolls the strip, OK types. */
 export function SearchScreen({ onOpen, onPlay }: Props) {
-  const { jf, channels, programmesFor, settings } = useApp();
+  const { jf, store, channels, programmesFor, settings } = useApp();
   const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
   const seerrOn = seerrReady(seerrCfg);
   const [requestable, setRequestable] = useState<SeerrResult[]>([]);
@@ -95,11 +95,7 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
   const chans = useMemo(() => {
     if (!term) return [];
     const q = term.toLowerCase();
-    const out: { c: LiveChannel; why?: string }[] = [];
-    for (const c of channels) {
-      if (c.name.toLowerCase().includes(q)) out.push({ c });
-      if (out.length >= 12) break;
-    }
+    const out: { c: LiveChannel; why?: string }[] = store.search(q, 12).map((c) => ({ c }));
     if (out.length < 12 && term.length >= 3) {
       const now = Date.now();
       for (const c of channels) {
@@ -110,7 +106,7 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
       }
     }
     return out;
-  }, [term, channels, programmesFor]);
+  }, [term, store, channels, programmesFor]);
 
   const strip = (
     <Focusable

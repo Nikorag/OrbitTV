@@ -116,9 +116,18 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   // Slides rotate every 10s: random Jellyfin titles and/or programmes on now, per Sources > Display > Home hero.
   const liveHeroes = useMemo(() => {
     const now = Date.now();
-    const pool = channels.map((c) => ({ c, p: programmesFor(c).find((x) => x.start <= now && now < x.stop) })).filter((x): x is { c: LiveChannel; p: EpgProgramme } => !!x.p);
+    // Reservoir sampling: a random HERO_COUNT of the channels on air, without building the list of all of them.
+    const pool: { c: LiveChannel; p: EpgProgramme }[] = [];
+    let seen = 0;
+    for (const c of channels) {
+      const p = programmesFor(c).find((x) => x.start <= now && now < x.stop);
+      if (!p) continue;
+      seen++;
+      if (pool.length < HERO_COUNT) pool.push({ c, p });
+      else { const r = Math.floor(Math.random() * seen); if (r < HERO_COUNT) pool[r] = { c, p }; }
+    }
     for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
-    return pool.slice(0, HERO_COUNT);
+    return pool;
   }, [channels, programmesFor]);
   const fallback = home?.latestMovies[0] ?? home?.latestShows[0] ?? home?.resume[0];
   const jfSlides: HeroData[] = (randomHeroes?.length ? randomHeroes : fallback ? [fallback] : []).map((item) => ({ kind: 'jf', item }));

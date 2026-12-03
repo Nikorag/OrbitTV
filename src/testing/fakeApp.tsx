@@ -2,6 +2,7 @@ import React from 'react';
 import { AppCtx, AppValue } from '../state/AppState';
 import { DEFAULT_SETTINGS } from '../lib/storage';
 import type { LiveChannel } from '../lib/m3u';
+import { ChannelStore } from '../lib/channelStore';
 import type { EpgProgramme } from '../lib/xmltv';
 
 /** Deterministic fixtures for stories and component tests: no network, no storage, no server. */
@@ -18,6 +19,8 @@ export const FIXTURE_PROGRAMMES: EpgProgramme[] = [
 ];
 
 export function fakeApp(overrides: Partial<AppValue> = {}): AppValue {
+  // channels and store always describe the same playlist: give either one and the other follows
+  const store = overrides.store ?? new ChannelStore(overrides.channels ?? FIXTURE_CHANNELS);
   return {
     ready: true,
     settings: { ...DEFAULT_SETTINGS, showClock: 'Off' },
@@ -29,7 +32,8 @@ export function fakeApp(overrides: Partial<AppValue> = {}): AppValue {
     home: null,
     homeError: null,
     reloadHome: () => {},
-    channels: FIXTURE_CHANNELS,
+    store,
+    channels: store.all,
     epg: null,
     liveStatus: { kind: 'idle' },
     refreshLive: async () => {},

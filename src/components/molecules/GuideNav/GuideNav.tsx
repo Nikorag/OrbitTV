@@ -7,10 +7,10 @@ import { colors } from '../../../theme';
 
 /** Channel groups for the guide filter (All first). Empty list when channels aren't grouped. */
 export function useGuideGroups(): string[] {
-  const { channels, settings } = useApp();
+  const { store, settings } = useApp();
   return useMemo(
-    () => (settings.groupBy === 'Playlist group' ? ['All', ...Array.from(new Set(channels.map((c) => c.group)))] : ['All']),
-    [channels, settings.groupBy],
+    () => (settings.groupBy === 'Playlist group' ? ['All', ...store.groups()] : ['All']),
+    [store, settings.groupBy],
   );
 }
 

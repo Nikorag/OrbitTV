@@ -12,8 +12,10 @@ export type LivePick = { c: LiveChannel; p: EpgProgramme; score: number };
  * ones about to end, longer programmes (films) and ones with a description get a lift, and news is
  * nudged down outside the evening bulletins. One entry per title so repeats don't crowd the row.
  */
+const byScore = (a: LivePick, b: LivePick) => b.score - a.score || Number(a.c.num) - Number(b.c.num);
+
 export function pickLive(opts: {
-  channels: LiveChannel[];
+  channels: readonly LiveChannel[];
   programmesFor: (c: LiveChannel) => EpgProgramme[];
   favourites: string[];
   lastChannelId?: string;
@@ -23,12 +25,16 @@ export function pickLive(opts: {
   const { channels, programmesFor, favourites, lastChannelId, now = Date.now(), limit = 4 } = opts;
   const hour = new Date(now).getHours();
   const evening = hour >= 18 && hour < 23;
-  const out: LivePick[] = [];
+  const favSet = new Set(favourites);
+  let out: LivePick[] = [];
+  // Only the best few hundred candidates are kept, so a 60,000-channel guide never builds a 60,000-item list.
+  const KEEP = 300;
+  const trim = () => { out.sort(byScore); out = out.slice(0, KEEP); };
   for (const c of channels) {
     const p = programmesFor(c).find((x) => x.start <= now && now < x.stop);
     if (!p || !p.title || /^(no data|unknown|closedown)/i.test(p.title)) continue;
     let score = 0;
-    if (favourites.includes(c.id)) score += 4;
+    if (favSet.has(c.id)) score += 4;
     if (c.id === lastChannelId) score += 1.5;
     const left = (p.stop - now) / MIN;
     const sinceStart = (now - p.start) / MIN;
@@ -41,10 +47,11 @@ export function pickLive(opts: {
     if (cat === 'news' && !(hour >= 17 && hour < 20)) score -= 1.5;
     if (cat === 'kids' && (hour >= 20 || hour < 6)) score -= 2;
     if (cat === 'entertainment' && evening) score += 0.5;
-    if (cat === 'sport' && favourites.includes(c.id)) score += 1;
+    if (cat === 'sport' && favSet.has(c.id)) score += 1;
     out.push({ c, p, score });
+    if (out.length >= KEEP * 4) trim();
   }
-  out.sort((a, b) => b.score - a.score || Number(a.c.num) - Number(b.c.num));
+  out.sort(byScore);
   const seen = new Set<string>();
   const picks: LivePick[] = [];
   for (const x of out) {

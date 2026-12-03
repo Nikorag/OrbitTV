@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import type { JfSession } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
+import { packChannels, unpackChannels } from './channelStore';
 import type { TrackPref } from './tracks';
 
 export type Settings = {
@@ -120,7 +121,8 @@ export async function loadLiveCache(): Promise<LiveCache | null> {
   try {
     const f = cacheFile();
     if (!f.exists) return null;
-    return JSON.parse(await f.text()) as LiveCache;
+    const raw = JSON.parse(await f.text()) as Omit<LiveCache, 'channels'> & { channels: unknown };
+    return { ...raw, channels: unpackChannels(raw.channels) };
   } catch {
     return null;
   }
@@ -130,7 +132,7 @@ export async function saveLiveCache(c: LiveCache) {
   try {
     const f = cacheFile();
     if (!f.exists) f.create();
-    await f.write(JSON.stringify(c));
+    await f.write(JSON.stringify({ ...c, channels: packChannels(c.channels) }));
   } catch {
     /* cache is best-effort */
   }
