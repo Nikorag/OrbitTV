@@ -10,6 +10,10 @@ export type Settings = {
   jfUser: string;
   m3uUrl: string;
   epgUrl: string;
+  /** Xtream Codes login; when complete it replaces the playlist and guide URLs. */
+  xtreamUrl: string;
+  xtreamUser: string;
+  xtreamPass: string;
   /** Optional TMDB API key (v3 key or v4 read token) for programme artwork. */
   tmdbKey: string;
   refresh: 'Manual' | 'Daily' | 'Weekly';
@@ -43,6 +47,9 @@ export const DEFAULT_SETTINGS: Settings = {
   jfUser: '',
   m3uUrl: '',
   epgUrl: '',
+  xtreamUrl: '',
+  xtreamUser: '',
+  xtreamPass: '',
   tmdbKey: '',
   refresh: 'Daily',
   groupBy: 'Playlist group',
