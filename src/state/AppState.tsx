@@ -3,6 +3,7 @@ import { dbg } from '../lib/dbg';
 import { DEFAULT_SETTINGS, deviceId, loadFavourites, loadLiveCache, loadSession, loadSettings, saveFavourites, saveLiveCache, saveSession, saveSettings, Settings } from '../lib/storage';
 import { JellyfinClient, JfError, JfItem, JfSession, signIn } from '../lib/jellyfin';
 import { LiveChannel, parseM3U } from '../lib/m3u';
+import { ChannelStore } from '../lib/channelStore';
 import { liveUrls } from '../lib/xtream';
 import { EpgData, EpgProgramme, fetchText, parseXmltv } from '../lib/xmltv';
 
@@ -23,7 +24,10 @@ export type AppValue = {
   homeError: string | null;
   reloadHome: () => void;
 
-  channels: LiveChannel[];
+  /** The playlist and its indexes: the one copy of the channels. Screens query it instead of copying it. */
+  store: ChannelStore;
+  /** Same array as `store.all`, for code that only reads small slices. Don't map or filter it per render. */
+  channels: readonly LiveChannel[];
   epg: EpgData | null;
   liveStatus: Status;
   refreshLive: () => Promise<void>;
@@ -42,6 +46,7 @@ export const useApp = () => {
   return c;
 };
 
+const EMPTY_STORE = new ChannelStore([]);
 const DAY = 24 * 3600 * 1000;
 const intervalMs = (r: Settings['refresh']) => (r === 'Daily' ? DAY : r === 'Weekly' ? 7 * DAY : Infinity);
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -53,7 +58,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [jfStatus, setJfStatus] = useState<Status>({ kind: 'idle' });
   const [home, setHome] = useState<HomeData | null>(null);
   const [homeError, setHomeError] = useState<string | null>(null);
-  const [channels, setChannels] = useState<LiveChannel[]>([]);
+  const [store, setStore] = useState<ChannelStore>(EMPTY_STORE);
   const [epg, setEpg] = useState<EpgData | null>(null);
   const [liveStatus, setLiveStatus] = useState<Status>({ kind: 'idle' });
   const [favourites, setFavourites] = useState<string[]>([]);
@@ -75,7 +80,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (sess) setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
       const urls = liveUrls(s);
       if (cache && cache.m3uUrl === urls.m3uUrl) {
-        setChannels(cache.channels);
+        setStore(new ChannelStore(cache.channels));
         setEpg(cache.epg);
         setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
       }
@@ -157,7 +162,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const chs = parseM3U(await fetchText(m3uUrl));
       dbg(`refresh: playlist parsed, ${chs.length} channels`);
       if (!chs.length) throw new Error('No channels found in playlist');
-      setChannels(chs);
+      setStore(new ChannelStore(chs));
       let guide: EpgData | null = null;
       if (epgUrl) {
         setLiveStatus({ kind: 'busy', message: `${chs.length} channels. Loading guide…` });
@@ -208,7 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: AppValue = {
     ready, settings, update,
     jf, jfStatus, connectJellyfin, disconnectJellyfin, home, homeError, reloadHome: () => jf && loadHome(jf),
-    channels, epg, liveStatus, refreshLive, programmesFor,
+    store, channels: store.all, epg, liveStatus, refreshLive, programmesFor,
     favourites, toggleFavourite,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

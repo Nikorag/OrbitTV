@@ -173,13 +173,13 @@ function Shell() {
     restored.current = true;
     if (app.settings.resumeLast !== 'On') return;
     loadLastChannel().then((id) => {
-      const c = id ? app.channels.find((x) => x.id === id) : undefined;
+      const c = id ? app.store.get(id) : undefined;
       // Restoring starts the preview stream, so it must not take one from a recording either.
       if (c) checkRecordingGuard(app.jf, app.settings.recordingGuard, c).then((r) => {
         if (!r.block) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
       });
     });
-  }, [app.ready, app.channels, app.settings.resumeLast]);
+  }, [app.ready, app.store, app.settings.resumeLast]);
 
   // Fetch the movie/TV listings and artwork in the background once signed in.
   useEffect(() => {

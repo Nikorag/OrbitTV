@@ -21,11 +21,15 @@ function attrs(s: string): Record<string, string> {
 /** Parse an extended M3U playlist (#EXTINF entries followed by a stream URL). */
 export function parseM3U(text: string): LiveChannel[] {
   const channels: LiveChannel[] = [];
-  const lines = text.split(/\r?\n/);
   let pending: { attrs: Record<string, string>; name: string; group?: string } | null = null;
 
-  for (const raw of lines) {
-    const line = raw.trim();
+  // Walk the text line by line rather than splitting it: a 60,000-channel playlist is ~10 MB, and split() would
+  // allocate every line up front.
+  for (let pos = 0; pos < text.length; ) {
+    let eol = text.indexOf('\n', pos);
+    if (eol < 0) eol = text.length;
+    const line = text.slice(pos, eol).trim();
+    pos = eol + 1;
     if (!line) continue;
     if (line.startsWith('#EXTINF:')) {
       // #EXTINF:-1 tvg-id="x" group-title="News",Channel Name
