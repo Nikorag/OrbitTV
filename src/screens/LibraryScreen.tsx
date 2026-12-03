@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, Platform, View } from 'react-native';
-import { T } from '../components/T';
 import { Tile } from '../components/Tile';
 import { Empty } from '../components/Empty';
+import { HeroBanner, HeroInfo, HERO_H } from '../components/HeroBanner';
+import { RecTile } from '../components/RecTile';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
+import { JellyfinClient, runtimeLabel } from '../lib/jellyfin';
 import type { JfItem } from '../lib/jellyfin';
 import { cachedLibrary, Loaded, loadMoreLibrary, prefetchPosters } from '../lib/library';
 
@@ -15,12 +17,12 @@ const QUERY: Record<LibraryKind, { title: string; types: string; maxRating?: str
   shows: { title: 'TV shows', types: 'Series' },
 };
 
-const COLS = 5;
-const CARD_W = 160;
-const CARD_H = 240;
-const GAP = 14;
+const COLS = 3; // landscape tiles, three to a row (same as Recordings)
+const CARD_W = 282;
+const CARD_H = 158;
+const GAP = 16;
 const ROW_H = CARD_H + GAP; // every row is the same height, so the list can jump to any offset without measuring
-const PAD_TOP = 8;
+const PAD_TOP = 12;
 const PAD_BOTTOM = 30;
 
 /**
@@ -54,7 +56,7 @@ function TvGrid({ items, onNearEnd, renderTile }: { items: JfItem[]; onNearEnd: 
   const out: React.ReactNode[] = [];
   for (let r = first; r <= last; r++) {
     out.push(
-      <View key={r} style={{ position: 'absolute', left: 12, top: PAD_TOP + r * ROW_H, height: CARD_H, flexDirection: 'row', gap: 14 }}>
+      <View key={r} style={{ position: 'absolute', left: 12, top: PAD_TOP + r * ROW_H, height: CARD_H, flexDirection: 'row', gap: GAP }}>
         {items.slice(r * COLS, r * COLS + COLS).map((it) => (
           <React.Fragment key={it.Id}>{renderTile(it, () => focusRow(r))}</React.Fragment>
         ))}
@@ -68,6 +70,17 @@ function TvGrid({ items, onNearEnd, renderTile }: { items: JfItem[]; onNearEnd: 
   );
 }
 
+function heroFor(it: JfItem, jf: JellyfinClient, kind: LibraryKind): HeroInfo {
+  return {
+    label: kind === 'movies' ? 'FILM' : 'SERIES',
+    title: it.Name,
+    meta: [it.ProductionYear, runtimeLabel(it.RunTimeTicks), it.OfficialRating, it.Genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · '),
+    overview: it.Overview,
+    jfUri: jf.backdrop(it, 800) ?? jf.landscape(it, 800),
+    lookup: it.Name,
+  };
+}
+
 export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind; onOpen: (id: string) => void; onGoSources: () => void }) {
   const { jf } = useApp();
   const q = QUERY[kind];
@@ -75,6 +88,7 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
   const [data, setData] = useState<Loaded | null>(() => (jf ? cachedLibrary(jf, key) ?? null : null));
   const [error, setError] = useState<string | null>(null);
   const loadingMore = useRef(false);
+  const [hero, setHero] = useState<HeroInfo | null>(null);
 
   // First page.
   useEffect(() => {
@@ -110,41 +124,45 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
   if (!data) return <Empty title={q.title} body="Loading…" />;
   if (!data.items.length) return <Empty title={q.title} body={'Nothing found in this library.'} />;
 
+  const shown = hero ?? heroFor(data.items[0], jf, kind);
+  const tile = (item: JfItem, onFocus?: () => void) => (
+    <RecTile
+      width={CARD_W}
+      height={CARD_H}
+      wide
+      title={item.Name}
+      subtitle={item.ProductionYear ? String(item.ProductionYear) : undefined}
+      jfUri={jf.landscape(item)}
+      onFocusChange={(f) => { if (f) { onFocus?.(); setHero(heroFor(item, jf, kind)); } }}
+      onPress={() => onOpen(item.Id)}
+    />
+  );
+
   return (
     <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14, marginTop: 26, marginBottom: 6, marginLeft: 12 }}>
-        <T size={32} weight={500}>{q.title}</T>
-        <T size={17} weight={300} color="#b9c9f5">{data.total}</T>
-      </View>
-      {Platform.OS !== 'web' ? (
-        <TvGrid
-          key={kind}
-          items={data.items}
-          onNearEnd={loadMore}
-          renderTile={(item, onFocus) => (
-            <Tile width={CARD_W} height={CARD_H} title={item.Name} colors={gradFor(item.Name)} uri={jf.poster(item)} onFocusChange={(f) => f && onFocus()} onPress={() => onOpen(item.Id)} />
-          )}
-        />
-      ) : (
-        <FlatList
-        key={kind}
-        data={data.items}
-        numColumns={COLS}
-        keyExtractor={(i: JfItem) => i.Id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: PAD_BOTTOM, paddingTop: PAD_TOP, paddingHorizontal: 12 }}
-        columnWrapperStyle={{ gap: 14, marginBottom: GAP }}
-        getItemLayout={(_: unknown, index: number) => ({ length: ROW_H, offset: PAD_TOP + ROW_H * index, index })}
-        initialNumToRender={15}
-        maxToRenderPerBatch={10}
-        windowSize={5}
-        onEndReached={loadMore}
-        onEndReachedThreshold={2}
-        renderItem={({ item }: { item: JfItem }) => (
-          <Tile width={CARD_W} height={CARD_H} title={item.Name} colors={gradFor(item.Name)} uri={jf.poster(item)} onPress={() => onOpen(item.Id)} />
+      <HeroBanner info={{ ...shown, label: `${q.title.toUpperCase()} · ${data.total}` }} />
+      <View style={{ position: 'absolute', left: 0, top: HERO_H, width: 912, height: 720 - HERO_H }}>
+        {Platform.OS !== 'web' ? (
+          <TvGrid key={kind} items={data.items} onNearEnd={loadMore} renderTile={(item, onFocus) => tile(item, onFocus)} />
+        ) : (
+          <FlatList
+            key={kind}
+            data={data.items}
+            numColumns={COLS}
+            keyExtractor={(i: JfItem) => i.Id}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: PAD_BOTTOM, paddingTop: PAD_TOP, paddingHorizontal: 12 }}
+            columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
+            getItemLayout={(_: unknown, index: number) => ({ length: ROW_H, offset: PAD_TOP + ROW_H * index, index })}
+            initialNumToRender={9}
+            maxToRenderPerBatch={9}
+            windowSize={5}
+            onEndReached={loadMore}
+            onEndReachedThreshold={2}
+            renderItem={({ item }: { item: JfItem }) => tile(item)}
+          />
         )}
-      />
-      )}
+      </View>
     </View>
   );
 }
