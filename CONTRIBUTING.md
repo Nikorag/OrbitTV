@@ -62,11 +62,11 @@ UI follows [Atomic Design](https://atomicdesign.bradfrost.com), and **the existi
 
 | Level | Folder | What belongs there | Examples |
 |---|---|---|---|
-| Atoms | `src/components/atoms/` | Smallest reusable pieces, no app logic | `T` (text), `Focusable`, `Art`, `Glass`, `Glow`, `OrbitMark`, `Backdrop` |
-| Molecules | `src/components/molecules/` | A few atoms forming one unit | `Tile`, `RecTile`, `LiveTile`, `Empty`, `FocusStrip`, `GuideNav`, `WatchMenu`, `TrackMenu` |
-| Organisms | `src/components/organisms/` | Meaningful sections of an interface | `Sidebar`, `HeroBanner`, `ProgrammeActions`, dialogs, video slots |
-| Templates | (to come) | Page layouts that own structure, not content | the hero-over-tile-grid layout shared by Movies, TV shows and Recordings |
-| Pages | `src/screens/` | Templates plus real data and state | Home, Guide, Library, Recordings, ... |
+| Atoms | `src/components/atoms/` | Smallest reusable pieces, no app logic | `T` (text), `Button`, `Eyebrow`, `Badge`, `Disc`, `ModalScrim`, `Focusable`, `Art`, `Glass`, `Glow`, `OrbitMark`, `Backdrop` |
+| Molecules | `src/components/molecules/` | A few atoms forming one unit | `Tile`, `RecTile`, `LiveTile`, `Empty`, `Pill`, `SectionTitle`, `Shelf`, `DialogPanel`, `FocusStrip`, `GuideNav`, `WatchMenu`, `TrackMenu` |
+| Organisms | `src/components/organisms/` | Meaningful sections of an interface | `Sidebar`, `HeroBanner`, `TvGrid`, `ProgrammeActions`, `ConfirmDialog`, `ChoiceDialog`, `NextBanner`, `ChannelBanner`, `VodControls`, video slots |
+| Templates | `src/components/templates/` | Page layouts that own structure, not content | `HeroGridLayout`: the sticky hero over a scrolling tile grid shared by Movies, TV shows and Recordings |
+| Pages | `src/screens/` | Templates plus real data and state | Home, Guide, Library, Recordings, ... Library, Recordings and Sources have stories (`Pages/...`) driven by `src/testing/fakeApp.tsx` and an in-memory Jellyfin (`src/testing/mockJellyfin.ts`), plus Jest tests |
 
 Each component lives in its own folder with an `index.ts`:
 
@@ -94,6 +94,8 @@ Rules of thumb:
 | `npm run build-storybook` | Static build into `storybook-static/` (CI builds it on every PR) |
 | `npm test` | Jest: `logic` project (parsers, scoring, ...) and `components` project (React Native Web in jsdom, Testing Library) |
 | `npm run test:stories` | Runs every story of the static build in Chromium: it must render, its `play` function must pass, and a screenshot is compared with the approved baseline in `test/visual/baselines` |
+
+The video components (`LivePreview`, `LiveVideoSlot`, `VodVideoSlot`, `WebVodVideo`) need a real player, so they have no stories or tests and are checked on a device.
 
 Visual baselines are the *approved* look. They are taken on CI's Linux runner (fonts render slightly differently on each OS), so don't commit ones generated on your machine. When a change is meant to alter a component, run the **Storybook** workflow manually on your branch (Actions, Run workflow, tick *update_baselines*), look at the new images in the commit it adds, and keep them only if the change is intended. To run the check locally, set `CHROME_PATH` to a Chrome binary, or run `npx playwright-core install chromium`; local results will differ a little from CI.
 
