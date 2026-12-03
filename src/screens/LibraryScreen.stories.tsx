@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { fn } from 'storybook/test';
 import { LibraryScreen } from './LibraryScreen';
@@ -7,7 +7,9 @@ import { installMockJellyfin, mockJellyfin } from '../testing/mockJellyfin';
 
 const jf = mockJellyfin();
 function Mock({ children }: { children: React.ReactNode }) {
-  useEffect(() => installMockJellyfin(), []);
+  // Installed during render: children start fetching in their own effects, which run before this one's.
+  const [restore] = useState(() => installMockJellyfin());
+  useEffect(() => restore, [restore]);
   return <AppFake value={{ jf }}><div style={{ position: 'relative', width: 1280, height: 720 }}>{children}</div></AppFake>;
 }
 
