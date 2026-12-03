@@ -3,7 +3,6 @@ import { Animated, Easing, Image, Platform, ScrollView, View } from 'react-nativ
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/atoms/T/T';
 import { Tile } from '../components/molecules/Tile/Tile';
-import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
 import { LiveTile } from '../components/molecules/LiveTile/LiveTile';
 import { Art } from '../components/atoms/Art/Art';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
@@ -28,6 +27,8 @@ import { useSeerrRequests } from '../lib/useSeerrRequests';
 import { SeerrResult } from '../lib/seerr';
 import { colors as palette } from '../theme';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
+import { Disc } from '../components/atoms/Disc/Disc';
+import { Shelf } from '../components/molecules/Shelf/Shelf';
 
 type Props = {
   onOpen: (id: string) => void;
@@ -145,18 +146,18 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
       ) : (
         <>
           {(liveNow.length > 0 || (home && home.latestMovies.length > 0)) && (
-            <Row onReveal={revealRow} title="Today's top picks">
+            <Shelf onReveal={revealRow} title="Today's top picks">
               {liveNow.map(({ c, title }) => (
                 <LiveTile key={c.id} c={c} width={282} height={158} title={title} subtitle={c.name} onPress={() => onPlayChannel(c)} />
               ))}
               {jf && [...home?.resume.filter((r) => r.Type === 'Episode').slice(0, 1) ?? [], ...(home?.latestMovies ?? [])].slice(0, 4).map((m) => (
                 <Tile key={m.Id} width={282} height={158} title={m.Name} colors={gradFor(m.Name)} uri={jf.landscape(m)} badge={{ label: 'jellyfin', color: palette.jellyfin }} onPress={() => onOpen(m.Id)} />
               ))}
-            </Row>
+            </Shelf>
           )}
 
           {jf && home && home.resume.length > 0 && (
-            <Row onReveal={revealRow} title="Continue watching">
+            <Shelf onReveal={revealRow} title="Continue watching">
               {home.resume.map((it) => {
                 const pos = it.UserData?.PlaybackPositionTicks ?? 0;
                 const total = it.RunTimeTicks ?? 0;
@@ -164,19 +165,19 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
                   <Tile key={it.Id} width={282} height={158} title={it.SeriesName ?? it.Name} subtitle={it.Type === 'Episode' ? itemTitle(it) : `${Math.max(1, Math.round((total - pos) / TICKS / 60))} min left`} colors={gradFor(it.Name)} uri={jf.landscape(it)} progress={total ? pos / total : undefined} onPress={() => onOpen(it.Id)} />
                 );
               })}
-            </Row>
+            </Shelf>
           )}
 
           {jf && nextUp.length > 0 && (
-            <Row onReveal={revealRow} title="Next up">
+            <Shelf onReveal={revealRow} title="Next up">
               {nextUp.map((it) => (
                 <Tile key={it.Id} width={282} height={158} title={it.SeriesName ?? it.Name} subtitle={itemTitle(it)} colors={gradFor(it.SeriesName ?? it.Name)} uri={jf.landscape(it)} onPress={() => onOpen(it.Id)} />
               ))}
-            </Row>
+            </Shelf>
           )}
 
           {soon.length > 0 && (
-            <Row onReveal={revealRow} title="Coming soon">
+            <Shelf onReveal={revealRow} title="Coming soon">
               {soon.map((c) => (
                 <Tile
                   key={c.id}
@@ -190,23 +191,23 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
                   onPress={() => openSoon(c)}
                 />
               ))}
-            </Row>
+            </Shelf>
           )}
 
           {requests.length > 0 && (
-            <Row onReveal={revealRow} title="Your requests">
+            <Shelf onReveal={revealRow} title="Your requests">
               {requests.map(({ item, label }) => (
                 <Tile key={`${item.kind}${item.id}`} width={185} height={270} title={item.title} subtitle={label} colors={gradFor(item.title)} uri={item.poster} badge={{ label: item.kind === 'tv' ? 'series' : 'film', color: '#2b6fd9' }} onPress={() => setAsking(item)} />
               ))}
-            </Row>
+            </Shelf>
           )}
 
           {jf && recent.length > 0 && (
-            <Row onReveal={revealRow} title="Recently added">
+            <Shelf onReveal={revealRow} title="Recently added">
               {recent.map((it) => (
                 <Tile key={it.Id} width={185} height={270} title={it.Name} colors={gradFor(it.Name)} uri={jf.poster(it)} onPress={() => onOpen(it.Id)} />
               ))}
-            </Row>
+            </Shelf>
           )}
 
           {jf && homeError && !home && (
@@ -245,19 +246,6 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     </ScrollView>
     {dialog}
     </>
-  );
-}
-
-/** A Home carousel: tiles centred as you move through them, and the page scrolled so the whole row stays on screen. */
-function Row({ title, children, onReveal }: { title: string; children: React.ReactNode; onReveal?: (y: number, height: number) => void }) {
-  const box = useRef<{ y: number; height: number } | null>(null);
-  return (
-    <View onLayout={(e) => { box.current = { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }; }}>
-      <T size={27} style={{ marginLeft: 36, marginTop: 4 }}>{title}</T>
-      <FocusStrip style={{ marginTop: 8 }} onItemFocus={() => { if (box.current) onReveal?.(box.current.y, box.current.height); }}>
-        {children}
-      </FocusStrip>
-    </View>
   );
 }
 
@@ -373,8 +361,4 @@ function Hero({ item, live }: { item?: JfItem; live?: { c: LiveChannel; p: EpgPr
 function LiveHeroArt({ c, p }: { c: LiveChannel; p: EpgProgramme }) {
   const art = useProgrammeArt(p, c);
   return <Art uri={art.uri} placeholder={art.placeholder} colors={gradFor(c.name)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />;
-}
-
-function Disc({ left, top, size, color }: { left: number; top: number; size: number; color: string }) {
-  return <View style={{ position: 'absolute', left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
 }

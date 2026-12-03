@@ -18,6 +18,7 @@ import { useTVEventHandler } from '../lib/tv';
 import { allPlayed, countUnplayed, isResumable, patchItems, positionOf, withClearedProgress, withPlayed } from '../lib/watchState';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 import { Button } from '../components/atoms/Button/Button';
+import { SectionTitle } from '../components/molecules/SectionTitle/SectionTitle';
 
 type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void; onSoon: (item: ComingItem) => void };
 
@@ -196,7 +197,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                 })}
               </View>
             ) : (
-              <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
+              <SectionTitle>Available now</SectionTitle>
             )}
             <FocusStrip style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentStyle={{ gap: 8, height: 64, alignItems: 'center', paddingVertical: 0 }}>
               {tabs.map((x) => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T } from '../components/atoms/T/T';
 import { Art } from '../components/atoms/Art/Art';
@@ -14,10 +14,10 @@ import { useTitleArt } from '../lib/artwork';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
 import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 import { dayLabel, Group, lengthLabel, latestFirst, timeOf, when } from '../lib/recordingsView';
-import { ModalScrim } from '../components/atoms/ModalScrim/ModalScrim';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 import { ConfirmDialog } from '../components/organisms/ConfirmDialog/ConfirmDialog';
 import { Button } from '../components/atoms/Button/Button';
+import { SectionTitle } from '../components/molecules/SectionTitle/SectionTitle';
 
 const RED = colors.live;
 
@@ -114,7 +114,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
           {latest.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={4}>{latest.Overview}</T> : null}
         </View>
         <View onLayout={(e) => { stripY.current = e.nativeEvent.layout.y; }}>
-          <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Recordings</T>
+          <SectionTitle>Recordings</SectionTitle>
           <FocusStrip style={{ marginTop: 10 }}>
             {eps.map((e) => {
               const p = e.UserData?.PlaybackPositionTicks ?? 0;

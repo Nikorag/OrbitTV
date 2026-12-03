@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { T } from '../../atoms/T/T';
-import { Focusable } from '../../atoms/Focusable/Focusable';
 import { useApp } from '../../../state/AppState';
 import { fmtTime } from '../../../data';
 import { findJfProgram, norm } from '../../../lib/recording';

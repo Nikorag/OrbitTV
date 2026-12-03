@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, Platform, View } from 'react-native';
+import { BackHandler, Platform, View } from 'react-native';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
-import { Glass } from '../components/atoms/Glass/Glass';
 import { LiveVideoSlot } from '../components/organisms/LiveVideoSlot/LiveVideoSlot';
 import { liveStream, useLiveStatus } from '../lib/liveStream';
 import { WebVodVideo } from '../components/organisms/WebVodVideo/WebVodVideo';
@@ -16,26 +15,17 @@ import { findFromStart, markOffered, OFFER_SECONDS, wasOffered, worthOffering } 
 import { TrackMenu } from '../components/molecules/TrackMenu/TrackMenu';
 import { choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
-import { fmtTime } from '../data';
-import { useProgrammeArt } from '../lib/artwork';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
 import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/nextEpisode';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
-import { colors } from '../theme';
-import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
+import { NextBanner } from '../components/organisms/NextBanner/NextBanner';
+import { ChannelBanner } from '../components/organisms/ChannelBanner/ChannelBanner';
+import { VodControls } from '../components/organisms/VodControls/VodControls';
 
 export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod'; item: JfItem; resumeTicks: number };
 
 const BITRATE = { Auto: 40_000_000, '1080p': 8_000_000, '720p': 4_000_000 } as const;
-
-function clockStr(sec: number) {
-  if (!isFinite(sec) || sec < 0) sec = 0;
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  return `${h ? h + ':' : ''}${h ? String(m).padStart(2, '0') : m}:${String(s).padStart(2, '0')}`;
-}
 
 export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWatchFromStart }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void; onWatchFromStart?: (item: JfItem) => void }) {
   const { jf, channels, programmesFor, settings, favourites, toggleFavourite } = useApp();
@@ -527,151 +517,5 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         />
       )}
     </View>
-  );
-}
-
-// ---- Up next banner (same glass look as the live TV channel overlay) --------------
-function NextBanner({ imageUri, title, code, overview, secs, running, heading = 'Up next', status, okLabel = 'Play now', backLabel = 'Cancel', total = NEXT_COUNTDOWN_S }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean; heading?: string; status?: string; okLabel?: string; backLabel?: string; total?: number }) {
-  const pct = running ? Math.min(1, Math.max(0, 1 - secs / total)) : 0;
-  const action = (key: string, label: string, top: number, primary?: boolean) => (
-    <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? colors.white : 'rgba(255,255,255,0.35)' }}>
-      <Eyebrow size={13} color="#8ad4ff">{key}</Eyebrow>
-      <T size={21} weight={600}>{label}</T>
-    </View>
-  );
-  return (
-    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: 236 }}>
-      {/* left: what this is, and the countdown */}
-      <View style={{ position: 'absolute', left: 50, width: 270, top: 84, alignItems: 'flex-end', gap: 6 }}>
-        <T size={26} weight={600}>{heading}</T>
-        <T size={19} weight={300} color="#e0e0e0">{status ?? (running ? `Playing in ${secs}s` : 'Paused')}</T>
-      </View>
-
-      {/* the next episode */}
-      <View style={{ position: 'absolute', left: 350, top: 16, width: 650, height: 204, flexDirection: 'row', padding: 12, gap: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
-        <View style={{ width: 230 }}>
-          <View style={{ width: 230, height: 129, overflow: 'hidden', backgroundColor: '#111' }}>
-            {imageUri ? <Image source={{ uri: imageUri }} style={{ width: 230, height: 129 }} resizeMode="cover" /> : null}
-          </View>
-          <View style={{ height: 3, backgroundColor: colors.line }}>
-            <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
-          </View>
-          <T size={21} weight={600} style={{ marginTop: 12 }}>{code}</T>
-        </View>
-        <View style={{ flex: 1, gap: 10, paddingTop: 2 }}>
-          <T size={24} weight={600} numberOfLines={1}>{title}</T>
-          <T size={19} weight={400} color="#f2f2f2" numberOfLines={4} style={{ lineHeight: 28 }}>{overview ?? ''}</T>
-        </View>
-      </View>
-
-      {/* actions */}
-      {action('OK', okLabel, 30, true)}
-      {action('BACK', backLabel, 116)}
-    </Glass>
-  );
-}
-
-// ---- Sky-style live TV banner ------------------------------------------------
-function Thumb({ ch, prog, w, h }: { ch: LiveChannel; prog?: EpgProgramme; w: number; h: number }) {
-  const art = useProgrammeArt(prog, ch);
-  return (
-    <View style={{ width: w, height: h, overflow: 'hidden', backgroundColor: '#111' }}>
-      <Image source={art.placeholder} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} resizeMode="cover" />
-      {art.uri ? <Image source={{ uri: art.uri }} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} resizeMode="cover" /> : null}
-    </View>
-  );
-}
-
-function Badge({ children }: { children: string }) {
-  return (
-    <View style={{ borderWidth: 1, borderColor: colors.white, paddingHorizontal: 4, height: 20, justifyContent: 'center' }}>
-      <T size={13} weight={600}>{children}</T>
-    </View>
-  );
-}
-
-function ChannelBanner({ ch, t, now, programmes }: { ch: LiveChannel; t: number; now: number; tuned: boolean; prev: LiveChannel; next: LiveChannel; programmes: EpgProgramme[] }) {
-  const prog = programmes.find((p) => p.start <= t && t < p.stop);
-  const idx = prog ? programmes.indexOf(prog) : -1;
-  const following = (idx >= 0 ? programmes.slice(idx + 1) : programmes.filter((p) => p.start > t)).slice(0, 2);
-  const isNow = !!prog && prog.start <= now && now < prog.stop;
-  const pct = prog && isNow ? Math.min(1, (now - prog.start) / (prog.stop - prog.start)) : 0;
-  const day = new Date(now).toLocaleDateString(undefined, { weekday: 'long' });
-  const hd = /\bHD\b/i.test(ch.name);
-  return (
-    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: 236 }}>
-      {/* left: channel selector */}
-      <T size={24} color="#f0f0f0" style={{ position: 'absolute', left: 262, top: 70, width: 40, textAlign: 'center' }}>⌃</T>
-      <View style={{ position: 'absolute', left: 50, width: 270, top: 104, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 }}>
-        <T size={23} weight={600} numberOfLines={1} style={{ flexShrink: 1 }}>{ch.name}</T>
-        <T size={26} weight={400}>{String(ch.num)}</T>
-      </View>
-      <T size={24} color="#f0f0f0" style={{ position: 'absolute', left: 262, top: 142, width: 40, textAlign: 'center' }}>⌄</T>
-      <T size={19} weight={300} color="#e0e0e0" style={{ position: 'absolute', left: 60, top: 188 }}>{day}, {fmtTime(now)}</T>
-
-      {/* selected programme */}
-      <View style={{ position: 'absolute', left: 350, top: 16, width: 650, height: 204, flexDirection: 'row', padding: 12, gap: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
-        <View style={{ width: 230 }}>
-          <Thumb ch={ch} prog={prog} w={230} h={129} />
-          <View style={{ height: 3, backgroundColor: colors.line }}>
-            <View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: '#5fc3e8' }} />
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-            <T size={21} weight={600}>{prog ? fmtTime(prog.start) : ''}</T>
-            {hd && <Badge>HD</Badge>}
-          </View>
-        </View>
-        <View style={{ flex: 1, gap: 10, paddingTop: 2 }}>
-          <T size={24} weight={600} numberOfLines={1}>{prog?.title ?? ch.name}</T>
-          <T size={19} weight={400} color="#f2f2f2" numberOfLines={4} style={{ lineHeight: 28 }}>{prog?.desc ?? (prog ? `${fmtTime(prog.start)} – ${fmtTime(prog.stop)}` : 'No guide information')}</T>
-        </View>
-      </View>
-
-      {/* up next */}
-      {following.map((p, i) => (
-        <View key={p.start} style={{ position: 'absolute', left: 1040 + i * 230, top: 18, width: 200 }}>
-          <T size={18} weight={400} numberOfLines={1} color="#ececec">{p.title}</T>
-          <View style={{ marginTop: 10 }}><Thumb ch={ch} prog={p} w={200} h={112} /></View>
-          <T size={20} weight={600} style={{ marginTop: 12 }}>{fmtTime(p.start)}</T>
-        </View>
-      ))}
-    </Glass>
-  );
-}
-
-// ---- Sky-style play / pause / seek controls (Jellyfin) -------------------------
-const BAR_L = 190;
-const BAR_W = 900;
-
-function PlayGlyph({ playing, seekDir }: { playing: boolean; seekDir: 'back' | 'fwd' | null }) {
-  if (seekDir) return <T size={15} weight={600} color="#fff">{seekDir === 'back' ? '◀◀' : '▶▶'}</T>;
-  if (!playing) return <T size={17} weight={600} color="#fff" style={{ marginLeft: 3 }}>▶</T>;
-  return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
-      <View style={{ width: 5, height: 16, backgroundColor: colors.white }} />
-      <View style={{ width: 5, height: 16, backgroundColor: colors.white }} />
-    </View>
-  );
-}
-
-function VodControls({ title, cur, dur, playing, seekDir, now, hint }: { title: string; cur: number; dur: number; playing: boolean; seekDir: 'back' | 'fwd' | null; now: number; hint?: string }) {
-  const pct = dur > 0 ? Math.min(1, Math.max(0, cur / dur)) : 0;
-  const x = BAR_L + pct * BAR_W;
-  const day = new Date(now).toLocaleDateString(undefined, { weekday: 'long' });
-  return (
-    <Glass style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 270 }}>
-      <T size={28} weight={500} numberOfLines={1} style={{ position: 'absolute', left: BAR_L, width: BAR_W, top: 50, textAlign: 'center' }}>{title}</T>
-      <T size={22} weight={500} style={{ position: 'absolute', left: 60, top: 130, width: 120 }}>{clockStr(0)}</T>
-      <View style={{ position: 'absolute', left: BAR_L, top: 142, width: BAR_W, height: 4, backgroundColor: 'rgba(255,255,255,0.35)' }}>
-        <View style={{ width: pct * BAR_W, height: 4, backgroundColor: 'rgba(255,255,255,0.9)' }} />
-      </View>
-      <T size={22} weight={500} style={{ position: 'absolute', left: BAR_L + BAR_W + 24, top: 130 }}>{clockStr(dur)}</T>
-      <View style={{ position: 'absolute', left: x - 24, top: 120, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: '#2b86d9', backgroundColor: '#17508f', alignItems: 'center', justifyContent: 'center' }}>
-        <PlayGlyph playing={playing} seekDir={seekDir} />
-      </View>
-      <T size={21} weight={500} color="#8ad4ff" style={{ position: 'absolute', left: x - 50, width: 100, textAlign: 'center', top: 180 }}>{clockStr(cur)}</T>
-      <T size={21} weight={300} color="#e3ecff" style={{ position: 'absolute', left: 60, top: 210 }}>{day}, {fmtTime(now)}</T>
-      {hint ? <T size={19} weight={300} color="#8ad4ff" style={{ position: 'absolute', right: 60, top: 212 }}>{hint}</T> : null}
-    </Glass>
   );
 }

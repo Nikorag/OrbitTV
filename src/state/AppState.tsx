@@ -10,7 +10,7 @@ export type Status = { kind: 'idle' | 'busy' | 'ok' | 'error'; message?: string 
 
 export type HomeData = { resume: JfItem[]; nextUp: JfItem[]; latestMovies: JfItem[]; latestShows: JfItem[] };
 
-type Ctx = {
+export type AppValue = {
   ready: boolean;
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
@@ -34,7 +34,8 @@ type Ctx = {
   toggleFavourite: (id: string) => void;
 };
 
-const AppCtx = createContext<Ctx | null>(null);
+/** The context itself, exported so stories and tests can provide a fake app (see src/testing). */
+export const AppCtx = createContext<AppValue | null>(null);
 export const useApp = () => {
   const c = useContext(AppCtx);
   if (!c) throw new Error('useApp outside provider');
@@ -204,7 +205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const value: Ctx = {
+  const value: AppValue = {
     ready, settings, update,
     jf, jfStatus, connectJellyfin, disconnectJellyfin, home, homeError, reloadHome: () => jf && loadHome(jf),
     channels, epg, liveStatus, refreshLive, programmesFor,

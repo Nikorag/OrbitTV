@@ -10,6 +10,7 @@ import { gradFor } from '../data';
 import { colors } from '../theme';
 import { ComingItem, episodeCode, RELEASE_TEXT, releaseLabel } from '../lib/arr';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
+import { SectionTitle } from '../components/molecules/SectionTitle/SectionTitle';
 
 const KIND = { movie: 'FILM', series: 'TV SHOW', episode: 'EPISODE' } as const;
 
@@ -52,7 +53,7 @@ export function ComingSoonScreen({ item }: { item: ComingItem }) {
 
       {item.kind === 'series' && item.upcoming && item.upcoming.length > 0 && (
         <>
-          <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Upcoming episodes</T>
+          <SectionTitle>Upcoming episodes</SectionTitle>
           <FocusStrip style={{ marginTop: 10 }}>
             {item.upcoming.map((e) => (
               <Tile key={e.id} dim width={282} height={158} title={`${episodeCode(e)} - ${e.episodeTitle ?? 'TBA'}`} subtitle={releaseLabel(e.date)} colors={gradFor(e.title)} uri={e.fanart ?? e.poster} />

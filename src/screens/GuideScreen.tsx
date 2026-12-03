@@ -5,7 +5,6 @@ import { useTVEventHandler } from '../lib/tv';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { Empty } from '../components/molecules/Empty/Empty';
 import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
-import { dbg } from '../lib/dbg';
 import { recordingState } from '../lib/recording';
 import type { JfTimer } from '../lib/jellyfin';
 import { useApp } from '../state/AppState';
@@ -13,6 +12,8 @@ import { fmtTime } from '../data';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { colors } from '../theme';
+import { Badge } from '../components/atoms/Badge/Badge';
+import { Pill } from '../components/molecules/Pill/Pill';
 
 const HALF_HOUR = 30 * 60000;
 const PX_PER_HALF_HOUR = 180;
@@ -28,14 +29,6 @@ function useNow(ms: number) {
     return () => clearInterval(id);
   }, [ms]);
   return now;
-}
-
-function Tag({ children }: { children: string }) {
-  return (
-    <View style={{ borderWidth: 1, borderColor: colors.white, paddingHorizontal: 4 }}>
-      <T size={12} weight={600}>{children}</T>
-    </View>
-  );
 }
 
 /** Red dot = recording scheduled; two overlapping dots = series recording. */
@@ -78,19 +71,6 @@ const GuideRow = React.memo(function GuideRow({ c, isSel, fav, selT, gridFocused
     </View>
   );
 });
-
-function Pill({ label, onPress, wide }: { label: string; onPress: () => void; wide?: boolean }) {
-  return (
-    <Focusable
-      noAutoFocus
-      onPress={onPress}
-      style={{ height: 34, paddingHorizontal: 14, minWidth: wide ? 150 : 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }}
-      focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-    >
-      <T size={15} weight={500} numberOfLines={1}>{label}</T>
-    </Focusable>
-  );
-}
 
 type Props = {
   favouritesOnly?: boolean;
@@ -222,7 +202,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
       <T size={32} weight={500} style={{ position: 'absolute', left: 356, top: 62, width: 860 }} numberOfLines={1}>{prog?.title ?? cur.c.name}</T>
       <View style={{ position: 'absolute', left: 356, top: 114, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {mins > 0 && <T size={17}>{mins}m</T>}
-        {/\bHD\b/i.test(cur.c.name) && <Tag>HD</Tag>}
+        {/\bHD\b/i.test(cur.c.name) && <Badge size={12}>HD</Badge>}
         <T size={17}>{timing || cur.c.group}</T>
       </View>
       <T size={18} weight={300} color="#eef3ff" style={{ position: 'absolute', left: 356, top: 148, width: 860, lineHeight: 25 }} numberOfLines={3}>

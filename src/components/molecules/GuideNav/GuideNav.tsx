@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { useApp } from '../../../state/AppState';

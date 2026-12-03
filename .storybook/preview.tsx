@@ -17,6 +17,15 @@ if (typeof document !== 'undefined') {
   document.head.appendChild(style);
 }
 
+// Stories must not depend on the network: artwork lookups (TVMaze/TMDB) fail fast, so placeholders show.
+if (typeof window !== 'undefined') {
+  const real = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return url.startsWith('http') && !url.startsWith(window.location.origin) ? Promise.reject(new Error('offline in Storybook')) : real(input, init);
+  };
+}
+
 /** Components render on the app's blue background with the app's font, as they do on the TV. */
 const preview: Preview = {
   decorators: [
