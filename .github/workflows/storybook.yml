@@ -21,7 +21,8 @@ permissions:
 jobs:
   stories:
     name: Build, interaction and visual tests
-    runs-on: ubuntu-latest
+    # Pinned: screenshots depend on the OS's fonts and rendering, and Playwright supports only specific releases.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: write # only used to commit baselines when update_baselines is chosen
