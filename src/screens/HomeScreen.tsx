@@ -27,6 +27,7 @@ import { RequestDialog } from '../components/organisms/RequestDialog/RequestDial
 import { useSeerrRequests } from '../lib/useSeerrRequests';
 import { SeerrResult } from '../lib/seerr';
 import { colors as palette } from '../theme';
+import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 
 type Props = {
   onOpen: (id: string) => void;
@@ -350,7 +351,7 @@ function Hero({ item, live }: { item?: JfItem; live?: { c: LiveChannel; p: EpgPr
       {live && <LinearGradient colors={['rgba(2,10,50,0.8)', 'rgba(2,10,50,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
       <LinearGradient colors={['rgba(11,54,212,0)', palette.heroBlue]} locations={[0.45, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <View style={{ position: 'absolute', left: 90, right: 120, top: 118, gap: 10 }}>
-        {live && <T size={16} weight={600} color={live.c ? palette.dangerBorder : palette.white} style={{ letterSpacing: 2 }}>ON NOW</T>}
+        {live && <Eyebrow size={16} color={live.c ? palette.dangerBorder : palette.white}>ON NOW</Eyebrow>}
         {live ? (
           <>
             <T size={live.p.title.length > 18 ? 44 : 58} weight={600} color="#fff" style={{ letterSpacing: 1.2, textShadowColor: palette.shade, textShadowRadius: 6 }} numberOfLines={2}>{live.p.title.toUpperCase()}</T>

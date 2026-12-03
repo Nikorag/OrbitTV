@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { BackHandler, TextInput, View } from 'react-native';
 import { T } from '../../atoms/T/T';
-import { Focusable } from '../../atoms/Focusable/Focusable';
+import { Button } from '../../atoms/Button/Button';
 import { colors } from '../../../theme';
+import { ModalScrim } from '../../atoms/ModalScrim/ModalScrim';
 
 type Props = { title: string; initial: string; secret?: boolean; placeholder?: string; onSubmit: (v: string) => void; onCancel: () => void };
 
@@ -19,7 +20,7 @@ export function EditModal({ title, initial, secret, placeholder, onSubmit, onCan
   }, [onCancel]);
 
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.92)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <ModalScrim tint={colors.scrimSoft}>
       <View style={{ width: 860, gap: 20 }}>
         <T size={30} weight={500}>{title}</T>
         <TextInput
@@ -37,14 +38,10 @@ export function EditModal({ title, initial, secret, placeholder, onSubmit, onCan
           style={{ height: 60, paddingHorizontal: 18, fontSize: 22, color: colors.white, backgroundColor: 'rgba(8,36,160,0.7)', borderWidth: 2, borderColor: '#8fb0ff' }}
         />
         <View style={{ flexDirection: 'row', gap: 14 }}>
-          <Focusable onPress={() => onSubmit(value.trim())} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
-            <T size={19} weight={500}>Save</T>
-          </Focusable>
-          <Focusable onPress={onCancel} style={{ height: 48, paddingHorizontal: 30, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }} focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}>
-            <T size={19} weight={500}>Cancel</T>
-          </Focusable>
+          <Button label="Save" onPress={() => onSubmit(value.trim())} paddingX={30} />
+          <Button label="Cancel" onPress={onCancel} paddingX={30} />
         </View>
       </View>
-    </View>
+    </ModalScrim>
   );
 }

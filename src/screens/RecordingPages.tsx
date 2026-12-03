@@ -14,74 +14,14 @@ import { useTitleArt } from '../lib/artwork';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
 import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 import { dayLabel, Group, lengthLabel, latestFirst, timeOf, when } from '../lib/recordingsView';
+import { ModalScrim } from '../components/atoms/ModalScrim/ModalScrim';
+import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
+import { ConfirmDialog } from '../components/organisms/ConfirmDialog/ConfirmDialog';
+import { Button } from '../components/atoms/Button/Button';
 
 const RED = colors.live;
 
 // ---- shared bits ----------------------------------------------------------
-
-export function Btn({ label, onPress, preferred, danger, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; danger?: boolean; onFocusChange?: (f: boolean) => void }) {
-  return (
-    <Focusable
-      onPress={onPress}
-      hasTVPreferredFocus={preferred}
-      onFocusChange={onFocusChange}
-      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline }}
-      focusedStyle={{ backgroundColor: danger ? '#a31d1d' : colors.focusBg, borderColor: danger ? colors.dangerBorder : colors.focusBorder }}
-    >
-      <T size={19} weight={500}>{label}</T>
-    </Focusable>
-  );
-}
-
-/** Modal question with two buttons; "keep" is focused first so a stray OK never destroys anything. */
-export function ConfirmDialog({ eyebrow, title, lines, confirmLabel, keepLabel = 'Keep it', onConfirm, onKeep }: { eyebrow: string; title: string; lines: string[]; confirmLabel: string; keepLabel?: string; onConfirm: () => Promise<void>; onKeep: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onKeep(); return true; });
-    return () => sub.remove();
-  }, [onKeep, busy]);
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    try { await onConfirm(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); }
-  };
-  return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 680, gap: 12 }}>
-        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
-        <T size={32} weight={500} numberOfLines={2}>{title}</T>
-        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? colors.white : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
-        <View style={{ height: 8 }} />
-        <Btn preferred label={keepLabel} onPress={onKeep} />
-        <Btn danger label={busy ? 'Working…' : confirmLabel} onPress={busy ? () => {} : go} />
-        {error ? <T size={17} color="#ffb4b4">{`Failed: ${error}`}</T> : null}
-      </View>
-    </View>
-  );
-}
-
-/** Modal with a short message and a list of choices; the first is focused, Back runs `onBack`. */
-export function ChoiceDialog({ eyebrow, title, lines, choices, onBack }: { eyebrow: string; title: string; lines: string[]; choices: { label: string; danger?: boolean; run: () => void | Promise<void> }[]; onBack: () => void }) {
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onBack(); return true; });
-    return () => sub.remove();
-  }, [onBack, busy]);
-  return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 680, gap: 12 }}>
-        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
-        <T size={32} weight={500} numberOfLines={2}>{title}</T>
-        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? colors.white : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
-        <View style={{ height: 8 }} />
-        {choices.map((c, i) => (
-          <Btn key={c.label} preferred={i === 0} danger={c.danger} label={busy ? 'Working…' : c.label} onPress={busy ? () => {} : async () => { setBusy(true); try { await c.run(); } finally { setBusy(false); } }} />
-        ))}
-      </View>
-    </View>
-  );
-}
 
 function Banner({ art, title, lookup, hint, children }: { art?: string; title: string; lookup?: string; hint?: string; children: React.ReactNode }) {
   const fallback = useTitleArt(art ? undefined : lookup ?? title, hint, true);
@@ -112,7 +52,7 @@ export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: Jelly
       <ScrollView style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
         <Banner art={jf.backdrop(item, 1280) ?? jf.landscape(item, 1280)} title={title} lookup={show} hint={item.ChannelName}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{item.IsMovie ? 'RECORDED FILM' : 'RECORDING'}</T>
+            <Eyebrow>{item.IsMovie ? 'RECORDED FILM' : 'RECORDING'}</Eyebrow>
             {live && <View style={{ backgroundColor: RED, paddingHorizontal: 8, paddingVertical: 1 }}><T size={13} weight={600}>RECORDING NOW</T></View>}
           </View>
           <T size={46} weight={600} numberOfLines={2}>{title}</T>
@@ -121,9 +61,9 @@ export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: Jelly
         </Banner>
         <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Btn preferred label={resumable ? `Resume from ${Math.floor(pos / TICKS / 60)}m` : live ? 'Watch from the start' : 'Play'} onPress={() => onPlay(item, resumable ? pos : 0)} />
-            {resumable && <Btn label="Start over" onPress={() => onPlay(item, 0)} />}
-            <Btn danger label="Delete" onPress={() => setConfirm(true)} />
+            <Button preferred label={resumable ? `Resume from ${Math.floor(pos / TICKS / 60)}m` : live ? 'Watch from the start' : 'Play'} onPress={() => onPlay(item, resumable ? pos : 0)} />
+            {resumable && <Button label="Start over" onPress={() => onPlay(item, 0)} />}
+            <Button danger label="Delete" onPress={() => setConfirm(true)} />
           </View>
           {item.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={6}>{item.Overview}</T> : null}
           {item.UserData?.Played ? <T size={16} color={colors.textSoft}>Watched</T> : null}
@@ -162,14 +102,14 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
     <>
       <ScrollView ref={scroller} style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
         <Banner art={jf.backdrop(latest, 1280) ?? jf.landscape(latest, 1280)} title={group.title} lookup={group.title} hint={latest.ChannelName}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>RECORDED SERIES</T>
+          <Eyebrow>RECORDED SERIES</Eyebrow>
           <T size={46} weight={600} numberOfLines={2}>{group.title}</T>
           <T size={18} color={colors.textSoft}>{[`${eps.length} recording${eps.length === 1 ? '' : 's'}`, unwatched ? `${unwatched} unwatched` : 'all watched', latest.ChannelName].filter(Boolean).join(' · ')}</T>
         </Banner>
         <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Btn preferred onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
-            <Btn danger onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label="Delete all" onPress={() => setConfirm(true)} />
+            <Button preferred onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
+            <Button danger onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label="Delete all" onPress={() => setConfirm(true)} />
           </View>
           {latest.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={4}>{latest.Overview}</T> : null}
         </View>

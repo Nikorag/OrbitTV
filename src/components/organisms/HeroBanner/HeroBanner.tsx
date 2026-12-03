@@ -6,6 +6,7 @@ import { T } from '../../atoms/T/T';
 import { gradFor } from '../../../data';
 import { colors } from '../../../theme';
 import { useTitleArt } from '../../../lib/artwork';
+import { Eyebrow } from '../../atoms/Eyebrow/Eyebrow';
 
 export const HERO_H = 252;
 export const RED = colors.live;
@@ -40,7 +41,7 @@ export function HeroBanner({ info }: { info: HeroInfo | null }) {
       {info && (
         <View style={{ position: 'absolute', left: 24, top: 28, width: 470, gap: 5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{info.label}</T>
+            <Eyebrow>{info.label}</Eyebrow>
             {info.recording && <View style={{ backgroundColor: RED, paddingHorizontal: 8, paddingVertical: 1 }}><T size={13} weight={600}>RECORDING NOW</T></View>}
           </View>
           <T size={36} weight={600} numberOfLines={1}>{info.title}</T>

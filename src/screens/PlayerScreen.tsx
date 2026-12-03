@@ -23,6 +23,7 @@ import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/ne
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { colors } from '../theme';
+import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 
 export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod'; item: JfItem; resumeTicks: number };
 
@@ -534,7 +535,7 @@ function NextBanner({ imageUri, title, code, overview, secs, running, heading = 
   const pct = running ? Math.min(1, Math.max(0, 1 - secs / total)) : 0;
   const action = (key: string, label: string, top: number, primary?: boolean) => (
     <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? colors.white : 'rgba(255,255,255,0.35)' }}>
-      <T size={13} weight={600} color="#8ad4ff" style={{ letterSpacing: 2 }}>{key}</T>
+      <Eyebrow size={13} color="#8ad4ff">{key}</Eyebrow>
       <T size={21} weight={600}>{label}</T>
     </View>
   );

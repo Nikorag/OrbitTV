@@ -4,6 +4,8 @@ import { T } from '../../atoms/T/T';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { audioStreams, defaultAudio, JfStream, resolveChoice, streamLabel, subtitleStreams, TrackChoice } from '../../../lib/tracks';
 import { colors } from '../../../theme';
+import { ModalScrim } from '../../atoms/ModalScrim/ModalScrim';
+import { Eyebrow } from '../../atoms/Eyebrow/Eyebrow';
 
 function Row({ label, on, preferred, onPress }: { label: string; on: boolean; preferred?: boolean; onPress: () => void }) {
   return (
@@ -36,10 +38,10 @@ export function TrackMenu({ streams, choice, onChoose, onClose }: { streams: JfS
   const colStyle = { width: 520, gap: 8 } as const;
 
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <ModalScrim>
       <View style={{ flexDirection: 'row', gap: 40 }}>
         <View style={colStyle}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>AUDIO</T>
+          <Eyebrow>AUDIO</Eyebrow>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>
             {audio.length === 0 && <T size={18} weight={300} color={colors.textSoft}>No audio tracks</T>}
             {audio.map((s) => (
@@ -48,7 +50,7 @@ export function TrackMenu({ streams, choice, onChoose, onClose }: { streams: JfS
           </ScrollView>
         </View>
         <View style={colStyle}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>SUBTITLES</T>
+          <Eyebrow>SUBTITLES</Eyebrow>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>
             <Row label="Off" on={cur.subtitle === null} preferred={audio.length === 0 && cur.subtitle === null} onPress={pick({ subtitle: null })} />
             {subs.map((s) => (
@@ -58,6 +60,6 @@ export function TrackMenu({ streams, choice, onChoose, onClose }: { streams: JfS
           {subs.length > 0 && <T size={15} weight={300} color={colors.textSoft}>Subtitles are added to the picture by the server, so Orbit streams from Jellyfin while they are on.</T>}
         </View>
       </View>
-    </View>
+    </ModalScrim>
   );
 }

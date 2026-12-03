@@ -4,19 +4,9 @@ import { T } from '../../atoms/T/T';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { canRequest, requestMedia, SeerrConfig, SeerrResult, SeerrSeason, seerrSeasons, statusLabel } from '../../../lib/seerr';
 import { colors } from '../../../theme';
-
-function Btn({ label, onPress, preferred, disabled }: { label: string; onPress: () => void; preferred?: boolean; disabled?: boolean }) {
-  return (
-    <Focusable
-      onPress={disabled ? undefined : onPress}
-      hasTVPreferredFocus={preferred}
-      style={{ height: 50, paddingHorizontal: 26, justifyContent: 'center', borderWidth: 1, borderColor: colors.outline, opacity: disabled ? 0.45 : 1 }}
-      focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-    >
-      <T size={20} weight={500}>{label}</T>
-    </Focusable>
-  );
-}
+import { Eyebrow } from '../../atoms/Eyebrow/Eyebrow';
+import { ModalScrim } from '../../atoms/ModalScrim/ModalScrim';
+import { Button } from '../../atoms/Button/Button';
 
 /** Request a film, or choose seasons of a show, through Seerr. */
 export function RequestDialog({ item, cfg, onClose, onRequested }: { item: SeerrResult; cfg: SeerrConfig; onClose: () => void; onRequested?: () => void }) {
@@ -65,13 +55,13 @@ export function RequestDialog({ item, cfg, onClose, onRequested }: { item: Seerr
   };
 
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.95)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <ModalScrim tint={colors.scrimDeep}>
       <View style={{ width: 860, flexDirection: 'row', gap: 32 }}>
         <View style={{ width: 200, height: 300, backgroundColor: '#0a1f78' }}>
           {item.poster ? <Image source={{ uri: item.poster }} style={{ width: 200, height: 300 }} resizeMode="cover" /> : null}
         </View>
         <View style={{ flex: 1, gap: 10 }}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{`${isTv ? 'TV SHOW' : 'FILM'}${item.year ? ` · ${item.year}` : ''}${statusLabel(status) ? ` · ${statusLabel(status).toUpperCase()}` : ''}`}</T>
+          <Eyebrow>{`${isTv ? 'TV SHOW' : 'FILM'}${item.year ? ` · ${item.year}` : ''}${statusLabel(status) ? ` · ${statusLabel(status).toUpperCase()}` : ''}`}</Eyebrow>
           <T size={32} weight={500} numberOfLines={2}>{item.title}</T>
           {item.overview ? <T size={17} weight={300} color={colors.textSoft} numberOfLines={isTv ? 3 : 5} style={{ lineHeight: 24 }}>{item.overview}</T> : null}
 
@@ -98,17 +88,17 @@ export function RequestDialog({ item, cfg, onClose, onRequested }: { item: Seerr
 
           <View style={{ height: 4 }} />
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Btn
+            <Button size="large"
               preferred
               disabled={busy || nothingToRequest || (isTv && (seasons === null || count === 0))}
               label={busy ? 'Requesting…' : nothingToRequest ? (statusLabel(status) || 'Already requested') : isTv ? `Request ${count} season${count === 1 ? '' : 's'}` : 'Request'}
               onPress={send}
             />
-            <Btn label="Close" onPress={onClose} />
+            <Button size="large" label="Close" onPress={onClose} />
           </View>
           <T size={17} weight={300} color={note?.error ? colors.errorText : colors.ok} style={{ minHeight: 24 }}>{note?.text ?? ''}</T>
         </View>
       </View>
-    </View>
+    </ModalScrim>
   );
 }

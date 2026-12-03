@@ -9,6 +9,7 @@ import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import { ComingItem, episodeCode, RELEASE_TEXT, releaseLabel } from '../lib/arr';
+import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 
 const KIND = { movie: 'FILM', series: 'TV SHOW', episode: 'EPISODE' } as const;
 
@@ -27,7 +28,7 @@ export function ComingSoonScreen({ item }: { item: ComingItem }) {
         <Art uri={art} colors={gradFor(item.title)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <LinearGradient colors={['rgba(11,54,212,0.1)', colors.heroBlue]} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{`COMING SOON · ${KIND[item.kind]}`}</T>
+          <Eyebrow>{`COMING SOON · ${KIND[item.kind]}`}</Eyebrow>
           <T size={46} weight={600} numberOfLines={2}>{item.title}</T>
           {sub ? <T size={18} color={colors.textSoft}>{sub}</T> : null}
           <T size={18} color={colors.textSoft}>{meta}</T>

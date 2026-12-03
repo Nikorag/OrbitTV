@@ -24,8 +24,12 @@ export const colors = {
   outline: 'rgba(255,255,255,0.6)',
   /** Dark blue wash behind modal dialogs. */
   scrim: 'rgba(3,12,60,0.94)',
+  scrimSoft: 'rgba(3,12,60,0.92)',
+  scrimDeep: 'rgba(3,12,60,0.95)',
   /** Darkening behind overlay text. */
   shade: 'rgba(0,0,0,0.55)',
+  /** Focused destructive button. */
+  dangerBg: '#a31d1d',
   errorText: '#ffb4b4',
   dangerBorder: '#ff8f8f',
   ok: '#9af0c0',

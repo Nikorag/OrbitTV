@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 import { T } from '../../atoms/T/T';
-import { Focusable } from '../../atoms/Focusable/Focusable';
+import { Button } from '../../atoms/Button/Button';
 import { colors } from '../../../theme';
+import { ModalScrim } from '../../atoms/ModalScrim/ModalScrim';
+import { Eyebrow } from '../../atoms/Eyebrow/Eyebrow';
 
 export type WatchAction = { label: string; onPress: () => void };
 
@@ -13,31 +15,17 @@ export function WatchMenu({ eyebrow = 'WATCHED', title, subtitle, actions, onClo
     return () => sub.remove();
   }, [onClose]);
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: colors.scrim, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <ModalScrim>
       <View style={{ width: 620, gap: 10 }}>
-        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
+        <Eyebrow>{eyebrow}</Eyebrow>
         <T size={30} weight={500} numberOfLines={2}>{title}</T>
         {subtitle ? <T size={18} weight={300} color={colors.textSoft}>{subtitle}</T> : null}
         <View style={{ height: 8 }} />
         {actions.map((a, i) => (
-          <Focusable
-            key={a.label}
-            hasTVPreferredFocus={i === 0}
-            onPress={() => { a.onPress(); onClose(); }}
-            style={{ height: 52, paddingHorizontal: 24, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' }}
-            focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-          >
-            <T size={20} weight={500}>{a.label}</T>
-          </Focusable>
+          <Button key={a.label} label={a.label} preferred={i === 0} onPress={() => { a.onPress(); onClose(); }} height={52} paddingX={24} borderColor="rgba(255,255,255,0.45)" textSize={20} />
         ))}
-        <Focusable
-          onPress={onClose}
-          style={{ height: 52, paddingHorizontal: 24, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}
-          focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-        >
-          <T size={20} weight={400}>Cancel</T>
-        </Focusable>
+        <Button label="Cancel" onPress={onClose} height={52} paddingX={24} borderColor="rgba(255,255,255,0.2)" textSize={20} textWeight={400} />
       </View>
-    </View>
+    </ModalScrim>
   );
 }

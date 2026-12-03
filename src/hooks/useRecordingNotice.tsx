@@ -5,7 +5,7 @@ import type { JfTimer } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
 import { sameChannel, streamLimit } from '../lib/recordingGuard';
 import { noticeLines, LEAD_MS, POLL_MS, upcomingThreat } from '../lib/recordingNotice';
-import { ChoiceDialog } from '../screens/RecordingPages';
+import { ChoiceDialog } from '../components/organisms/ChoiceDialog/ChoiceDialog';
 import { useApp } from '../state/AppState';
 
 /**

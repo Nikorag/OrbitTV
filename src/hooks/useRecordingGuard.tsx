@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { fmtTime } from '../data';
 import { checkRecordingGuard, guardLines, GuardResult } from '../lib/recordingGuard';
 import type { LiveChannel } from '../lib/m3u';
-import { ConfirmDialog } from '../screens/RecordingPages';
+import { ConfirmDialog } from '../components/organisms/ConfirmDialog/ConfirmDialog';
 import { useApp } from '../state/AppState';
 
 /**
