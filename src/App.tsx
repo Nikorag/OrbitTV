@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StatusBar, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
 import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
 import { Backdrop } from './components/atoms/Backdrop/Backdrop';
 import { Sidebar } from './components/organisms/Sidebar/Sidebar';
@@ -209,7 +209,9 @@ function Shell() {
     top: 0,
     width: W,
     height: H,
-    overflow: 'hidden' as const,
+    // 'clip', unlike 'hidden', can't be scrolled by the browser either: focusing something wider or lower than the
+    // stage used to slide the whole page (sidebar included) sideways or up, exposing the gutters.
+    overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as 'hidden',
     transform: [{ translateX: width / 2 - W / 2 }, { translateY: height / 2 - H / 2 }, { scaleX }, { scaleY }],
   };
 
