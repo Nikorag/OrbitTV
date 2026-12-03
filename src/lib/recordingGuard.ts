@@ -21,7 +21,7 @@ export function streamLimit(setting: GuardSetting, tuners: number): number {
   return Number(setting);
 }
 
-const sameChannel = (name: string | undefined, ch: LiveChannel) =>
+export const sameChannel = (name: string | undefined, ch: LiveChannel) =>
   !!name && (norm(name) === norm(ch.name) || normNoHd(name) === normNoHd(ch.name));
 
 /**

@@ -19,7 +19,7 @@ const RED = '#e5322d';
 
 // ---- shared bits ----------------------------------------------------------
 
-function Btn({ label, onPress, preferred, danger, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; danger?: boolean; onFocusChange?: (f: boolean) => void }) {
+export function Btn({ label, onPress, preferred, danger, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; danger?: boolean; onFocusChange?: (f: boolean) => void }) {
   return (
     <Focusable
       onPress={onPress}
@@ -56,6 +56,28 @@ export function ConfirmDialog({ eyebrow, title, lines, confirmLabel, keepLabel =
         <Btn preferred label={keepLabel} onPress={onKeep} />
         <Btn danger label={busy ? 'Working…' : confirmLabel} onPress={busy ? () => {} : go} />
         {error ? <T size={17} color="#ffb4b4">{`Failed: ${error}`}</T> : null}
+      </View>
+    </View>
+  );
+}
+
+/** Modal with a short message and a list of choices; the first is focused, Back runs `onBack`. */
+export function ChoiceDialog({ eyebrow, title, lines, choices, onBack }: { eyebrow: string; title: string; lines: string[]; choices: { label: string; danger?: boolean; run: () => void | Promise<void> }[]; onBack: () => void }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onBack(); return true; });
+    return () => sub.remove();
+  }, [onBack, busy]);
+  return (
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: 'rgba(3,12,60,0.94)', zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 680, gap: 12 }}>
+        <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{eyebrow}</T>
+        <T size={32} weight={500} numberOfLines={2}>{title}</T>
+        {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? '#fff' : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}
+        <View style={{ height: 8 }} />
+        {choices.map((c, i) => (
+          <Btn key={c.label} preferred={i === 0} danger={c.danger} label={busy ? 'Working…' : c.label} onPress={busy ? () => {} : async () => { setBusy(true); try { await c.run(); } finally { setBusy(false); } }} />
+        ))}
       </View>
     </View>
   );

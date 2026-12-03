@@ -19,6 +19,7 @@ import { loadLastChannel, saveLastChannel } from './lib/storage';
 import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
 import { useRecordingGuard } from './components/useRecordingGuard';
+import { useRecordingNotice } from './components/useRecordingNotice';
 import { checkRecordingGuard } from './lib/recordingGuard';
 import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
@@ -119,6 +120,21 @@ function Shell() {
     navFocus.current = 0;
     setGridTick((t) => t + 1);
   }, []);
+
+  // A recording is about to start and needs the stream we are watching: switch to it, or stop watching.
+  const notice = useRecordingNotice({
+    channel: lastPlayed?.channel,
+    onSwitch: (c) => {
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      if (route?.name === 'player' && route.source.kind === 'live') setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'live', channel: c } }]);
+      else push({ name: 'player', source: { kind: 'live', channel: c } });
+    },
+    onStop: () => {
+      liveStream.stop();
+      setLastPlayed(null);
+      exitVod();
+    },
+  });
 
   // Up next: swap the finished episode for the next one in place (no stack growth, no menu in between).
   const playNext = useCallback((item: JfItem) => {
@@ -228,7 +244,7 @@ function Shell() {
       <View style={stage}>
         {route?.name === 'player' ? (
           <PlayerScreen
-            key={route.source.kind === 'vod' ? route.source.item.Id : 'live'}
+            key={route.source.kind === 'vod' ? route.source.item.Id : `live:${route.source.channel.id}`}
             source={route.source}
             onExit={route.source.kind === 'vod' ? exitVod : pop}
             onPlayNext={playNext}
@@ -247,6 +263,7 @@ function Shell() {
           </>
         )}
         {guard.dialog}
+        {notice.dialog}
       </View>
     </View>
   );
