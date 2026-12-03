@@ -158,9 +158,10 @@ export function SourcesScreen({ section }: { section: string }) {
 
   return (
     <>
-      {/* The list scrolls inside its own box. If it were allowed to overflow, focusing a row near the bottom scrolled the
+      {/* The list scrolls inside its own full-height box (starting 110px down, rows slide up to the top edge as before). If it were allowed to overflow, focusing a row near the bottom scrolled the
           whole stage (sidebar included) and exposed the empty strip below it. */}
-      <ScrollView style={{ position: 'absolute', left: 380, top: 110, width: 820, height: 610 }} contentContainerStyle={{ borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ position: 'absolute', left: 380, top: 0, width: 820, height: 720 }} contentContainerStyle={{ paddingTop: 110, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
         {rows.map((r) => {
           const body = (f: boolean) => (
             <>
@@ -181,6 +182,7 @@ export function SourcesScreen({ section }: { section: string }) {
             </Focusable>
           );
         })}
+        </View>
       </ScrollView>
       {editing && <EditModal {...editing} onCancel={() => setEditing(null)} />}
     </>
