@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
-import { T } from '../components/T';
-import { Tile } from '../components/Tile';
-import { LiveTile } from '../components/LiveTile';
-import { Focusable } from '../components/Focusable';
+import { T } from '../components/atoms/T/T';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { LiveTile } from '../components/molecules/LiveTile/LiveTile';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { useApp } from '../state/AppState';
 import { useTVEventHandler } from '../lib/tv';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
-import { RequestDialog } from '../components/RequestDialog';
+import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
 import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
 import { norm } from '../lib/recording';
 
@@ -130,11 +130,11 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
             key={k}
             style={{
               position: 'absolute', left: sel ? 4 : 0, width: sel ? 56 : 64, top: CENTER_Y + d * ROW - ROW / 2, height: ROW, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: sel ? (stripFocused ? '#fff' : 'rgba(255,255,255,0.55)') : 'transparent',
+              backgroundColor: sel ? (stripFocused ? colors.white : 'rgba(255,255,255,0.55)') : 'transparent',
               opacity: sel ? 1 : Math.max(0.25, 1 - Math.abs(d) * 0.15),
             }}
           >
-            <T size={small ? 13 : 26} weight={sel ? 600 : 400} color={sel ? colors.bgB : '#fff'}>{k}</T>
+            <T size={small ? 13 : 26} weight={sel ? 600 : 400} color={sel ? colors.bgB : colors.white}>{k}</T>
           </View>
         );
       })}

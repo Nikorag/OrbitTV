@@ -47,13 +47,57 @@ The `android/` folder is committed because it holds TV-specific changes (hold-Ba
 |---|---|
 | `src/App.tsx` | The shell: stage scaling, navigation state, focus hand-off, Back handling |
 | `src/screens/` | One file per screen (Home, Guide, Library, Detail, Player, Recordings, Search, Sources) |
-| `src/components/` | Shared UI: `Focusable` (the D-pad focus primitive), `Sidebar`, `GuideNav`, tiles, glass overlays |
+| `src/components/` | Shared UI in Atomic Design levels: `atoms/`, `molecules/`, `organisms/` (see [UI guidelines](#ui-guidelines-atomic-design)) |
+| `src/hooks/` | UI hooks that render dialogs (recording guard and recording notice) |
 | `src/lib/` | Logic with no UI: M3U and XMLTV parsers, Jellyfin client, artwork lookup, picks scoring, storage, blurhash |
 | `src/state/AppState.tsx` | App-wide state: settings, channels, guide, Jellyfin session |
 | `android/` | The Android TV project (committed) |
 | `docs/assets/` | README logo and screenshots |
 
 Files named `*.web.ts(x)` are the browser versions of native-only modules (video, remote-key shims).
+
+## UI guidelines (Atomic Design)
+
+UI follows [Atomic Design](https://atomicdesign.bradfrost.com), and **the existing look is the source of truth**: refactor structure, never appearance.
+
+| Level | Folder | What belongs there | Examples |
+|---|---|---|---|
+| Atoms | `src/components/atoms/` | Smallest reusable pieces, no app logic | `T` (text), `Button`, `Eyebrow`, `Badge`, `Disc`, `ModalScrim`, `Focusable`, `Art`, `Glass`, `Glow`, `OrbitMark`, `Backdrop` |
+| Molecules | `src/components/molecules/` | A few atoms forming one unit | `Tile`, `RecTile`, `LiveTile`, `Empty`, `Pill`, `SectionTitle`, `Shelf`, `DialogPanel`, `FocusStrip`, `GuideNav`, `WatchMenu`, `TrackMenu` |
+| Organisms | `src/components/organisms/` | Meaningful sections of an interface | `Sidebar`, `HeroBanner`, `TvGrid`, `ProgrammeActions`, `ConfirmDialog`, `ChoiceDialog`, `NextBanner`, `ChannelBanner`, `VodControls`, video slots |
+| Templates | `src/components/templates/` | Page layouts that own structure, not content | `HeroGridLayout`: the sticky hero over a scrolling tile grid shared by Movies, TV shows and Recordings |
+| Pages | `src/screens/` | Templates plus real data and state | Home, Guide, Library, Recordings, ... Library, Recordings and Sources have stories (`Pages/...`) driven by `src/testing/fakeApp.tsx` and an in-memory Jellyfin (`src/testing/mockJellyfin.ts`), plus Jest tests |
+
+Each component lives in its own folder with an `index.ts`:
+
+```
+atoms/Focusable/
+  Focusable.tsx
+  Focusable.stories.tsx   Storybook stories (default, variants, states, `play` interaction tests)
+  Focusable.test.tsx      Jest + Testing Library
+  index.ts
+```
+
+Rules of thumb:
+
+- A component imports from its own level or below (an atom never imports a molecule). Colours, fonts and sizes come from `src/theme.ts`; don't repeat literal values that already exist there.
+- Reuse before you add. Look in Storybook (`npm run storybook`) first.
+- New or changed UI needs a story and a component test, and must keep accessibility in mind (give interactive things a role and label).
+- Moving or extracting a component must not change how it looks. The visual baselines below will tell you if it did.
+- Screens migrate progressively: when you touch one, extract what it duplicates into the right level rather than rewriting it wholesale.
+
+### Storybook and tests
+
+| Command | What it does |
+|---|---|
+| `npm run storybook` | Component library at http://localhost:6006, browsable by level |
+| `npm run build-storybook` | Static build into `storybook-static/` (CI builds it on every PR) |
+| `npm test` | Jest: `logic` project (parsers, scoring, ...) and `components` project (React Native Web in jsdom, Testing Library) |
+| `npm run test:stories` | Runs every story of the static build in Chromium: it must render, its `play` function must pass, and a screenshot is compared with the approved baseline in `test/visual/baselines` |
+
+The video components (`LivePreview`, `LiveVideoSlot`, `VodVideoSlot`, `WebVodVideo`) need a real player, so they have no stories or tests and are checked on a device.
+
+Visual baselines are the *approved* look. They are taken on CI's Linux runner (fonts render slightly differently on each OS), so don't commit ones generated on your machine. When a change is meant to alter a component, run the **Storybook** workflow manually on your branch (Actions, Run workflow, tick *update_baselines*), look at the new images in the commit it adds, and keep them only if the change is intended. To run the check locally, set `CHROME_PATH` to a Chrome binary, or run `npx playwright-core install chromium`; local results will differ a little from CI.
 
 ## Tests
 
@@ -65,7 +109,7 @@ When you change that logic, add a test that fails without your change. UI behavi
 
 1. Branch from `main` (`fix/guide-focus`, `feat/hero-carousel`).
 2. Keep it focused: one change per pull request is far easier to review.
-3. Make sure `npm run typecheck` and `npm test` pass. CI runs both.
+3. Make sure `npm run typecheck` and `npm test` pass. CI runs both, and the Storybook workflow builds Storybook and runs the story and visual tests.
 4. Fill in the pull request template, with screenshots for anything visual.
 5. Don't commit secrets, playlist URLs, API keys or keystores.
 

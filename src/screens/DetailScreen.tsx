@@ -1,37 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { T } from '../components/T';
-import { Art } from '../components/Art';
-import { Focusable } from '../components/Focusable';
-import { Tile } from '../components/Tile';
-import { FocusStrip } from '../components/FocusStrip';
-import { Empty } from '../components/Empty';
+import { T } from '../components/atoms/T/T';
+import { Art } from '../components/atoms/Art/Art';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
+import { Empty } from '../components/molecules/Empty/Empty';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
 import { colors } from '../theme';
 import { useComingSoon } from '../lib/useComingSoon';
 import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
-import { WatchMenu } from '../components/WatchMenu';
+import { WatchMenu } from '../components/molecules/WatchMenu/WatchMenu';
 import { useTVEventHandler } from '../lib/tv';
 import { allPlayed, countUnplayed, isResumable, patchItems, positionOf, withClearedProgress, withPlayed } from '../lib/watchState';
+import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
+import { Button } from '../components/atoms/Button/Button';
+import { SectionTitle } from '../components/molecules/SectionTitle/SectionTitle';
 
 type Props = { id: string; onPlay: (item: JfItem, resumeTicks: number) => void; onSoon: (item: ComingItem) => void };
-
-function Btn({ label, onPress, preferred, onFocusChange }: { label: string; onPress: () => void; preferred?: boolean; onFocusChange?: (f: boolean) => void }) {
-  return (
-    <Focusable
-      onPress={onPress}
-      hasTVPreferredFocus={preferred}
-      onFocusChange={onFocusChange}
-      style={{ height: 48, paddingHorizontal: 28, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
-      focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-    >
-      <T size={19} weight={500}>{label}</T>
-    </Focusable>
-  );
-}
 
 export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const { jf, reloadHome } = useApp();
@@ -138,7 +127,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
   const seriesWatched = isSeries && allPlayed(episodes);
   const watched = isSeries ? seriesWatched : !!item.UserData?.Played;
   const watchBtn = isSeries && !episodes.length ? null : (
-    <Btn
+    <Button
       label={isSeries ? (watched ? 'Mark series unwatched' : 'Mark series watched') : watched ? 'Mark as unwatched' : 'Mark as watched'}
       onFocusChange={(f) => f && scrollToTop()}
       onPress={() => (isSeries ? markMany(episodes, !watched, item.Id) : markPlayed(item, !watched))}
@@ -151,9 +140,9 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
     <ScrollView ref={scroller} style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} showsVerticalScrollIndicator={false}>
       <View style={{ width: 960, height: 300, overflow: 'hidden' }}>
         <Art uri={art} colors={gradFor(item.Name)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <LinearGradient colors={['rgba(11,54,212,0.1)', '#0b36d4']} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={['rgba(11,54,212,0.1)', colors.heroBlue]} locations={[0.3, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', left: 36, right: 36, bottom: 8, gap: 8 }}>
-          <T size={14} weight={600} color={colors.accent} style={{ letterSpacing: 2 }}>{(item.Type === 'Series' ? 'TV SHOW' : item.Type).toUpperCase()}</T>
+          <Eyebrow>{(item.Type === 'Series' ? 'TV SHOW' : item.Type).toUpperCase()}</Eyebrow>
           <T size={46} weight={600} numberOfLines={2}>{itemTitle(item)}</T>
           {item.SeriesName && item.Type === 'Episode' ? <T size={18} color={colors.textSoft}>{item.SeriesName}</T> : null}
           <T size={18} color={colors.textSoft}>{meta}</T>
@@ -163,16 +152,16 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
       <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {target && (
-            <Btn
+            <Button
               preferred
               onFocusChange={(f) => f && scrollToTop()}
               label={resumable ? `Resume from ${Math.floor(pos / TICKS / 60)}m` : isSeries ? `Play ${itemTitle(target)}` : 'Play'}
               onPress={() => onPlay(target, resumable ? pos : 0)}
             />
           )}
-          {target && resumable && <Btn label="Start over" onFocusChange={(f) => f && scrollToTop()} onPress={() => onPlay(target, 0)} />}
+          {target && resumable && <Button label="Start over" onFocusChange={(f) => f && scrollToTop()} onPress={() => onPlay(target, 0)} />}
           {watchBtn}
-          {!isSeries && resumable && <Btn label="Clear progress" onFocusChange={(f) => f && scrollToTop()} onPress={() => clearProgress(item)} />}
+          {!isSeries && resumable && <Button label="Clear progress" onFocusChange={(f) => f && scrollToTop()} onPress={() => clearProgress(item)} />}
         </View>
         {item.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={5}>{item.Overview}</T> : null}
       </View>
@@ -202,13 +191,13 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                       style={{ height: 48, paddingHorizontal: 8, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
                       focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
                     >
-                      <T size={27} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{t === 'now' ? 'Available now' : 'Coming soon'}</T>
+                      <T size={27} weight={on ? 600 : 400} color={on ? colors.white : colors.textSoft}>{t === 'now' ? 'Available now' : 'Coming soon'}</T>
                     </Focusable>
                   );
                 })}
               </View>
             ) : (
-              <T size={27} weight={600} style={{ marginLeft: 36, marginTop: 22 }}>Available now</T>
+              <SectionTitle>Available now</SectionTitle>
             )}
             <FocusStrip style={{ marginTop: 10, backgroundColor: 'rgba(5,20,110,0.55)' }} contentStyle={{ gap: 8, height: 64, alignItems: 'center', paddingVertical: 0 }}>
               {tabs.map((x) => {
@@ -221,7 +210,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
                     style={tabBox}
                     focusedStyle={{ backgroundColor: '#0a1f78', borderColor: '#6f95ff' }}
                   >
-                    <T size={21} weight={on ? 600 : 400} color={on ? '#fff' : colors.textSoft}>{x.label}</T>
+                    <T size={21} weight={on ? 600 : 400} color={on ? colors.white : colors.textSoft}>{x.label}</T>
                   </Focusable>
                 );
               })}

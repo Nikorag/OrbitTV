@@ -1,19 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Art } from '../components/Art';
-import { T } from '../components/T';
-import { Tile } from '../components/Tile';
-import { HeroBanner as RecHero, HeroInfo, HERO_H, RED } from '../components/HeroBanner';
-import { RecTile } from '../components/RecTile';
+import { BackHandler, FlatList } from 'react-native';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { GRID_H, GRID_W, HeroGridLayout } from '../components/templates/HeroGridLayout/HeroGridLayout';
+import { HeroBanner as RecHero, HeroInfo, RED } from '../components/organisms/HeroBanner/HeroBanner';
+import { RecTile } from '../components/molecules/RecTile/RecTile';
 import { RecordingPage, ScheduledPage, ShowPage } from './RecordingPages';
 import { Group, latestFirst, when } from '../lib/recordingsView';
-import { Empty } from '../components/Empty';
+import { Empty } from '../components/molecules/Empty/Empty';
 import { useApp } from '../state/AppState';
-import { gradFor } from '../data';
-import { colors } from '../theme';
 import { prefetchPosters } from '../lib/library';
-import { useTitleArt } from '../lib/artwork';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
 import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 
@@ -90,11 +85,9 @@ type Cell = { kind: 'scheduled' } | { kind: 'group'; g: Group };
 function TileGrid<I>({ data, keyOf, hero, renderTile, header }: { data: I[]; keyOf: (i: I) => string; hero: (i: I) => HeroInfo; renderTile: (i: I, onFocus: () => void) => React.ReactElement; header?: React.ReactNode }) {
   const [sel, setSel] = useState<HeroInfo | null>(() => (data[0] ? hero(data[0]) : null));
   return (
-    <View style={{ position: 'absolute', left: 344, top: 0, width: 912, height: 720 }}>
-      <RecHero info={sel} />
-      {header}
+    <HeroGridLayout hero={<RecHero info={sel} />} header={header}>
       <FlatList
-        style={{ position: 'absolute', left: 0, top: HERO_H, width: 912, height: 720 - HERO_H }}
+        style={{ width: GRID_W, height: GRID_H }}
         data={data}
         numColumns={3}
         keyExtractor={keyOf}
@@ -105,7 +98,7 @@ function TileGrid<I>({ data, keyOf, hero, renderTile, header }: { data: I[]; key
         windowSize={5}
         renderItem={({ item }) => renderTile(item, () => setSel(hero(item)))}
       />
-    </View>
+    </HeroGridLayout>
   );
 }
 

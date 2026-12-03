@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { T } from '../components/T';
-import { Focusable } from '../components/Focusable';
-import { Glow } from '../components/Glow';
-import { EditModal } from '../components/EditModal';
+import { T } from '../components/atoms/T/T';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Glow } from '../components/atoms/Glow/Glow';
+import { EditModal } from '../components/organisms/EditModal/EditModal';
 import { colors } from '../theme';
 import { useApp } from '../state/AppState';
 import type { Settings } from '../lib/storage';
@@ -27,7 +27,7 @@ export function SourcesNav({ section, onSection, preferNav = true }: { section: 
       <View style={{ position: 'absolute', left: 40, top: 400 }}>
         {SECTIONS.map((s) => (
           <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} style={{ height: 36, justifyContent: 'center' }}>
-            {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? '#fff' : colors.textSoft}>{s.label}</T>}
+            {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? colors.white : colors.textSoft}>{s.label}</T>}
           </Focusable>
         ))}
       </View>
@@ -166,7 +166,7 @@ export function SourcesScreen({ section }: { section: string }) {
                 <T size={20} weight={f || r.hint ? 600 : 400}>{r.label}</T>
                 {r.hint ? <T size={16} weight={300} style={{ lineHeight: 22 }}>{r.hint}</T> : null}
               </View>
-              <T size={19} weight={f ? 600 : 300} color={r.tone === 'error' ? '#ffb4b4' : r.tone === 'ok' ? '#9af0c0' : f ? '#fff' : colors.textSoft} style={{ maxWidth: 380, textAlign: 'right' }} numberOfLines={2} ellipsizeMode="middle">{r.value}</T>
+              <T size={19} weight={f ? 600 : 300} color={r.tone === 'error' ? colors.errorText : r.tone === 'ok' ? colors.ok : f ? colors.white : colors.textSoft} style={{ maxWidth: 380, textAlign: 'right' }} numberOfLines={2} ellipsizeMode="middle">{r.value}</T>
               {f && <Glow />}
             </>
           );

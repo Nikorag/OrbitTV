@@ -278,7 +278,7 @@ npx expo start --web  # the app in a browser; keyboard stands in for the remote
 |---|---|
 | `src/App.tsx` | Shell: stage scaling, navigation, focus hand-off, Back handling |
 | `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Sources |
-| `src/components/` | `Focusable` (the D-pad focus primitive), sidebar, guide menu, tiles, glass overlays |
+| `src/components/` | Shared UI organised as Atomic Design (`atoms/`, `molecules/`, `organisms/`), each with Storybook stories and tests; see [CONTRIBUTING](CONTRIBUTING.md#ui-guidelines-atomic-design) |
 | `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin client, artwork lookup, picks scoring, storage, blurhash |
 | `src/state/` | App-wide state |
 | `android/` | The Android TV project, committed because it carries TV-specific changes |
@@ -294,6 +294,7 @@ Unit tests cover the logic that doesn't depend on the TV's focus engine: the pla
 |---|---|---|
 | [**Tests**](.github/workflows/test.yml) | Every pull request and push to `main` | `npm ci`, typecheck, Jest |
 | [**Security**](.github/workflows/security.yml) | Every pull request, push to `main` and weekly | `npm audit`, dependency review, secret scan (CodeQL runs via GitHub's default setup) |
+| [**Storybook**](.github/workflows/storybook.yml) | Every pull request and push to `main` | Builds Storybook, runs every story's interaction test and compares screenshots with the approved baselines |
 | [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM), and attaches `orbit-tv-v1.2.0.apk` to a GitHub release |
 
 To cut a release:

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StatusBar, useWindowDimensions, View } from 'react-native';
 import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
-import { Backdrop } from './components/Backdrop';
-import { Sidebar } from './components/Sidebar';
+import { Backdrop } from './components/atoms/Backdrop/Backdrop';
+import { Sidebar } from './components/organisms/Sidebar/Sidebar';
 import { AppProvider, useApp } from './state/AppState';
 import { HomeScreen } from './screens/HomeScreen';
 import { GuideScreen } from './screens/GuideScreen';
@@ -13,13 +13,13 @@ import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import type { ComingItem } from './lib/arr';
-import { GuideNav } from './components/GuideNav';
+import { GuideNav } from './components/molecules/GuideNav/GuideNav';
 import { RecordingsScreen } from './screens/RecordingsScreen';
 import { loadLastChannel, saveLastChannel } from './lib/storage';
 import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
-import { useRecordingGuard } from './components/useRecordingGuard';
-import { useRecordingNotice } from './components/useRecordingNotice';
+import { useRecordingGuard } from './hooks/useRecordingGuard';
+import { useRecordingNotice } from './hooks/useRecordingNotice';
 import { checkRecordingGuard } from './lib/recordingGuard';
 import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
@@ -189,11 +189,11 @@ function Shell() {
     return () => { cancelled = true; clearTimeout(id); };
   }, [app.jf]);
 
-  if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: '#0a2bb8' }} />;
+  if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: colors.bgB }} />;
 
   const first = app.channels[0];
   const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
-  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: ['#0b2fb0', '#061a6e'] });
+  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: [colors.focusBg, '#061a6e'] });
 
   // Layout is authored at 1280x720; scale it to the actual screen.
   // Fit the stage inside the window; when the window is only slightly off 16:9, fill it instead

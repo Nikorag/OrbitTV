@@ -35,3 +35,5 @@ android/captures/
 
 # one lockfile only (npm)
 pnpm-lock.yaml
+storybook-static/
+test/visual/diff/

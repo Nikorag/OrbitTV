@@ -1,0 +1,66 @@
+name: Storybook
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      update_baselines:
+        description: 'Re-take the visual baselines on this branch and commit them (review the images in the commit first!)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: storybook-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stories:
+    name: Build, interaction and visual tests
+    # Pinned: screenshots depend on the OS's fonts and rendering, and Playwright supports only specific releases.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # only used to commit baselines when update_baselines is chosen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Build Storybook
+        run: npm run build-storybook
+
+      - name: Update baselines
+        if: github.event_name == 'workflow_dispatch' && inputs.update_baselines
+        run: |
+          npm run test:stories -- --update
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/visual/baselines
+          git diff --cached --quiet || git commit -m "Update visual baselines"
+          git push
+
+      - name: Interaction and visual tests
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update_baselines) }}
+        run: npm run test:stories
+
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: test/visual/diff
+          if-no-files-found: ignore

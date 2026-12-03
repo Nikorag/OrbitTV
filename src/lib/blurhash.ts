@@ -1,3 +1,4 @@
+import { colors as palette } from '../theme';
 // Minimal BlurHash decoder, used to read the colours of a picture without downloading or decoding it.
 const B83 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~';
 const dec83 = (s: string) => { let v = 0; for (const c of s) v = v * 83 + B83.indexOf(c); return v; };
@@ -83,5 +84,5 @@ export function contrastingText(bg: RGB): { color: string; soft: string; shadow:
   const dark = fromHsl(hue, sat, 0.1);
   const useLight = contrast(light, bg) >= contrast(dark, bg);
   const c = useLight ? light : dark;
-  return { color: css(c), soft: css(useLight ? fromHsl(hue, sat * 0.6, 0.88) : fromHsl(hue, sat, 0.18)), shadow: useLight ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.35)' };
+  return { color: css(c), soft: css(useLight ? fromHsl(hue, sat * 0.6, 0.88) : fromHsl(hue, sat, 0.18)), shadow: useLight ? palette.shade : 'rgba(255,255,255,0.35)' };
 }

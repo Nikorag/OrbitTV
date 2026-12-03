@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, View } from 'react-native';
-import { T } from '../components/T';
+import { T } from '../components/atoms/T/T';
 import { useTVEventHandler } from '../lib/tv';
-import { Focusable } from '../components/Focusable';
-import { Empty } from '../components/Empty';
-import { ProgrammeActions } from '../components/ProgrammeActions';
-import { dbg } from '../lib/dbg';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Empty } from '../components/molecules/Empty/Empty';
+import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
 import { recordingState } from '../lib/recording';
 import type { JfTimer } from '../lib/jellyfin';
 import { useApp } from '../state/AppState';
@@ -13,6 +12,8 @@ import { fmtTime } from '../data';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { colors } from '../theme';
+import { Badge } from '../components/atoms/Badge/Badge';
+import { Pill } from '../components/molecules/Pill/Pill';
 
 const HALF_HOUR = 30 * 60000;
 const PX_PER_HALF_HOUR = 180;
@@ -30,18 +31,10 @@ function useNow(ms: number) {
   return now;
 }
 
-function Tag({ children }: { children: string }) {
-  return (
-    <View style={{ borderWidth: 1, borderColor: '#fff', paddingHorizontal: 4 }}>
-      <T size={12} weight={600}>{children}</T>
-    </View>
-  );
-}
-
 /** Red dot = recording scheduled; two overlapping dots = series recording. */
 function RecDots({ state }: { state: 0 | 1 | 2 }) {
   if (!state) return null;
-  const dot = { position: 'absolute' as const, top: 19, width: 12, height: 12, borderRadius: 6, backgroundColor: '#e5322d', borderWidth: 1.5, borderColor: '#fff' };
+  const dot = { position: 'absolute' as const, top: 19, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.live, borderWidth: 1.5, borderColor: colors.white };
   return (
     <>
       {state === 2 && <View style={{ ...dot, right: 20 }} />}
@@ -78,19 +71,6 @@ const GuideRow = React.memo(function GuideRow({ c, isSel, fav, selT, gridFocused
     </View>
   );
 });
-
-function Pill({ label, onPress, wide }: { label: string; onPress: () => void; wide?: boolean }) {
-  return (
-    <Focusable
-      noAutoFocus
-      onPress={onPress}
-      style={{ height: 34, paddingHorizontal: 14, minWidth: wide ? 150 : 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}
-      focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
-    >
-      <T size={15} weight={500} numberOfLines={1}>{label}</T>
-    </Focusable>
-  );
-}
 
 type Props = {
   favouritesOnly?: boolean;
@@ -207,7 +187,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
   return (
     <>
       <View style={{ position: 'absolute', left: 356, top: 26, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 3 }}>
+        <View style={{ backgroundColor: colors.white, paddingHorizontal: 10, paddingVertical: 3 }}>
           <T size={16} weight={600} color={colors.bgB}>{String(cur.c.num)}</T>
         </View>
         <T size={16} color={colors.textSoft} numberOfLines={1} style={{ maxWidth: 420 }}>{cur.c.name}</T>
@@ -222,7 +202,7 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
       <T size={32} weight={500} style={{ position: 'absolute', left: 356, top: 62, width: 860 }} numberOfLines={1}>{prog?.title ?? cur.c.name}</T>
       <View style={{ position: 'absolute', left: 356, top: 114, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {mins > 0 && <T size={17}>{mins}m</T>}
-        {/\bHD\b/i.test(cur.c.name) && <Tag>HD</Tag>}
+        {/\bHD\b/i.test(cur.c.name) && <Badge size={12}>HD</Badge>}
         <T size={17}>{timing || cur.c.group}</T>
       </View>
       <T size={18} weight={300} color="#eef3ff" style={{ position: 'absolute', left: 356, top: 148, width: 860, lineHeight: 25 }} numberOfLines={3}>
