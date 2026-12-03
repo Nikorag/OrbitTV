@@ -78,11 +78,15 @@ export function SourcesScreen({ section }: { section: string }) {
         ];
       case 'iptv':
         return [
-          { id: 'xt-url', label: 'Xtream server', hint: 'For Xtream Codes providers: enter server, username and password and Orbit builds the playlist and guide for you. Overrides the URLs below.', value: settings.xtreamUrl || 'Not set', onPress: text('xtreamUrl', 'Xtream server address', 'http://provider.example.com:8080') },
+          { id: 'src', label: 'Provider type', hint: 'M3U: a playlist URL and optional XMLTV guide. Xtream: server, username and password.', value: settings.iptvSource, onPress: cycle('iptvSource', ['M3U', 'Xtream']) },
+          ...(settings.iptvSource === 'Xtream' ? [
+          { id: 'xt-url', label: 'Xtream server', hint: 'For Xtream Codes providers: enter server, username and password and Orbit builds the playlist and guide for you.', value: settings.xtreamUrl || 'Not set', onPress: text('xtreamUrl', 'Xtream server address', 'http://provider.example.com:8080') },
           { id: 'xt-user', label: 'Xtream username', value: settings.xtreamUser || 'Not set', onPress: text('xtreamUser', 'Xtream username', 'Username') },
           { id: 'xt-pass', label: 'Xtream password', value: settings.xtreamPass ? '••••••••' : 'Not set', onPress: () => setEditing({ title: 'Xtream password', initial: settings.xtreamPass, secret: true, onSubmit: (v) => { update({ xtreamPass: v }); setEditing(null); } }) },
+          ] as Row[] : [
           { id: 'm3u', label: 'Playlist URL (M3U)', value: settings.m3uUrl || 'Not set', onPress: text('m3uUrl', 'M3U playlist URL', 'https://example.com/playlist.m3u') },
           { id: 'epg', label: 'Guide URL (XMLTV)', value: settings.epgUrl || 'Not set', onPress: text('epgUrl', 'XMLTV guide URL (optional)', 'https://example.com/guide.xml') },
+          ] as Row[]),
           {
             id: 'tmdb', label: 'TMDB API key (optional)', hint: 'Used to find programme artwork (movies and TV) before falling back to TVMaze. Get a free key at themoviedb.org.',
             value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: text('tmdbKey', 'TMDB API key (leave empty to use TVMaze only)', 'API key or read access token'),

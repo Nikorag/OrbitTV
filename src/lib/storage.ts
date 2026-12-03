@@ -10,6 +10,8 @@ export type Settings = {
   jfUser: string;
   m3uUrl: string;
   epgUrl: string;
+  /** Which kind of IPTV provider details to use. */
+  iptvSource: 'M3U' | 'Xtream';
   /** Xtream Codes login; when complete it replaces the playlist and guide URLs. */
   xtreamUrl: string;
   xtreamUser: string;
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jfUser: '',
   m3uUrl: '',
   epgUrl: '',
+  iptvSource: 'M3U',
   xtreamUrl: '',
   xtreamUser: '',
   xtreamPass: '',

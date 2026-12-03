@@ -208,7 +208,7 @@ Everything is under **Sources**.
 | Section | Setting | Default | |
 |---|---|---|---|
 | Jellyfin | Server address, username, password | | Sign in; shows connection status |
-| IPTV playlist | Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
+| IPTV playlist | Provider type (M3U or Xtream), then Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
 | | TMDB API key | none | Optional; TVMaze is used without it |
 | | Refresh playlist | Daily | Manual, Daily or Weekly. **Refresh now** forces it |
 | | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |

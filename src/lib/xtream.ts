@@ -38,8 +38,8 @@ export function guideFromPlaylist(m3uUrl: string): string {
   }
 }
 
-/** The playlist and guide to load: Xtream login wins, else the M3U/XMLTV URLs (guide inferred for get.php links). */
-export function liveUrls(s: XtreamLogin & LiveUrls): LiveUrls {
-  if (xtreamReady(s)) return xtreamUrls(s);
+/** The playlist and guide to load: chosen source: Xtream login, else the M3U/XMLTV URLs (guide inferred for get.php links). */
+export function liveUrls(s: XtreamLogin & LiveUrls & { iptvSource: 'M3U' | 'Xtream' }): LiveUrls {
+  if (s.iptvSource === 'Xtream') return xtreamReady(s) ? xtreamUrls(s) : { m3uUrl: '', epgUrl: '' };
   return { m3uUrl: s.m3uUrl.trim(), epgUrl: s.epgUrl.trim() || guideFromPlaylist(s.m3uUrl) };
 }
