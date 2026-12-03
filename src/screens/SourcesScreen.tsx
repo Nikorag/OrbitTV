@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { T } from '../components/T';
-import { Focusable } from '../components/Focusable';
-import { Glow } from '../components/Glow';
-import { EditModal } from '../components/EditModal';
+import { T } from '../components/atoms/T/T';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Glow } from '../components/atoms/Glow/Glow';
+import { EditModal } from '../components/organisms/EditModal/EditModal';
 import { colors } from '../theme';
 import { useApp } from '../state/AppState';
 import type { Settings } from '../lib/storage';

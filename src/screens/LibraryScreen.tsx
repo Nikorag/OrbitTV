@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, Platform, View } from 'react-native';
-import { Tile } from '../components/Tile';
-import { Empty } from '../components/Empty';
-import { HeroBanner, HeroInfo, HERO_H } from '../components/HeroBanner';
-import { RecTile } from '../components/RecTile';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { Empty } from '../components/molecules/Empty/Empty';
+import { HeroBanner, HeroInfo, HERO_H } from '../components/organisms/HeroBanner/HeroBanner';
+import { RecTile } from '../components/molecules/RecTile/RecTile';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { JellyfinClient, runtimeLabel } from '../lib/jellyfin';

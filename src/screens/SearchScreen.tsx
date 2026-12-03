@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
-import { T } from '../components/T';
-import { Tile } from '../components/Tile';
-import { LiveTile } from '../components/LiveTile';
-import { Focusable } from '../components/Focusable';
+import { T } from '../components/atoms/T/T';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { LiveTile } from '../components/molecules/LiveTile/LiveTile';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { useApp } from '../state/AppState';
 import { useTVEventHandler } from '../lib/tv';
 import { gradFor } from '../data';
 import { colors } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
-import { RequestDialog } from '../components/RequestDialog';
+import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
 import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
 import { norm } from '../lib/recording';
 

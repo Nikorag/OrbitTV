@@ -1,19 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { T } from '../components/T';
-import { Art } from '../components/Art';
-import { Focusable } from '../components/Focusable';
-import { Tile } from '../components/Tile';
-import { FocusStrip } from '../components/FocusStrip';
-import { Empty } from '../components/Empty';
+import { T } from '../components/atoms/T/T';
+import { Art } from '../components/atoms/Art/Art';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Tile } from '../components/molecules/Tile/Tile';
+import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
+import { Empty } from '../components/molecules/Empty/Empty';
 import { useApp } from '../state/AppState';
 import { gradFor } from '../data';
 import { itemTitle, JfItem, runtimeLabel, TICKS } from '../lib/jellyfin';
 import { colors } from '../theme';
 import { useComingSoon } from '../lib/useComingSoon';
 import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
-import { WatchMenu } from '../components/WatchMenu';
+import { WatchMenu } from '../components/molecules/WatchMenu/WatchMenu';
 import { useTVEventHandler } from '../lib/tv';
 import { allPlayed, countUnplayed, isResumable, patchItems, positionOf, withClearedProgress, withPlayed } from '../lib/watchState';
 

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, View } from 'react-native';
-import { T } from '../components/T';
+import { T } from '../components/atoms/T/T';
 import { useTVEventHandler } from '../lib/tv';
-import { Focusable } from '../components/Focusable';
-import { Empty } from '../components/Empty';
-import { ProgrammeActions } from '../components/ProgrammeActions';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { Empty } from '../components/molecules/Empty/Empty';
+import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
 import { dbg } from '../lib/dbg';
 import { recordingState } from '../lib/recording';
 import type { JfTimer } from '../lib/jellyfin';

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { T } from '../components/T';
-import { Art } from '../components/Art';
-import { Focusable } from '../components/Focusable';
-import { RecTile } from '../components/RecTile';
-import { FocusStrip } from '../components/FocusStrip';
+import { T } from '../components/atoms/T/T';
+import { Art } from '../components/atoms/Art/Art';
+import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { RecTile } from '../components/molecules/RecTile/RecTile';
+import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
 import { fmtTime, gradFor } from '../data';
 import { useApp } from '../state/AppState';
 import { conflictLimit, conflictShort, conflictText, findConflicts } from '../lib/recordingConflicts';
