@@ -29,7 +29,7 @@
     "fflate": "^0.8.3",
     "hls.js": "^1.7.4",
     "mpegts.js": "^1.8.2",
-    "react": "19.3.0",
+    "react": "19.3.1",
     "react-dom": "19.3.0",
     "react-native": "npm:react-native-tvos@0.88.1-0",
     "react-native-svg": "15.16.1",
