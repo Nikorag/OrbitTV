@@ -73,7 +73,7 @@ for (const id of ids) {
 
   const file = path.join(base, `${id}.png`);
   if (update) { fs.writeFileSync(file, shot); updated++; continue; }
-  if (!fs.existsSync(file)) { failures.push(`${id}: no baseline (run with --update and review the image)`); continue; }
+  if (!fs.existsSync(file)) { failures.push(`${id}: no baseline (run with --update and review the image)`); fs.mkdirSync(diffDir, { recursive: true }); fs.writeFileSync(path.join(diffDir, `${id}.actual.png`), shot); continue; }
   const a = PNG.sync.read(fs.readFileSync(file)), b = PNG.sync.read(shot);
   if (a.width !== b.width || a.height !== b.height) { failures.push(`${id}: size changed ${a.width}x${a.height} -> ${b.width}x${b.height}`); fs.mkdirSync(diffDir, { recursive: true }); fs.writeFileSync(path.join(diffDir, `${id}.png`), shot); continue; }
   const diff = new PNG({ width: a.width, height: a.height });
