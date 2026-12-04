@@ -7,17 +7,19 @@ import { findJfProgram, norm } from '../lib/recording';
 import { conflictLimit, conflictText, findConflicts } from '../lib/recordingConflicts';
 import type { JfProgram, JfTimer } from '../lib/jellyfin';
 import { colors } from '../theme';
+import { ChoiceDialog } from '../components/organisms/ChoiceDialog/ChoiceDialog';
 import { PAD, Sheet, SheetRow } from './ui';
 import type { Airing } from './WatchNow';
 
 /** Options for a programme: watch, record once, record the series, favourite the channel. */
-export function ProgrammeSheet({ airing, onWatch, onClose }: { airing: Airing; onWatch: () => void; onClose: () => void }) {
+export function ProgrammeSheet({ airing, onWatch, onGuide, onClose }: { airing: Airing; onWatch: () => void; onGuide?: () => void; onClose: () => void }) {
   const { channel, prog } = airing;
   const { jf, settings, favourites, toggleFavourite } = useApp();
   const [jfProg, setJfProg] = useState<JfProgram | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const canRecordHere = !!jf && jf.kind !== 'plex';
+  const [clash, setClash] = useState<{ timer: JfTimer; text: string } | null>(null);
 
   const look = useCallback(async () => {
     if (!canRecordHere || !prog) return;
@@ -35,7 +37,7 @@ export function ProgrammeSheet({ airing, onWatch, onClose }: { airing: Airing; o
         const limit = await conflictLimit(jf!, settings.recordingGuard);
         const all = findConflicts(timers, limit);
         const mine = timers.find((t) => match(t) && all.has(t.Id));
-        if (mine) text = `${done} ${conflictText(all.get(mine.Id)!, limit, fmtTime)}`;
+        if (mine) { setClash({ timer: mine, text: conflictText(all.get(mine.Id)!, limit, fmtTime) }); text = ''; }
       } catch { /* can't check clashes: the recording is still set */ }
       setNote({ text });
       await look();
@@ -51,6 +53,20 @@ export function ProgrammeSheet({ airing, onWatch, onClose }: { airing: Airing; o
   const airingNow = !!prog && prog.start <= Date.now() && Date.now() < prog.stop;
   const ok = canRecordHere && !!jfProg && !busy;
   const fav = favourites.includes(channel.id);
+  if (clash) {
+    return (
+      <ChoiceDialog
+        eyebrow="RECORDING CLASH"
+        title={`${clash.timer.Name} is scheduled, but it may not record`}
+        lines={[clash.text]}
+        choices={[
+          { label: 'Keep both', run: () => { setClash(null); onClose(); } },
+          { label: clash.timer.SeriesTimerId ? 'Cancel this episode' : 'Cancel this recording', danger: true, run: async () => { try { await jf!.cancelTimer(clash.timer.Id); } finally { setClash(null); onClose(); } } },
+        ]}
+        onBack={() => { setClash(null); onClose(); }}
+      />
+    );
+  }
   return (
     <Sheet onClose={onClose}>
       <View style={{ padding: PAD, gap: 4 }}>
@@ -65,6 +81,7 @@ export function ProgrammeSheet({ airing, onWatch, onClose }: { airing: Airing; o
       {prog && canRecordHere && (jfProg?.SeriesTimerId
         ? <SheetRow label="Cancel series recording" disabled={!ok} onPress={() => cancel(() => jf!.cancelSeriesTimer(jfProg.SeriesTimerId!), 'Series recording cancelled.')} />
         : <SheetRow label="Record series" disabled={!ok} onPress={() => record(() => jf!.recordSeries(jfProg!.Id), (t) => !!t.SeriesTimerId && norm(t.Name) === norm(prog.title), 'Series record request sent.')} />)}
+      {onGuide && <SheetRow label="Channel guide" onPress={onGuide} />}
       <SheetRow label={fav ? 'Remove channel from favourites' : 'Add channel to favourites'} onPress={() => { toggleFavourite(channel.id); onClose(); }} />
       <SheetRow label="Close" onPress={onClose} />
       <T size={14} weight={300} color={note?.error ? colors.errorText : colors.textSoft} style={{ paddingHorizontal: PAD, paddingVertical: 10, minHeight: 40, lineHeight: 20 }}>

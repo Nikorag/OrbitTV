@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { T } from '../components/atoms/T/T';
 import { OrbitMark } from '../components/atoms/OrbitMark/OrbitMark';
 import { colors } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
 import { Menu, PAD, safeBottom, safeTop, SearchIcon } from './ui';
+import { useApp } from '../state/AppState';
+import { T } from '../components/atoms/T/T';
 import { Airing, WatchNow } from './WatchNow';
 import { ProgrammeSheet } from './ProgrammeSheet';
 import { PhoneHome } from './Home';
 import { PhoneComingSoon } from './ComingSoon';
+import { ChannelGuide } from './ChannelGuide';
 import type { ComingItem } from '../lib/arr';
 import { PhoneLibrary } from './Library';
 import { PhoneDetail } from './Detail';
@@ -32,7 +34,7 @@ const TABS: { key: PhoneTab; label: string }[] = [
   { key: 'settings', label: 'Settings' },
 ];
 
-type Route = { name: 'detail'; id: string } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PhoneSource };
+type Route = { name: 'detail'; id: string } | { name: 'guide'; channel: LiveChannel } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PhoneSource };
 
 /** The phone layout: a header with a menu and search, one screen at a time, detail pages and the player on top. */
 export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
@@ -41,6 +43,9 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
   const [drawer, setDrawer] = useState(false);
   const [airing, setAiring] = useState<Airing | null>(null);
   const guard = useRecordingGuard();
+  const { settings } = useApp();
+  const [clockNow, setClockNow] = useState(() => new Date());
+  useEffect(() => { if (settings.showClock !== 'On') return; const t = setInterval(() => setClockNow(new Date()), 30000); return () => clearInterval(t); }, [settings.showClock]);
   const route = stack[stack.length - 1];
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
@@ -71,15 +76,16 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
 
   let body: React.ReactNode;
   if (route?.name === 'detail') body = <PhoneDetail id={route.id} onBack={pop} onPlay={playItem} />;
+  else if (route?.name === 'guide') body = <ChannelGuide channel={route.channel} onBack={pop} onOpen={setAiring} />;
   else if (route?.name === 'soon') body = <PhoneComingSoon item={route.item} onBack={pop} />;
   else if (tab === 'home') body = <PhoneHome onOpen={openItem} onOpenSoon={(item) => push({ name: 'soon', item })} onPlayChannel={playChannel} onSettings={() => go('settings')} />;
   else if (tab === 'movies' || tab === 'shows') body = <PhoneLibrary kind={tab} onOpen={openItem} />;
-  else if (tab === 'recordings') body = <PhoneRecordings onPlay={playItem} />;
+  else if (tab === 'recordings') body = <PhoneRecordings onPlay={playItem} onSettings={() => go('settings')} />;
   else if (tab === 'search') body = <PhoneSearch onOpen={openItem} onChannel={playChannel} />;
   else if (tab === 'settings') body = <PhoneSettings />;
   else body = <WatchNow onOpen={setAiring} />;
 
-  const detail = route?.name === 'detail' || route?.name === 'soon';
+  const detail = route?.name === 'detail' || route?.name === 'soon' || route?.name === 'guide';
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgB }}>
       <LinearGradient colors={[colors.bgA, colors.bgB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -87,14 +93,14 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
         {!detail && (
           <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: PAD - 8 }}>
             <Menu onPress={() => setDrawer(true)} />
-            <OrbitMark height={24} />
+            {settings.showClock === 'On' ? <T size={16} weight={500}>{clockNow.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</T> : <OrbitMark height={24} />}
             <SearchIcon onPress={() => go('search')} />
           </View>
         )}
         <View style={{ flex: 1, paddingBottom: safeBottom }}>{body}</View>
       </View>
 
-      {airing && <ProgrammeSheet airing={airing} onWatch={() => playChannel(airing.channel)} onClose={() => setAiring(null)} />}
+      {airing && <ProgrammeSheet airing={airing} onWatch={() => playChannel(airing.channel)} onGuide={route?.name === 'guide' ? undefined : () => { const channel = airing.channel; setAiring(null); push({ name: 'guide', channel }); }} onClose={() => setAiring(null)} />}
 
       {drawer && (
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 20, flexDirection: 'row' }}>
