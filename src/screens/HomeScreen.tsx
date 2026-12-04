@@ -17,17 +17,14 @@ import { decodeBlurhash, averageRegion, contrastingText } from '../lib/blurhash'
 import { useProgrammeArt } from '../lib/artwork';
 import { fmtTime } from '../data';
 import type { EpgProgramme } from '../lib/xmltv';
-import { loadLastChannel } from '../lib/storage';
-import { pickLive } from '../lib/picks';
-import type { MediaClient } from '../lib/jellyfin';
-import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
-import { useComingSoon } from '../lib/useComingSoon';
+import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
 import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
 import { useSeerrRequests } from '../lib/useSeerrRequests';
 import { SeerrResult } from '../lib/seerr';
 import { colors as palette } from '../theme';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 import { Disc } from '../components/atoms/Disc/Disc';
+import { HeroData, useHeroSlides, useLiveNow, useSoon } from '../lib/homeFeed';
 import { Shelf } from '../components/molecules/Shelf/Shelf';
 
 type Props = {
@@ -39,41 +36,10 @@ type Props = {
 
 const KIND: Record<string, string> = { Movie: 'Movie', Series: 'Series', Episode: 'Episode' };
 
-// A few random picks per session (re-rolled when the Jellyfin connection changes), so the hero doesn't reshuffle on every visit.
-const heroPicks = new WeakMap<MediaClient, JfItem[]>();
-const HERO_COUNT = 5;
-
-/** Random films and series from the whole Jellyfin library that have a backdrop picture. */
-function useRandomHeroes(jf: MediaClient | null): JfItem[] | undefined {
-  const [items, setItems] = useState<JfItem[] | undefined>(() => (jf ? heroPicks.get(jf) : undefined));
-  useEffect(() => {
-    if (!jf) return;
-    if (heroPicks.has(jf)) { setItems(heroPicks.get(jf)); return; }
-    let alive = true;
-    // A random sample from across the whole library (not just its first page alphabetically).
-    Promise.all([jf.libraryPage({ types: 'Movie', limit: 60, sortBy: 'Random' }), jf.libraryPage({ types: 'Series', limit: 60, sortBy: 'Random' })])
-      .then(([movies, shows]) => {
-        const pool = [...movies.items, ...shows.items].filter((i) => i.BackdropImageTags?.length);
-        for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
-        const picks = pool.slice(0, HERO_COUNT);
-        heroPicks.set(jf, picks);
-        if (alive) setItems(picks);
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [jf]);
-  return items; // undefined while loading
-}
-
 export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: Props) {
   const { jf, home, homeError, channels, programmesFor, favourites, settings } = useApp();
 
-  const [lastId, setLastId] = useState<string | undefined>();
-  useEffect(() => { loadLastChannel().then((v) => v && setLastId(v)); }, []);
-  const liveNow = useMemo(
-    () => pickLive({ channels, programmesFor, favourites, lastChannelId: lastId, limit: 4 }).map(({ c, p }) => ({ c, title: p.title })),
-    [channels, favourites, programmesFor, lastId],
-  );
+  const liveNow = useLiveNow();
 
   // Keep the focused row fully on screen. On the TV the page is moved with a transform rather than a ScrollView:
   // Android's own scroll-to-focus jumped instantly and then our animated scroll glided on top of it, which made
@@ -98,9 +64,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     else if (y - 16 < vY.current) scrollPage(Math.max(0, y - 16));
   };
 
-  // Coming soon: upcoming films (Radarr) and series (Sonarr, one tile per series), soonest first.
-  const coming = useComingSoon();
-  const soon = useMemo(() => [...coming.movies, ...groupBySeries(coming.episodes)].sort((a, b) => a.date - b.date).slice(0, 20), [coming.movies, coming.episodes]);
+  const soon = useSoon();
   // A series Jellyfin already has opens its own page (with the Coming soon tab); anything else opens the Coming soon page.
   const openSoon = async (c: ComingItem) => {
     if (jf && c.kind === 'series') {
@@ -112,33 +76,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     onOpenSoon(c);
   };
 
-  const randomHeroes = useRandomHeroes(jf);
-  // Slides rotate every 10s: random Jellyfin titles and/or programmes on now, per Sources > Display > Home hero.
-  const liveHeroes = useMemo(() => {
-    const now = Date.now();
-    // Reservoir sampling: a random HERO_COUNT of the channels on air, without building the list of all of them.
-    const pool: { c: LiveChannel; p: EpgProgramme }[] = [];
-    let seen = 0;
-    for (const c of channels) {
-      const p = programmesFor(c).find((x) => x.start <= now && now < x.stop);
-      if (!p) continue;
-      seen++;
-      if (pool.length < HERO_COUNT) pool.push({ c, p });
-      else { const r = Math.floor(Math.random() * seen); if (r < HERO_COUNT) pool[r] = { c, p }; }
-    }
-    for (let k = pool.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [pool[k], pool[r]] = [pool[r], pool[k]]; }
-    return pool;
-  }, [channels, programmesFor]);
-  const fallback = home?.latestMovies[0] ?? home?.latestShows[0] ?? home?.resume[0];
-  const jfSlides: HeroData[] = (randomHeroes?.length ? randomHeroes : fallback ? [fallback] : []).map((item) => ({ kind: 'jf', item }));
-  const liveSlides: HeroData[] = liveHeroes.map((l) => ({ kind: 'live', ...l }));
-  const mode = settings.heroSource;
-  let slides: HeroData[] = [];
-  if (mode === 'Jellyfin') slides = jfSlides;
-  else if (mode === 'On Now') slides = liveSlides;
-  else for (let k = 0; k < Math.max(jfSlides.length, liveSlides.length); k++) slides.push(...[jfSlides[k], liveSlides[k]].filter(Boolean) as HeroData[]);
-  if (!slides.length) slides = jfSlides.length ? jfSlides : liveSlides;
-  const loadingHero = !!jf && randomHeroes === undefined && !slides.length;
+  const { slides, loading: loadingHero } = useHeroSlides();
   const { requests, reload: reloadRequests } = useSeerrRequests();
   const [asking, setAsking] = useState<SeerrResult | null>(null);
   const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
@@ -257,8 +195,6 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
     </>
   );
 }
-
-type HeroData = { kind: 'jf'; item: JfItem } | { kind: 'live'; c: LiveChannel; p: EpgProgramme } | null;
 
 /** Rotates through the hero slides every 10 seconds with a fade. Holds its own timer so only the hero re-renders. */
 function HeroCarousel({ slides, onOpen, onPlayChannel, onFocused }: { slides: HeroData[]; onOpen: (id: string) => void; onPlayChannel: (c: LiveChannel) => void; onFocused?: () => void }) {

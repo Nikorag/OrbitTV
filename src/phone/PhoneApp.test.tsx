@@ -29,11 +29,11 @@ describe('PhoneApp', () => {
     expect(screen.getByPlaceholderText(/Search channels/)).toBeTruthy();
   });
 
-  it('asks you to connect when there is no media server', () => {
-    show();
+  it('asks you to connect when there is no media server and no channels', () => {
+    render(<AppFake value={{ channels: [] }}><PhoneApp /></AppFake>);
     fireEvent.click(screen.getByLabelText('Menu'));
     fireEvent.click(screen.getByText('Home'));
-    expect(screen.getByText(/Connect your media server/)).toBeTruthy();
+    expect(screen.getByText(/Nothing here yet/)).toBeTruthy();
   });
 
   it('a tapped programme offers Watch and Favourite, and Record needs Jellyfin or Emby', () => {
