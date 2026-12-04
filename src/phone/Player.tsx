@@ -13,6 +13,13 @@ import { Back, safeTop } from './ui';
 
 export type PhoneSource = { kind: 'vod'; item: JfItem; resumeTicks: number } | { kind: 'live'; channel: LiveChannel };
 
+/** An unguessable id for this playback (it is sent to the server inside the stream URL). */
+function newSessionId(): string {
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const BITRATE = { Auto: 8_000_000, '1080p': 8_000_000, '720p': 4_000_000 } as const;
 
 /** Full-screen video. Films play as HLS (so a phone never gets a file it can't decode); the browser's own controls handle seeking and full screen. */
@@ -21,7 +28,7 @@ export function PhonePlayer({ source, onExit }: { source: PhoneSource; onExit: (
   const [buffering, setBuffering] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const el = useRef<HTMLVideoElement | null>(null);
-  const session = useRef(`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+  const session = useRef(newSessionId());
   const seeked = useRef(false);
   const vodId = source.kind === 'vod' ? source.item.Id : null;
 
