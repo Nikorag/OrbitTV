@@ -50,7 +50,7 @@ export function WatchNow({ onOpen }: { onOpen: (a: Airing) => void }) {
     <View style={{ flex: 1 }}>
       <Title>Watch Now</Title>
       {(favourites.length > 0 || groups.length > 1) && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 8, paddingBottom: 12 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: 46 }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 8, paddingBottom: 12 }}>
           <Chip label="All channels" active={only === 'all' && activeGroup === 'All'} onPress={() => { setOnly('all'); setGroup('All'); }} />
           {favourites.length > 0 && <Chip label="Favourites" active={only === 'favs'} onPress={() => setOnly('favs')} />}
           {groups.filter((g) => g !== 'All').map((g) => <Chip key={g} label={g} active={only === 'all' && activeGroup === g} onPress={() => { setOnly('all'); setGroup(g); }} />)}
