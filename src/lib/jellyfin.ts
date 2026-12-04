@@ -1,3 +1,4 @@
+import { APP_VERSION } from './version';
 import type { JfStream } from './tracks';
 
 export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string };
@@ -44,7 +45,7 @@ export type JfView = { Id: string; Name: string; CollectionType?: string };
 
 export const TICKS = 10_000_000;
 const CLIENT = 'Orbit TV';
-const VERSION = '1.0.0';
+const VERSION = APP_VERSION;
 
 export function normalizeUrl(input: string): string {
   let u = input.trim().replace(/\/+$/, '');

@@ -76,6 +76,12 @@ function Shell() {
         else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
         return true;
       }
+      // Sources is where you set things up, so Back always leaves it for Home, even with something playing
+      // (otherwise Back reopened the player, whose Back returned here: a loop).
+      if (menu === 'sources') {
+        setMenu('home');
+        return true;
+      }
       // A Jellyfin video is parked (paused, still shown in the preview): Back brings it back full screen.
       if (lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id) {
         push({ name: 'player', source: { kind: 'vod', item: lastPlayed.vodItem, resumeTicks: 0 } });

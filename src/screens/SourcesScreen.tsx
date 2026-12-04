@@ -5,6 +5,7 @@ import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { Glow } from '../components/atoms/Glow/Glow';
 import { EditModal } from '../components/organisms/EditModal/EditModal';
 import { colors } from '../theme';
+import { APP_VERSION } from '../lib/version';
 import { useApp } from '../state/AppState';
 import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
@@ -149,7 +150,7 @@ export function SourcesScreen({ section }: { section: string }) {
         ];
       default:
         return [
-          { id: 'ver', label: 'Version', value: '1.1', info: true },
+          { id: 'ver', label: 'Version', value: APP_VERSION, info: true },
           { id: 'priv', label: 'Privacy', hint: 'Both sources stay on your device. Orbit only streams what your server and playlist provide.', value: '', info: true },
         ];
     }
