@@ -1,3 +1,4 @@
+import { proxied } from './proxy';
 export type LiveChannel = {
   /** Stable id: tvg-id when present, otherwise the stream URL. */
   id: string;
@@ -51,8 +52,8 @@ export function parseM3U(text: string): LiveChannel[] {
         name: pending.name || a['tvg-name'] || `Channel ${idx}`,
         num: Number.isFinite(chno) ? chno : idx,
         group: a['group-title'] || pending.group || 'Other',
-        logo: a['tvg-logo'] || undefined,
-        url: line,
+        logo: a['tvg-logo'] ? proxied(a['tvg-logo']) : undefined,
+        url: proxied(line),
       });
       pending = null;
     }

@@ -1,4 +1,5 @@
 import { APP_VERSION } from './version';
+import { proxied } from './proxy';
 import type { JfStream } from './tracks';
 
 /** Which kind of media server a session is for. Emby shares Jellyfin's API (with an /emby prefix); Plex has its own (see plex.ts). */
@@ -116,7 +117,7 @@ export class JellyfinClient implements MediaClient {
   constructor(public s: JfSession) {}
   get kind(): MediaServerKind { return this.s.kind ?? 'jellyfin'; }
   /** Base for URLs the player and image views fetch directly (Emby serves its API under /emby). */
-  private get base() { return `${this.s.baseUrl}${apiPrefix(this.s.kind)}`; }
+  private get base() { return proxied(`${this.s.baseUrl}${apiPrefix(this.s.kind)}`); }
 
   private get<T>(path: string) {
     return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token, undefined, this.s.kind);

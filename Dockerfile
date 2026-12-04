@@ -14,6 +14,10 @@ RUN if [ -n "$APP_VERSION" ]; then \
 RUN npm run build:web
 
 FROM nginx:1.27-alpine
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx fills ${...} in templates from the environment when the container starts
+COPY docker/default.conf.template /etc/nginx/templates/default.conf.template
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    ORBIT_PROXY=1 \
+    ORBIT_PROXY_ALLOW='(?!)'
 COPY --from=build /app/dist-web /usr/share/nginx/html
 EXPOSE 80
