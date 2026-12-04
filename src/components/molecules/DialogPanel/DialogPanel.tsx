@@ -9,7 +9,7 @@ import { colors } from '../../../theme';
 export function DialogPanel({ eyebrow, title, lines, children }: { eyebrow: string; title: string; lines: string[]; children?: React.ReactNode }) {
   return (
     <ModalScrim>
-      <View style={{ width: 680, gap: 12 }}>
+      <View style={{ width: '100%', maxWidth: 680, gap: 12 }}>
         <Eyebrow>{eyebrow}</Eyebrow>
         <T size={32} weight={500} numberOfLines={2}>{title}</T>
         {lines.map((l, i) => <T key={i} size={18} weight={300} color={i === 0 ? colors.white : colors.textSoft} numberOfLines={3} style={{ lineHeight: 25 }}>{l}</T>)}

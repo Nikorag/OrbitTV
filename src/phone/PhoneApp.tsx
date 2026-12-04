@@ -18,6 +18,8 @@ import { PhoneRecordings } from './Recordings';
 import { PhoneSearch } from './Search';
 import { PhoneSettings } from './Settings';
 import { PhonePlayer, PhoneSource } from './Player';
+import { useRecordingGuard } from '../hooks/useRecordingGuard';
+import { saveLastChannel } from '../lib/storage';
 
 export type PhoneTab = 'watch' | 'home' | 'movies' | 'shows' | 'recordings' | 'search' | 'settings';
 const TABS: { key: PhoneTab; label: string }[] = [
@@ -38,12 +40,21 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
   const [stack, setStack] = useState<Route[]>([]);
   const [drawer, setDrawer] = useState(false);
   const [airing, setAiring] = useState<Airing | null>(null);
+  const guard = useRecordingGuard();
   const route = stack[stack.length - 1];
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const openItem = useCallback((id: string) => push({ name: 'detail', id }), [push]);
   const playItem = useCallback((item: JfItem, resumeTicks: number) => push({ name: 'player', source: { kind: 'vod', item, resumeTicks } }), [push]);
-  const playChannel = useCallback((channel: LiveChannel) => { setAiring(null); push({ name: 'player', source: { kind: 'live', channel } }); }, [push]);
+  const replace = useCallback((r: Route) => setStack((s) => [...s.slice(0, -1), r]), []);
+  // Starting a channel can take a stream from a recording that is running: ask first.
+  const playChannel = useCallback((channel: LiveChannel) => {
+    setAiring(null);
+    guard.ask(channel, () => { saveLastChannel(channel.id); push({ name: 'player', source: { kind: 'live', channel } }); });
+  }, [push, guard]);
+  const zapChannel = useCallback((channel: LiveChannel) => guard.ask(channel, () => { saveLastChannel(channel.id); replace({ name: 'player', source: { kind: 'live', channel } }); }), [replace, guard]);
+  const playNext = useCallback((item: JfItem) => replace({ name: 'player', source: { kind: 'vod', item, resumeTicks: item.UserData?.PlaybackPositionTicks ?? 0 } }), [replace]);
+  const playFromStart = useCallback((item: JfItem) => replace({ name: 'player', source: { kind: 'vod', item, resumeTicks: 0 } }), [replace]);
   const go = (t: PhoneTab) => { setTab(t); setStack([]); setDrawer(false); setAiring(null); };
 
   // Back (Android browsers, installed apps): close what is on top, then go to Watch Now.
@@ -99,7 +110,17 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
         </View>
       )}
 
-      {route?.name === 'player' && <PhonePlayer source={route.source} onExit={pop} />}
+      {route?.name === 'player' && (
+        <PhonePlayer
+          key={route.source.kind === 'vod' ? route.source.item.Id : `live:${route.source.channel.id}`}
+          source={route.source}
+          onExit={pop}
+          onPlayNext={playNext}
+          onWatchFromStart={playFromStart}
+          onSwitchChannel={zapChannel}
+        />
+      )}
+      {guard.dialog}
     </View>
   );
 }

@@ -44,3 +44,16 @@ describe('PhoneApp', () => {
     expect(screen.getByText(/Sign in to Jellyfin or Emby in Settings to record/)).toBeTruthy();
   });
 });
+
+describe('PhoneApp player', () => {
+  it('opens a channel in the player with channel zapping', () => {
+    show();
+    fireEvent.click(screen.getAllByText('Taskmaster')[0]);
+    fireEvent.click(screen.getByText(/^Watch (now|channel)$/));
+    // the guard checks for a running recording first (none without a server), then the player opens
+    return screen.findByLabelText('Next channel').then((next) => {
+      expect(next).toBeTruthy();
+      expect(screen.getByLabelText('Previous channel')).toBeTruthy();
+    });
+  });
+});

@@ -8,7 +8,7 @@ import { colors } from '../../../theme';
  */
 export function ModalScrim({ tint = colors.scrim, children }: { tint?: string; children?: React.ReactNode }) {
   return (
-    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720, backgroundColor: tint, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...({ dataSet: { modal: '1' } } as any)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, padding: 20, backgroundColor: tint, zIndex: 100, elevation: 100, alignItems: 'center', justifyContent: 'center' }}>
       {children}
     </View>
   );
