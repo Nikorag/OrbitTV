@@ -5,6 +5,7 @@ import { Tile } from '../components/molecules/Tile/Tile';
 import { LiveTile } from '../components/molecules/LiveTile/LiveTile';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { useApp } from '../state/AppState';
+import { ContentFocusContext } from '../lib/contentFocus';
 import { useTVEventHandler } from '../lib/tv';
 import { gradFor } from '../data';
 import { colors } from '../theme';
@@ -157,6 +158,8 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
           {Platform.OS === 'web' && <T size={17} weight={300} color={colors.textSoft}>On a keyboard you can also just start typing.</T>}
         </View>
       ) : (
+        // Results appear while you type: they must not claim "first focusable on this screen", or focus jumps off the strip.
+        <ContentFocusContext.Provider value={null}>
         <ScrollView style={{ position: 'absolute', left: 430, top: 110, width: 850, height: 610 }} contentContainerStyle={{ paddingBottom: 40, gap: 18 }} showsVerticalScrollIndicator={false}>
           {chans.length > 0 && (
             <View style={{ gap: 10 }}>
@@ -191,6 +194,7 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
           {!busy && chans.length === 0 && items.length === 0 && toRequest.length === 0 && <T size={20} weight={300} color={colors.textSoft}>No results for “{term}”.</T>}
           {busy && items.length === 0 && chans.length === 0 && <T size={20} weight={300} color={colors.textSoft}>Searching…</T>}
         </ScrollView>
+        </ContentFocusContext.Provider>
       )}
       {asking && <RequestDialog item={asking} cfg={seerrCfg} onClose={() => setAsking(null)} />}
     </>
