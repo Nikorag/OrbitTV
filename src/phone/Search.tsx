@@ -48,7 +48,7 @@ export function PhoneSearch({ onOpen, onChannel }: { onOpen: (id: string) => voi
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: PAD, gap: 10 }}>
           {jf && items.map((it) => <Thumb key={it.Id} style={{ width: '31.5%' }} ratio={2 / 3} title={it.Name} subtitle={it.ProductionYear ? String(it.ProductionYear) : undefined} uri={jf.poster(it, 300)} onPress={() => onOpen(it.Id)} />)}
         </View>
-        {term && chans.length === 0 && items.length === 0 && <T size={16} weight={300} color={colors.textSoft} style={{ padding: PAD }}>No results for “{term}”.</T>}
+        {!!term && chans.length === 0 && items.length === 0 && <T size={16} weight={300} color={colors.textSoft} style={{ padding: PAD }}>No results for “{term}”.</T>}
       </ScrollView>
     </View>
   );

@@ -15,8 +15,12 @@ describe('PhoneApp', () => {
     expect(screen.getByText('Watch Now')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Menu'));
     fireEvent.click(screen.getByText('Settings'));
-    expect(screen.getByText('Media server')).toBeTruthy();
-    expect(screen.getByText('Plex')).toBeTruthy(); // the server choice is here too
+    expect(screen.getAllByText('Media server').length).toBeGreaterThan(0); // the section and its row
+    expect(screen.getByText('Server address')).toBeTruthy();
+    // every Sources section is reachable, including the arrs and Seerr
+    fireEvent.click(screen.getByText('Coming soon'));
+    expect(screen.getByText('Radarr address')).toBeTruthy();
+    expect(screen.getByText('Seerr address')).toBeTruthy();
   });
 
   it('search is one tap away from the header', () => {
