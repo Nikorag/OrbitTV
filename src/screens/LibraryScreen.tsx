@@ -6,7 +6,7 @@ import { HeroBanner, HeroInfo } from '../components/organisms/HeroBanner/HeroBan
 import { RecTile } from '../components/molecules/RecTile/RecTile';
 import { useApp } from '../state/AppState';
 import { CARD_H, CARD_W, COLS, GAP, PAD_BOTTOM, PAD_TOP, ROW_H, TvGrid } from '../components/organisms/TvGrid/TvGrid';
-import { JellyfinClient, runtimeLabel } from '../lib/jellyfin';
+import { MediaClient, runtimeLabel } from '../lib/jellyfin';
 import type { JfItem } from '../lib/jellyfin';
 import { cachedLibrary, Loaded, loadMoreLibrary, prefetchPosters } from '../lib/library';
 
@@ -17,7 +17,7 @@ const QUERY: Record<LibraryKind, { title: string; types: string; maxRating?: str
   shows: { title: 'TV shows', types: 'Series' },
 };
 
-function heroFor(it: JfItem, jf: JellyfinClient, kind: LibraryKind): HeroInfo {
+function heroFor(it: JfItem, jf: MediaClient, kind: LibraryKind): HeroInfo {
   return {
     label: kind === 'movies' ? 'FILM' : 'SERIES',
     title: it.Name,

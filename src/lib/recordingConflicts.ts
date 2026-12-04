@@ -1,4 +1,4 @@
-import type { JellyfinClient, JfTimer } from './jellyfin';
+import type { MediaClient, JfTimer } from './jellyfin';
 import { norm } from './recording';
 import { GuardSetting, streamLimit } from './recordingGuard';
 
@@ -50,7 +50,7 @@ export function findConflicts(timers: JfTimer[], limit: number): Map<string, Con
 }
 
 /** The streams available for recording: the setting's limit, or Jellyfin's tuner count even when the guard is Off. */
-export async function conflictLimit(jf: JellyfinClient, setting: GuardSetting): Promise<number> {
+export async function conflictLimit(jf: MediaClient, setting: GuardSetting): Promise<number> {
   const s: GuardSetting = setting === 'Off' ? 'Auto' : setting;
   return streamLimit(s, s === 'Auto' ? await jf.tunerCount() : 0);
 }

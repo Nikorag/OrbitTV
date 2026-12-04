@@ -12,7 +12,7 @@ import { conflictLimit, conflictShort, conflictText, findConflicts } from '../li
 import { colors } from '../theme';
 import { useTitleArt } from '../lib/artwork';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
-import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
+import type { MediaClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 import { dayLabel, Group, lengthLabel, latestFirst, timeOf, when } from '../lib/recordingsView';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 import { ConfirmDialog } from '../components/organisms/ConfirmDialog/ConfirmDialog';
@@ -40,7 +40,7 @@ const itemMeta = (it: JfItem) =>
 // ---- one recording ----------------------------------------------------------
 
 /** Detail page for a single recording: play / resume / start over / delete. */
-export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: JellyfinClient; item: JfItem; show?: string; onPlay: (item: JfItem, resumeTicks: number) => void; onDeleted: (item: JfItem) => void }) {
+export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: MediaClient; item: JfItem; show?: string; onPlay: (item: JfItem, resumeTicks: number) => void; onDeleted: (item: JfItem) => void }) {
   const [confirm, setConfirm] = useState(false);
   const pos = item.UserData?.PlaybackPositionTicks ?? 0;
   const resumable = pos > 30 * TICKS;
@@ -86,7 +86,7 @@ export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: Jelly
 // ---- a show with several recordings -------------------------------------------------
 
 /** Detail page for a series: play the next unwatched recording, browse every recording, delete them all. */
-export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: JellyfinClient; group: Group; onPlay: (item: JfItem, resumeTicks: number) => void; onOpen: (item: JfItem) => void; onDeletedAll: (group: Group) => void }) {
+export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: MediaClient; group: Group; onPlay: (item: JfItem, resumeTicks: number) => void; onOpen: (item: JfItem) => void; onDeletedAll: (group: Group) => void }) {
   const [confirm, setConfirm] = useState(false);
   const scroller = useRef<any>(null);
   const stripY = useRef(0);
@@ -159,7 +159,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Jell
 type Row = { id: string; clash?: string; clashShort?: string; title: string; channel?: string; start: string; end: string; overview?: string; fromSeries: boolean; cancel: () => Promise<void> };
 
 /** Upcoming recordings grouped by day with the time up front, plus the series being recorded. */
-export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: JellyfinClient; timers: JfTimer[]; seriesTimers: JfSeriesTimer[]; onChanged: () => void }) {
+export function ScheduledPage({ jf, timers, seriesTimers, onChanged }: { jf: MediaClient; timers: JfTimer[]; seriesTimers: JfSeriesTimer[]; onChanged: () => void }) {
   const { settings } = useApp();
   const [limit, setLimit] = useState(0);
   useEffect(() => { let alive = true; conflictLimit(jf, settings.recordingGuard).then((n) => { if (alive) setLimit(n); }).catch(() => {}); return () => { alive = false; }; }, [jf, settings.recordingGuard]);

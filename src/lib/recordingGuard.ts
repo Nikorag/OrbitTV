@@ -1,4 +1,4 @@
-import type { JellyfinClient, JfTimer } from './jellyfin';
+import type { MediaClient, JfTimer } from './jellyfin';
 import type { LiveChannel } from './m3u';
 import { norm, normNoHd } from './recording';
 
@@ -39,7 +39,7 @@ export function guardCheck(timers: JfTimer[], ch: LiveChannel, limit: number): G
 }
 
 /** Ask Jellyfin what is recording and check `ch`. Fails open: if the server can't be reached, don't get in the way. */
-export async function checkRecordingGuard(jf: JellyfinClient | null | undefined, setting: GuardSetting, ch: LiveChannel): Promise<GuardResult> {
+export async function checkRecordingGuard(jf: MediaClient | null | undefined, setting: GuardSetting, ch: LiveChannel): Promise<GuardResult> {
   if (!jf || setting === 'Off') return { block: false };
   try {
     const timers = await jf.timers();

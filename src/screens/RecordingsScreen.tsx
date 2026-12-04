@@ -10,7 +10,7 @@ import { Empty } from '../components/molecules/Empty/Empty';
 import { useApp } from '../state/AppState';
 import { prefetchPosters } from '../lib/library';
 import { runtimeLabel, TICKS } from '../lib/jellyfin';
-import type { JellyfinClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
+import type { MediaClient, JfItem, JfSeriesTimer, JfTimer } from '../lib/jellyfin';
 
 const TILE_W = 282; // landscape tiles, three to a row
 const TILE_H = 158;
@@ -47,7 +47,7 @@ function showOf(it: JfItem, timerNames: Map<string, string>): string | null {
 /** Control-room artwork for the Scheduled tile. */
 const SCHEDULED_ART = require('../../assets/scheduled.jpg');
 
-function heroForItem(it: JfItem, jf: JellyfinClient, show?: string): HeroInfo {
+function heroForItem(it: JfItem, jf: MediaClient, show?: string): HeroInfo {
   const p = it.UserData?.PlaybackPositionTicks ?? 0;
   const title = show ?? it.Name;
   const ep = show ? it.EpisodeTitle ?? (it.Name !== show ? it.Name : undefined) : it.EpisodeTitle;
@@ -65,7 +65,7 @@ function heroForItem(it: JfItem, jf: JellyfinClient, show?: string): HeroInfo {
   };
 }
 
-function heroForGroup(g: Group, jf: JellyfinClient): HeroInfo {
+function heroForGroup(g: Group, jf: MediaClient): HeroInfo {
   const latest = [...g.items].sort(latestFirst)[0];
   if (!g.series) return heroForItem(latest, jf);
   const h = heroForItem(latest, jf, g.title);
