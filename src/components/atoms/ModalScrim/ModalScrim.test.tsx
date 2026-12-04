@@ -8,8 +8,8 @@ describe('ModalScrim', () => {
     expect(screen.getByText('hello')).toBeInTheDocument();
     expect(container.querySelector('[data-modal]')).not.toBeNull();
   });
-  it('covers the 1280x720 stage', () => {
+  it('fills whatever it is placed in (the TV stage or the phone screen)', () => {
     const { container } = render(<ModalScrim />);
-    expect(container.querySelector('[data-modal]')).toHaveStyle({ width: '1280px', height: '720px' });
+    expect(container.querySelector('[data-modal]')).toHaveStyle({ position: 'absolute', left: '0px', top: '0px', right: '0px', bottom: '0px' });
   });
 });

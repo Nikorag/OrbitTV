@@ -32,6 +32,15 @@
         }
       ]
     ],
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Orbit TV",
+      "shortName": "Orbit",
+      "backgroundColor": "#0a2bb8",
+      "themeColor": "#0c3ad8",
+      "favicon": "./public/icon-192.png"
+    }
   }
 }

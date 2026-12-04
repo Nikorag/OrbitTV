@@ -30,3 +30,19 @@ describe('lengthLabel', () => {
     expect(lengthLabel(t(21, 0), t(20, 0))).toBe('');
   });
 });
+
+describe('groupRecordings', () => {
+  const { groupRecordings } = require('../recordingsView');
+  it('groups episodes by show and keeps each film on its own, sorted by title', () => {
+    const items = [
+      { Id: '1', Name: 'Taskmaster', SeriesName: 'Taskmaster', IsSeries: true },
+      { Id: '2', Name: 'Taskmaster', SeriesName: 'Taskmaster', IsSeries: true },
+      { Id: '3', Name: 'Heat', IsMovie: true },
+    ];
+    const groups = groupRecordings(items, []);
+    expect(groups.map((g: { title: string }) => g.title)).toEqual(['Heat', 'Taskmaster']);
+    expect(groups[1].items).toHaveLength(2);
+    expect(groups[1].series).toBe(true);
+    expect(groups[0].series).toBe(false);
+  });
+});

@@ -1,3 +1,4 @@
+import { proxied } from './proxy';
 import { APP_VERSION } from './version';
 import { JfError, normalizeUrl, TICKS } from './jellyfin';
 import type { JfItem, JfLiveChannel, JfProgram, JfSeriesTimer, JfSession, JfTimer, JfView, MediaClient } from './jellyfin';
@@ -55,6 +56,8 @@ export class PlexClient implements MediaClient {
   readonly kind = 'plex' as const;
   /** Where each video's file is on the server, filled in as items are read. */
   private parts = new Map<string, string>();
+  /** Server address for URLs the browser loads directly (images, video); goes through the proxy on an https page. */
+  private get root() { return proxied(this.s.baseUrl); }
   private sections: Promise<{ key: string; title: string; type: string }[]> | null = null;
   constructor(public s: JfSession) {}
 
@@ -204,7 +207,7 @@ export class PlexClient implements MediaClient {
 
   // ---- images -----------------------------------------------------------
   private img(path: string | undefined, w: number, h: number) {
-    return path ? `${this.s.baseUrl}/photo/:/transcode?width=${w}&height=${h}&minSize=1&upscale=0&url=${encodeURIComponent(path)}&X-Plex-Token=${this.s.token}` : undefined;
+    return path ? `${this.root}/photo/:/transcode?width=${w}&height=${h}&minSize=1&upscale=0&url=${encodeURIComponent(path)}&X-Plex-Token=${this.s.token}` : undefined;
   }
   poster(it: JfItem, width = 400) { return this.img(it.ImageTags?.Primary, width, Math.round(width * 1.5)); }
   landscape(it: JfItem, width = 640) {
@@ -217,7 +220,7 @@ export class PlexClient implements MediaClient {
   /** The original file. Needs the file's location, learned when the item was read; otherwise falls back to a transcode. */
   directUrl(id: string): string {
     const part = this.parts.get(id);
-    return part ? `${this.s.baseUrl}${part}?download=0&X-Plex-Token=${this.s.token}` : this.hlsUrl(id, id, 20000000);
+    return part ? `${this.root}${part}?download=0&X-Plex-Token=${this.s.token}` : this.hlsUrl(id, id, 20000000);
   }
 
   hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null } = {}): string {
@@ -236,7 +239,7 @@ export class PlexClient implements MediaClient {
     if (tracks.audio !== undefined) q.push(`audioStreamID=${tracks.audio}`);
     if (tracks.subtitle != null) q.push(`subtitleStreamID=${tracks.subtitle}`, 'subtitles=burn');
     else if (tracks.subtitle === null) q.push('subtitleStreamID=0');
-    return `${this.s.baseUrl}/video/:/transcode/universal/start.m3u8?${q.join('&')}`;
+    return `${this.root}/video/:/transcode/universal/start.m3u8?${q.join('&')}`;
   }
 
   private timeline(id: string, state: 'playing' | 'paused' | 'stopped', posTicks: number) {

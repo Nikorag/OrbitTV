@@ -1,3 +1,4 @@
+import { proxied } from './proxy';
 /**
  * Radarr and Sonarr "coming soon": upcoming films and episodes from their calendars, normalised into one shape
  * the Home carousel, the Jellyfin series page and the Coming soon detail page all share.
@@ -37,7 +38,7 @@ type Img = { coverType?: string; url?: string; remoteUrl?: string };
 
 export const baseOf = (url: string) => {
   const u = url.trim().replace(/\/+$/, '');
-  return /^https?:\/\//i.test(u) ? u : `http://${u}`;
+  return proxied(/^https?:\/\//i.test(u) ? u : `http://${u}`);
 };
 
 /** A picture's address: the public (TMDB/TVDB) one when there is one, else the server's own with the API key. */

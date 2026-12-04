@@ -1,0 +1,50 @@
+# Which hosts /proxy may reach. Home-network addresses by default (10.x, 192.168.x, 172.16-31.x, single-word
+# names such as "nas" and *.local / *.lan). Extra hosts: set ORBIT_PROXY_ALLOW to a regex, e.g. 'iptv\.example\.com(:[0-9]+)?'
+# or '.*' for anything. Set ORBIT_PROXY=0 to disable the route entirely.
+map $request_uri $orbit_host {
+  default "";
+  "~^/proxy/https?/(?<h>[^/?]+)" $h;
+}
+map $request_uri $orbit_target {
+  default "";
+  "~^/proxy/(?<ps>https?)/(?<ph>[^/?]+)(?<pr>[/?].*)?$" "$ps://$ph$pr";
+}
+map $orbit_host $orbit_allowed {
+  default 0;
+  "~*^(10\.[0-9.]+|192\.168\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|[a-z0-9-]+|[a-z0-9.-]+\.(local|lan))(:[0-9]+)?$" ${ORBIT_PROXY};
+  "~*^(${ORBIT_PROXY_ALLOW})$" ${ORBIT_PROXY};
+}
+
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  index index.html;
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+  # The page and service worker must always be revalidated; hashed build files can be cached forever.
+  location = /index.html { add_header Cache-Control "no-cache"; }
+  location = /sw.js { add_header Cache-Control "no-cache"; }
+  location = /manifest.webmanifest { default_type application/manifest+json; add_header Cache-Control "no-cache"; }
+  location /_expo/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+
+  # Reaches http:// servers from this https page. The app rewrites http addresses to /proxy/http/<host:port>/<path>.
+  location /proxy/ {
+    if ($orbit_allowed = 0) { return 403 "Host not allowed by Orbit's proxy (see ORBIT_PROXY_ALLOW)\n"; }
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=30s;
+    proxy_pass $orbit_target;
+    proxy_http_version 1.1;
+    proxy_set_header Host $orbit_host;
+    proxy_set_header Origin "";
+    proxy_set_header Referer "";
+    proxy_set_header Connection "";
+    proxy_redirect ~^(https?)://([^/]+)(.*)$ /proxy/$1/$2$3;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 1h;
+    client_max_body_size 20m;
+    add_header Cache-Control "no-store";
+  }
+
+  location / { try_files $uri $uri/ /index.html; }
+}
