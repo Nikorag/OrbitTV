@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
-import type { JfSession } from './jellyfin';
+import type { JfSession, MediaServerKind } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
 import { packChannels, unpackChannels } from './channelStore';
 import type { TrackPref } from './tracks';
 
 export type Settings = {
+  /** Which media server the address below is: Jellyfin, Emby or Plex. */
+  serverKind: MediaServerKind;
   jfUrl: string;
   jfUser: string;
   m3uUrl: string;
@@ -46,6 +48,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  serverKind: 'jellyfin',
   jfUrl: '',
   jfUser: '',
   m3uUrl: '',

@@ -5,7 +5,7 @@
 <h1 align="center">Orbit</h1>
 
 <p align="center">
-  <b>A Sky Q-style home screen for Fire TV and Android TV that puts your Jellyfin library, your recordings and live IPTV in one remote-friendly app.</b><br />
+  <b>A Sky Q-style home screen for Fire TV and Android TV that puts your Jellyfin, Emby or Plex library, your recordings and live IPTV in one remote-friendly app.</b><br />
   Live guide, recording from the guide, a rotating "what's on" hero, and everything reachable with a D-pad.
 </p>
 
@@ -24,15 +24,15 @@
 
 ## What it does
 
-Orbit is a TV app for people who already run their own media: a [Jellyfin](https://jellyfin.org) server for films, shows and recordings, and an IPTV provider that gives you an M3U playlist and an XMLTV guide. It stitches them into one interface in the style of a Sky Q box:
+Orbit is a TV app for people who already run their own media: a [Jellyfin](https://jellyfin.org), [Emby](https://emby.media) or [Plex](https://plex.tv) server for films and shows (and, with Jellyfin or Emby, recordings), and an IPTV provider that gives you an M3U playlist and an XMLTV guide. It stitches them into one interface in the style of a Sky Q box:
 
 1. **A live TV guide you can drive with a remote.** Up and Down change channel, Left and Right move through time, and the picture keeps playing in a preview window while you browse.
 2. **A proper channel overlay.** Press Select while watching to see the channel, what's on now and what's next. Up and Down flick through channels, Left and Right browse the schedule.
-3. **Recording from the guide.** Pick any future programme and record it, or record the whole series. Orbit schedules it on your Jellyfin server and marks it in the guide with a red dot (two for a series).
-4. **Your Jellyfin library.** Movies, TV shows with season tabs, resume points, and your recordings grouped by show.
+3. **Recording from the guide.** Pick any future programme and record it, or record the whole series. Orbit schedules it on your Jellyfin or Emby server and marks it in the guide with a red dot (two for a series).
+4. **Your library.** Movies, TV shows with season tabs, resume points, and your recordings grouped by show.
 5. **A home screen that tells you what to watch.** A hero banner rotates every 10 seconds through random titles from your library and programmes that are on right now, and "Today's top picks" ranks what's on using your favourites and what has just started.
 
-It runs entirely on your own hardware: Orbit talks to your Jellyfin server and your playlist URLs directly. There is no Orbit server and no account.
+It runs entirely on your own hardware: Orbit talks to your media server and your playlist URLs directly. There is no Orbit server and no account.
 
 ## Screenshots
 
@@ -68,18 +68,19 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Sky-style guide.** Up and Down change channel, Left and Right move through time, long-press OK for options. The side menu turns into the channel filters (All plus each playlist group), and Back steps out: grid, then filters, then main menu.
 - **Live preview with sound.** Watching something and press Back: the picture shrinks into the top-left preview and keeps playing. It is the same video element as full screen, so it never opens a second stream. Back again returns to full screen.
 - **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
-- **Record from the guide.** Single recordings and series recordings are created on Jellyfin (Live TV must be set up there). Recorded and scheduled programmes carry a red dot, series two.
-- **Recordings screen.** Everything Jellyfin recorded, grouped by show, with a tile for scheduled recordings.
-- **Jellyfin library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, play, pause and seek with a progress bar, audio and subtitle track selection (remembered per series), and mark as watched or unwatched.
+- **Record from the guide.** Single recordings and series recordings are created on Jellyfin or Emby (Live TV must be set up there; not available with Plex). Recorded and scheduled programmes carry a red dot, series two.
+- **Recordings screen.** Everything Jellyfin or Emby recorded, grouped by show, with a tile for scheduled recordings.
+- **Media server: Jellyfin, Emby or Plex.** Choose which in Sources > Media server. Jellyfin and Emby give you everything (library, recordings, Live TV scheduling). Plex gives you the library: movies and shows, Continue watching, search, track selection and watched state, but no recording or Live TV scheduling. Plex signs in with the server address and an X-Plex-Token.
+- **Library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, play, pause and seek with a progress bar, audio and subtitle track selection (remembered per series), and mark as watched or unwatched.
 - **Coming soon (Radarr and Sonarr).** Optional. Upcoming films and episodes show in a *Coming soon* row on Home, with the release date on each tile. Opening one shows its details page with Play greyed out and when it will be available. For a series you already have, the page gains an *Available now | Coming soon* switch above the season tabs, so you can browse its upcoming episodes by season.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
 - **Requests (Seerr).** Optional. Add your Seerr, Jellyseerr or Overseerr address and API key in Sources > Coming soon. Search then shows a *Not in your library* section with a request dialog (films, or tick the seasons of a show you want; seasons already requested or available are skipped), and Home gets a *Your requests* row with their status. Requests are made as the account the API key belongs to.
 - **Recording about to start.** While you watch live TV (full screen or in the preview) and a recording on another channel is due to start within two minutes (or already has) and would need your stream, a notice offers *Switch to that channel*, *Cancel this recording* or *Stop watching*. Back or *Keep watching* dismisses it for that recording. It follows the Recording guard setting.
-- **Recording clashes.** Scheduling a recording that overlaps others (more channels than you have streams, padding included) warns you straight away with *Keep both* or *Cancel this recording*, and the Scheduled page flags clashing recordings. The limit is the Recording guard setting, or Jellyfin's tuner count.
-- **Next up.** A Home row with the next unwatched episode of each show you're following (Jellyfin's Next Up), under Continue watching.
-- **Home hero.** Random Jellyfin titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
+- **Recording clashes.** Scheduling a recording that overlaps others (more channels than you have streams, padding included) warns you straight away with *Keep both* or *Cancel this recording*, and the Scheduled page flags clashing recordings. The limit is the Recording guard setting, or the server's tuner count (Jellyfin or Emby).
+- **Next up.** A Home row with the next unwatched episode of each show you're following (Next Up on Jellyfin and Emby, On Deck on Plex), under Continue watching.
+- **Home hero.** Random library titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
-- **Search.** A letter strip down the side; searches your Jellyfin movies and shows and your live channels.
+- **Search.** A letter strip down the side; searches your movies and shows and your live channels.
 - **Resume last channel.** Optionally start the last channel you watched in the preview window when the app opens.
 - **Favourites.** Mark channels from the guide and get a favourites-only guide.
 - **Fast on small hardware.** Tuned for a Fire TV Stick with under 2 GB of RAM: a 12 MB XMLTV guide parses in about two seconds, guides and libraries are cached, and poster prefetching is limited.
@@ -88,10 +89,10 @@ Screenshots are from a Fire TV Stick 4K Max.
 ## Requirements
 
 - A **Fire TV or Android TV** device (Fire TV Stick 4K Max tested). ARM 32 and 64-bit builds are produced.
-- A **Jellyfin server** (for movies, shows and recordings). Optional if you only want live TV.
+- A **Jellyfin, Emby or Plex server** (for movies and shows; recordings need Jellyfin or Emby). Optional if you only want live TV.
 - Optional: **Radarr** and/or **Sonarr** (v3 or later) for the Coming soon row.
-- An **IPTV playlist** (M3U) and ideally an **XMLTV guide**. Optional if you only want Jellyfin.
-- For **recording**: Jellyfin Live TV configured with the same playlist and guide, so channel names match.
+- An **IPTV playlist** (M3U) and ideally an **XMLTV guide**. Optional if you only want your media server.
+- For **recording**: Jellyfin or Emby Live TV configured with the same playlist and guide, so channel names match.
 - To build it yourself: Node.js 22+, JDK 17 and the Android SDK.
 
 ## Recommended: use Dispatcharr alongside Orbit
@@ -129,7 +130,9 @@ EXPO_TV=1 ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64
 
 Open **Sources** at the bottom of the menu.
 
-1. **Jellyfin:** enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.
+1. **Media server:** choose **Jellyfin**, **Emby** or **Plex** on the *Media server* row (Jellyfin is the default).
+   - *Jellyfin / Emby:* enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.
+   - *Plex:* enter the server address (for example `http://192.168.1.10:32400`), optionally a name, then your **Plex token** (your `X-Plex-Token`: in Plex Web open any item, then ⋯, *Get Info*, *View XML*, and copy `X-Plex-Token` from the address). The token is stored on the device. Plex gives you the library only: no recording or Live TV scheduling.
 2. **IPTV playlist:** for an Xtream Codes provider enter the server, username and password (Orbit builds the playlist and guide URLs); otherwise enter the M3U URL and, if you have one, the XMLTV guide URL. Orbit downloads and caches both; choose how often to refresh.
 3. Optional: a free **TMDB API key** for better programme artwork.
 
@@ -178,7 +181,7 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | OK on a future programme | Recording options |
 | Back | Hide the overlay, then back to the menu with the picture in the preview |
 
-### Watching Jellyfin
+### Watching your library
 
 | Button | Does |
 |---|---|
@@ -208,7 +211,7 @@ Everything is under **Sources**.
 
 | Section | Setting | Default | |
 |---|---|---|---|
-| Jellyfin | Server address, username, password | | Sign in; shows connection status |
+| Media server | Server type (Jellyfin, Emby or Plex), server address, username (or name), password (or Plex token) | Jellyfin | Sign in; shows connection status |
 | IPTV playlist | Provider type (M3U or Xtream), then Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
 | | TMDB API key | none | Optional; TVMaze is used without it |
 | | Refresh playlist | Daily | Manual, Daily or Weekly. **Refresh now** forces it |
@@ -217,13 +220,13 @@ Everything is under **Sources**.
 | | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
 | Coming soon | Radarr address and API key | | Upcoming films from Radarr's calendar (digital or disc release, else cinema date) |
 | | Sonarr address and API key | | Upcoming episodes from Sonarr's calendar. **Check connections** tests both |
-| Playback | Prefer direct play | On | Play the original file when the device can; falls back to Jellyfin transcoding |
+| Playback | Prefer direct play | On | Play the original file when the device can; falls back to server transcoding |
 | | Autoplay next episode | On | In the last 30 seconds of a series episode an *Up next* card appears; it starts the next episode after 10 seconds unless you cancel |
-| | Recording guard | Auto | Before tuning a channel that would take a stream from a recording in progress, asks first (*Watch anyway* or *Cancel*). Watching the channel that is being recorded is always allowed. Auto uses Jellyfin's tuner count (needs an admin account to read it) or 1; or pick 1-4 streams, or Off |
-| | Offer to watch from start | On | When you tune to a programme that is also in your Jellyfin library (matched by series name plus season and episode, or episode title; films by exact title) or being recorded, a card offers to play it from the beginning and dismisses itself after 5 seconds. Needs `<sub-title>` or `<episode-num>` in your guide for series |
+| | Recording guard | Auto | Before tuning a channel that would take a stream from a recording in progress, asks first (*Watch anyway* or *Cancel*). Watching the channel that is being recorded is always allowed. Auto uses the server's tuner count (needs an admin account to read it) or 1; or pick 1-4 streams, or Off |
+| | Offer to watch from start | On | When you tune to a programme that is also in your library (matched by series name plus season and episode, or episode title; films by exact title) or being recorded, a card offers to play it from the beginning and dismisses itself after 5 seconds. Needs `<sub-title>` or `<episode-num>` in your guide for series |
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
-| | Home hero | Mixed | Mixed, Jellyfin or On Now |
+| | Home hero | Mixed | Mixed, Jellyfin or On Now ("Jellyfin" means your library, whichever server you use) |
 | About | Version | | |
 
 ## How "Today's top picks" decides
@@ -252,7 +255,7 @@ Ties go to the lower channel number, repeated titles collapse to one, and the to
 
 ## Privacy
 
-Orbit only talks to the servers you configure (Jellyfin and your playlist and guide URLs) plus TMDB and TVMaze for artwork lookups. Programme titles are sent to those two services to find pictures; nothing else is. Settings and the Jellyfin access token are stored on the device. The app allows plain-HTTP connections because home servers usually don't have certificates.
+Orbit only talks to the servers you configure (your media server and your playlist and guide URLs) plus TMDB and TVMaze for artwork lookups. Programme titles are sent to those two services to find pictures; nothing else is. Settings and the media server's access token (or Plex token) are stored on the device. The app allows plain-HTTP connections because home servers usually don't have certificates.
 
 ## Troubleshooting
 
@@ -260,7 +263,7 @@ Orbit only talks to the servers you configure (Jellyfin and your playlist and gu
 |---|---|
 | Live channel won't play | Check the stream URL plays in VLC; some providers limit simultaneous connections |
 | Guide is empty | Add the XMLTV URL in Sources and press **Refresh now**; channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
-| "Jellyfin doesn't have a channel called..." when recording | Set up Live TV in Jellyfin with the same playlist and guide so names match |
+| "Jellyfin doesn't have a channel called..." when recording | Set up Live TV in Jellyfin or Emby with the same playlist and guide so names match |
 | Tile or icon looks wrong on Fire TV | Uninstall and reinstall the APK, then restart the stick |
 | Remote does nothing during video | Update to the latest release; older builds had no focus target on the player |
 | Need logs | `adb logcat -s ReactNativeJS` |
@@ -279,7 +282,7 @@ npx expo start --web  # the app in a browser; keyboard stands in for the remote
 | `src/App.tsx` | Shell: stage scaling, navigation, focus hand-off, Back handling |
 | `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Sources |
 | `src/components/` | Shared UI organised as Atomic Design (`atoms/`, `molecules/`, `organisms/`), each with Storybook stories and tests; see [CONTRIBUTING](CONTRIBUTING.md#ui-guidelines-atomic-design) |
-| `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin client, artwork lookup, picks scoring, storage, blurhash |
+| `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin/Emby and Plex clients, artwork lookup, picks scoring, storage, blurhash |
 | `src/state/` | App-wide state |
 | `android/` | The Android TV project, committed because it carries TV-specific changes |
 | `docs/assets/` | Logo and screenshots |
@@ -316,7 +319,7 @@ Checks are in place to keep quality up and to catch regressions and security fla
 - New logic is kept in UI-free modules with unit tests, so behaviour is pinned down and regressions show up as failing tests.
 - Changes are exercised in the browser preview and on a real Fire TV before release, because focus and remote handling can't be proven by unit tests alone.
 - A [**Security** workflow](.github/workflows/security.yml) runs on every pull request, on `main` and weekly: `npm audit` on runtime dependencies (high and critical fail the build), dependency review of anything a PR adds, and a secret scan. GitHub's CodeQL code scanning (default setup, JavaScript/TypeScript and Actions) analyses the code alongside it, and Dependabot proposes dependency and Actions updates.
-- Credentials are handled conservatively: Jellyfin passwords are never stored (only the access token), and the app talks only to the servers you configure (see [Privacy](#privacy)).
+- Credentials are handled conservatively: Media server passwords are never stored (only the access token), and the app talks only to the servers you configure (see [Privacy](#privacy)).
 
 None of this makes the software flawless. Orbit is a personal tool I built for my own household and have made public in case it's useful to others. It is provided as is, so if you find a bug or a security problem, please [open an issue](https://github.com/Nikorag/OrbitTV/issues/new/choose).
 

@@ -1,4 +1,4 @@
-import type { JellyfinClient, JfItem } from './jellyfin';
+import type { MediaClient, JfItem } from './jellyfin';
 import type { LiveChannel } from './m3u';
 import { norm } from './recording';
 import type { EpgProgramme } from './xmltv';
@@ -44,7 +44,7 @@ const cache = new Map<string, Promise<JfItem | null>>();
  * a film is matched on its exact title. Ambiguous or partial matches return null, because a wrong
  * "watch from start" is worse than none.
  */
-export function findLibraryItem(jf: JellyfinClient, p: EpgProgramme): Promise<JfItem | null> {
+export function findLibraryItem(jf: MediaClient, p: EpgProgramme): Promise<JfItem | null> {
   const key = `${norm(p.title)}|${norm(p.subTitle ?? '')}|${p.season ?? ''}|${p.episode ?? ''}`;
   let r = cache.get(key);
   if (!r) {
@@ -80,7 +80,7 @@ export const wasOffered = (ch: LiveChannel, p: EpgProgramme) => offered.has(offe
 export const markOffered = (ch: LiveChannel, p: EpgProgramme) => { offered.add(offerKey(ch, p)); };
 
 /** Resolve what to offer for the programme on now: a library item first, then a recording. */
-export async function findFromStart(jf: JellyfinClient, ch: LiveChannel, p: EpgProgramme): Promise<JfItem | null> {
+export async function findFromStart(jf: MediaClient, ch: LiveChannel, p: EpgProgramme): Promise<JfItem | null> {
   const lib = await findLibraryItem(jf, p);
   if (lib) return lib;
   try { return findRecording(await jf.recordings(), ch, p) ?? null; } catch { return null; }

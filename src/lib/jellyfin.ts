@@ -1,7 +1,10 @@
 import { APP_VERSION } from './version';
 import type { JfStream } from './tracks';
 
-export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string };
+/** Which kind of media server a session is for. Emby shares Jellyfin's API (with an /emby prefix); Plex has its own (see plex.ts). */
+export type MediaServerKind = 'jellyfin' | 'emby' | 'plex';
+
+export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string; kind?: MediaServerKind };
 
 export type JfItem = {
   Id: string;
@@ -53,23 +56,26 @@ export function normalizeUrl(input: string): string {
   return u;
 }
 
-function authHeader(deviceId: string, token?: string) {
+export function authHeader(deviceId: string, token?: string) {
   const parts = [`Client="${CLIENT}"`, `Device="Android TV"`, `DeviceId="${deviceId}"`, `Version="${VERSION}"`];
   if (token) parts.push(`Token="${token}"`);
   return `MediaBrowser ${parts.join(', ')}`;
 }
 
-async function request<T>(baseUrl: string, path: string, deviceId: string, token: string | undefined, init?: RequestInit): Promise<T> {
+const apiPrefix = (kind?: MediaServerKind) => (kind === 'emby' ? '/emby' : '');
+
+async function request<T>(baseUrl: string, path: string, deviceId: string, token: string | undefined, init?: RequestInit, kind?: MediaServerKind): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20000);
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const emby = kind === 'emby';
+    const res = await fetch(`${baseUrl}${apiPrefix(kind)}${path}`, {
       ...init,
       signal: ctl.signal,
       headers: {
         Accept: 'application/json',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-        Authorization: authHeader(deviceId, token),
+        ...(emby ? { 'X-Emby-Authorization': authHeader(deviceId, token), ...(token ? { 'X-Emby-Token': token } : {}) } : { Authorization: authHeader(deviceId, token) }),
         ...(init?.headers ?? {}),
       },
     });
@@ -92,35 +98,38 @@ export class JfError extends Error {
   }
 }
 
-export async function signIn(baseUrl: string, username: string, password: string, deviceId: string): Promise<JfSession> {
+export async function signIn(baseUrl: string, username: string, password: string, deviceId: string, kind: 'jellyfin' | 'emby' = 'jellyfin'): Promise<JfSession> {
   const base = normalizeUrl(baseUrl);
   try {
     const r = await request<{ AccessToken: string; User: { Id: string; Name: string } }>(
       base, '/Users/AuthenticateByName', deviceId, undefined,
-      { method: 'POST', body: JSON.stringify({ Username: username, Pw: password }) },
+      { method: 'POST', body: JSON.stringify({ Username: username, Pw: password }) }, kind,
     );
-    return { baseUrl: base, token: r.AccessToken, userId: r.User.Id, userName: r.User.Name, deviceId };
+    return { baseUrl: base, token: r.AccessToken, userId: r.User.Id, userName: r.User.Name, deviceId, kind };
   } catch (e) {
     if (e instanceof JfError && e.status === 401) throw new JfError('Wrong username or password', 401);
     throw e;
   }
 }
 
-export class JellyfinClient {
+export class JellyfinClient implements MediaClient {
   constructor(public s: JfSession) {}
+  get kind(): MediaServerKind { return this.s.kind ?? 'jellyfin'; }
+  /** Base for URLs the player and image views fetch directly (Emby serves its API under /emby). */
+  private get base() { return `${this.s.baseUrl}${apiPrefix(this.s.kind)}`; }
 
   private get<T>(path: string) {
-    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token);
+    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token, undefined, this.s.kind);
   }
   private postJson<T>(path: string, body: unknown) {
-    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) });
+    return request<T>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) }, this.s.kind);
   }
   private post(path: string, body: unknown) {
-    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) });
+    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'POST', body: JSON.stringify(body) }, this.s.kind);
   }
 
   private del(path: string) {
-    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'DELETE' });
+    return request<void>(this.s.baseUrl, path, this.s.deviceId, this.s.token, { method: 'DELETE' }, this.s.kind);
   }
 
   // ---- watched state ----------------------------------------------------
@@ -164,7 +173,8 @@ export class JellyfinClient {
   async recordSeries(programId: string): Promise<void> {
     // Jellyfin has no /LiveTv/SeriesTimers/Defaults (that path is read as a series-timer id and 404s):
     // the one defaults endpoint is /LiveTv/Timers/Defaults, which returns a series-timer template.
-    const d = await this.get<Record<string, unknown>>(`/LiveTv/Timers/Defaults?programId=${programId}`);
+    const defaults = this.s.kind === 'emby' ? '/LiveTv/SeriesTimers/Defaults' : '/LiveTv/Timers/Defaults';
+    const d = await this.get<Record<string, unknown>>(`${defaults}?programId=${programId}`);
     await this.post('/LiveTv/SeriesTimers', d);
   }
 
@@ -291,12 +301,12 @@ export class JellyfinClient {
 
   poster(it: JfItem, width = 400): string | undefined {
     const tag = it.ImageTags?.Primary;
-    return tag ? `${this.s.baseUrl}/Items/${it.Id}/Images/Primary?maxWidth=${width}&tag=${tag}` : undefined;
+    return tag ? `${this.base}/Items/${it.Id}/Images/Primary?maxWidth=${width}&tag=${tag}` : undefined;
   }
 
   /** 16:9 art: Thumb/Backdrop, falling back to the parent's backdrop (episodes) or the poster. */
   landscape(it: JfItem, width = 640): string | undefined {
-    const b = this.s.baseUrl;
+    const b = this.base;
     if (it.ImageTags?.Thumb) return `${b}/Items/${it.Id}/Images/Thumb?maxWidth=${width}&tag=${it.ImageTags.Thumb}`;
     if (it.BackdropImageTags?.[0]) return `${b}/Items/${it.Id}/Images/Backdrop?maxWidth=${width}&tag=${it.BackdropImageTags[0]}`;
     if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.[0])
@@ -305,7 +315,7 @@ export class JellyfinClient {
   }
 
   backdrop(it: JfItem, width = 1280): string | undefined {
-    const b = this.s.baseUrl;
+    const b = this.base;
     if (it.BackdropImageTags?.[0]) return `${b}/Items/${it.Id}/Images/Backdrop?maxWidth=${width}&tag=${it.BackdropImageTags[0]}`;
     if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.[0])
       return `${b}/Items/${it.ParentBackdropItemId}/Images/Backdrop?maxWidth=${width}&tag=${it.ParentBackdropImageTags[0]}`;
@@ -316,7 +326,7 @@ export class JellyfinClient {
 
   /** Original file, no transcoding. Fails on codecs the device can't decode. */
   directUrl(id: string): string {
-    return `${this.s.baseUrl}/Videos/${id}/stream?static=true&MediaSourceId=${id}&DeviceId=${this.s.deviceId}&api_key=${this.s.token}`;
+    return `${this.base}/Videos/${id}/stream?static=true&MediaSourceId=${id}&DeviceId=${this.s.deviceId}&api_key=${this.s.token}`;
   }
 
   /** HLS with server-side transcoding as needed. `maxBitrate` in bits per second. */
@@ -338,7 +348,7 @@ export class JellyfinClient {
     // Burn the chosen subtitles into the picture: works for every format (including image-based PGS).
     if (tracks.subtitle != null) q.push(`SubtitleStreamIndex=${tracks.subtitle}`, `SubtitleMethod=Encode`);
     else if (tracks.subtitle === null) q.push(`SubtitleStreamIndex=-1`);
-    return `${this.s.baseUrl}/Videos/${id}/master.m3u8?${q.join('&')}`;
+    return `${this.base}/Videos/${id}/master.m3u8?${q.join('&')}`;
   }
 
   reportStart(id: string, sessionId: string, posTicks: number) {
@@ -350,6 +360,42 @@ export class JellyfinClient {
   reportStopped(id: string, sessionId: string, posTicks: number) {
     return this.post('/Sessions/Playing/Stopped', { ItemId: id, MediaSourceId: id, PlaySessionId: sessionId, PositionTicks: posTicks }).catch(() => {});
   }
+}
+
+/** What the app needs from a media server. Jellyfin and Emby implement it in this file, Plex in plex.ts. */
+export interface MediaClient {
+  readonly kind: MediaServerKind;
+  setPlayed(id: string, played: boolean): Promise<void>;
+  clearProgress(id: string): Promise<void>;
+  liveChannels(): Promise<JfLiveChannel[]>;
+  livePrograms(channelId: string, fromMs: number, toMs: number): Promise<JfProgram[]>;
+  recordProgram(programId: string): Promise<void>;
+  recordSeries(programId: string): Promise<void>;
+  timers(): Promise<JfTimer[]>;
+  seriesTimers(): Promise<JfSeriesTimer[]>;
+  tunerCount(): Promise<number>;
+  cancelTimer(id: string): Promise<void>;
+  cancelSeriesTimer(id: string): Promise<void>;
+  deleteRecording(id: string): Promise<void>;
+  recordings(): Promise<JfItem[]>;
+  views(): Promise<JfView[]>;
+  nextUp(limit?: number): Promise<JfItem[]>;
+  resume(limit?: number): Promise<JfItem[]>;
+  latest(types: string, limit?: number): Promise<JfItem[]>;
+  libraryPage(opts: { types: string; maxRating?: string; startIndex?: number; limit?: number; sortBy?: string }): Promise<{ items: JfItem[]; total: number }>;
+  library(opts: { types: string; maxRating?: string; limit?: number }): Promise<JfItem[]>;
+  search(term: string, limit?: number): Promise<JfItem[]>;
+  item(id: string): Promise<JfItem>;
+  mediaStreams(id: string): Promise<JfStream[]>;
+  episodes(seriesId: string): Promise<JfItem[]>;
+  poster(it: JfItem, width?: number): string | undefined;
+  landscape(it: JfItem, width?: number): string | undefined;
+  backdrop(it: JfItem, width?: number): string | undefined;
+  directUrl(id: string): string;
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe?: boolean, tracks?: { audio?: number; subtitle?: number | null }): string;
+  reportStart(id: string, sessionId: string, posTicks: number): Promise<void>;
+  reportProgress(id: string, sessionId: string, posTicks: number, paused: boolean): Promise<void>;
+  reportStopped(id: string, sessionId: string, posTicks: number): Promise<void>;
 }
 
 export function runtimeLabel(ticks?: number): string {

@@ -7,12 +7,13 @@ import { EditModal } from '../components/organisms/EditModal/EditModal';
 import { colors } from '../theme';
 import { APP_VERSION } from '../lib/version';
 import { useApp } from '../state/AppState';
+import { DEFAULT_PORT, SERVER_KINDS, SERVER_NAMES } from '../lib/mediaServer';
 import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
 import { checkSeerr, seerrReady } from '../lib/seerr';
 
 export const SECTIONS = [
-  { key: 'jellyfin', label: 'Jellyfin' },
+  { key: 'jellyfin', label: 'Media server' },
   { key: 'iptv', label: 'IPTV playlist' },
   { key: 'upcoming', label: 'Coming soon' },
   { key: 'playback', label: 'Playback' },
@@ -63,16 +64,24 @@ export function SourcesScreen({ section }: { section: string }) {
 
   const rows: Row[] = useMemo(() => {
     const jfConnected = app.jfStatus.kind === 'ok' && !!app.jf;
+    const kind = settings.serverKind;
+    const name = SERVER_NAMES[kind];
+    const plex = kind === 'plex';
     const live = app.liveStatus;
     switch (section) {
       case 'jellyfin':
         return [
-          { id: 'jf-url', label: 'Server address', value: settings.jfUrl || 'Not set', onPress: text('jfUrl', 'Jellyfin server address', 'http://192.168.1.10:8096') },
-          { id: 'jf-user', label: 'Username', value: settings.jfUser || 'Not set', onPress: text('jfUser', 'Jellyfin username', 'Your Jellyfin user') },
           {
-            id: 'jf-pass', label: jfConnected ? 'Sign in again' : 'Password', hint: 'Enter your password to sign in. Only the access token is stored, never the password.',
-            value: app.jfStatus.kind === 'busy' ? 'Signing in…' : 'Enter password',
-            onPress: () => setEditing({ title: 'Jellyfin password', initial: '', secret: true, onSubmit: (v) => { setEditing(null); app.connectJellyfin(v); } }),
+            id: 'jf-kind', label: 'Media server', hint: 'Jellyfin, Emby or Plex. Live TV recording needs Jellyfin or Emby; Plex covers your movies and shows.', value: name,
+            onPress: () => { const next = SERVER_KINDS[(SERVER_KINDS.indexOf(kind) + 1) % SERVER_KINDS.length]; if (jfConnected) app.disconnectJellyfin(); update({ serverKind: next }); },
+          },
+          { id: 'jf-url', label: 'Server address', value: settings.jfUrl || 'Not set', onPress: text('jfUrl', `${name} server address`, `http://192.168.1.10:${DEFAULT_PORT[kind]}`) },
+          { id: 'jf-user', label: plex ? 'Name (optional)' : 'Username', value: settings.jfUser || (plex ? 'Plex' : 'Not set'), onPress: text('jfUser', plex ? 'Name to show' : `${name} username`, plex ? 'Your name' : `Your ${name} user`) },
+          {
+            id: 'jf-pass', label: jfConnected ? 'Sign in again' : plex ? 'Plex token' : 'Password',
+            hint: plex ? 'Your X-Plex-Token (in Plex Web: open any item, ⋯, Get Info, View XML, and copy X-Plex-Token from the address). Stored on this device.' : 'Enter your password to sign in. Only the access token is stored, never the password.',
+            value: app.jfStatus.kind === 'busy' ? 'Signing in…' : plex ? 'Enter token' : 'Enter password',
+            onPress: () => setEditing({ title: plex ? 'Plex token' : `${name} password`, initial: '', secret: true, onSubmit: (v) => { setEditing(null); app.connectJellyfin(v); } }),
           },
           { id: 'jf-status', label: 'Status', value: app.jfStatus.message ?? 'Not connected', tone: app.jfStatus.kind === 'ok' ? 'ok' : app.jfStatus.kind === 'error' ? 'error' : undefined, info: true },
           ...(jfConnected ? [{ id: 'jf-out', label: 'Sign out', value: '', onPress: app.disconnectJellyfin } as Row] : []),

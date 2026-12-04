@@ -1,6 +1,6 @@
 import { createVideoPlayer, VideoPlayer } from 'expo-video';
 import { TICKS } from './jellyfin';
-import type { JellyfinClient } from './jellyfin';
+import type { MediaClient } from './jellyfin';
 import type { TrackChoice } from './tracks';
 
 /**
@@ -37,7 +37,7 @@ export const vodSession = {
     return null;
   },
   /** Drop whatever is parked (telling Jellyfin it stopped) and empty the player. */
-  release(jf?: JellyfinClient | null) {
+  release(jf?: MediaClient | null) {
     if (parked && jf) {
       try { jf.reportStopped(parked.id, parked.sessionId, Math.floor((player?.currentTime ?? 0) * TICKS)); } catch {}
     }

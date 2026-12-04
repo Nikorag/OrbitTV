@@ -19,7 +19,7 @@ import { fmtTime } from '../data';
 import type { EpgProgramme } from '../lib/xmltv';
 import { loadLastChannel } from '../lib/storage';
 import { pickLive } from '../lib/picks';
-import type { JellyfinClient } from '../lib/jellyfin';
+import type { MediaClient } from '../lib/jellyfin';
 import { ComingItem, episodeCode, groupBySeries, releaseLabel, sameSeries } from '../lib/arr';
 import { useComingSoon } from '../lib/useComingSoon';
 import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
@@ -40,11 +40,11 @@ type Props = {
 const KIND: Record<string, string> = { Movie: 'Movie', Series: 'Series', Episode: 'Episode' };
 
 // A few random picks per session (re-rolled when the Jellyfin connection changes), so the hero doesn't reshuffle on every visit.
-const heroPicks = new WeakMap<JellyfinClient, JfItem[]>();
+const heroPicks = new WeakMap<MediaClient, JfItem[]>();
 const HERO_COUNT = 5;
 
 /** Random films and series from the whole Jellyfin library that have a backdrop picture. */
-function useRandomHeroes(jf: JellyfinClient | null): JfItem[] | undefined {
+function useRandomHeroes(jf: MediaClient | null): JfItem[] | undefined {
   const [items, setItems] = useState<JfItem[] | undefined>(() => (jf ? heroPicks.get(jf) : undefined));
   useEffect(() => {
     if (!jf) return;

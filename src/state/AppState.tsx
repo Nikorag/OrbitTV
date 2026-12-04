@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { dbg } from '../lib/dbg';
 import { DEFAULT_SETTINGS, deviceId, loadFavourites, loadLiveCache, loadSession, loadSettings, saveFavourites, saveLiveCache, saveSession, saveSettings, Settings } from '../lib/storage';
-import { JellyfinClient, JfError, JfItem, JfSession, signIn } from '../lib/jellyfin';
+import { JfError } from '../lib/jellyfin';
+import type { JfItem, JfSession, MediaClient } from '../lib/jellyfin';
+import { createClient, signInTo } from '../lib/mediaServer';
 import { LiveChannel, parseM3U } from '../lib/m3u';
 import { ChannelStore } from '../lib/channelStore';
 import { liveUrls } from '../lib/xtream';
@@ -16,7 +18,7 @@ export type AppValue = {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
 
-  jf: JellyfinClient | null;
+  jf: MediaClient | null;
   jfStatus: Status;
   connectJellyfin: (password: string) => Promise<void>;
   disconnectJellyfin: () => void;
@@ -65,7 +67,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  const jf = useMemo(() => (session ? new JellyfinClient(session) : null), [session]);
+  const jf = useMemo(() => (session ? createClient(session) : null), [session]);
 
   // ---- boot -----------------------------------------------------------
   useEffect(() => {
@@ -104,7 +106,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ---- Jellyfin -------------------------------------------------------
-  const loadHome = useCallback(async (client: JellyfinClient) => {
+  const loadHome = useCallback(async (client: MediaClient) => {
     try {
       setHomeError(null);
       const [resume, latestMovies, latestShows] = await Promise.all([client.resume(), client.latest('Movie'), client.latest('Series')]);
@@ -126,14 +128,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [jf, loadHome]);
 
   const connectJellyfin = useCallback(async (password: string) => {
-    const { jfUrl, jfUser } = settingsRef.current;
-    if (!jfUrl || !jfUser) {
-      setJfStatus({ kind: 'error', message: 'Enter the server address and username first.' });
+    const { jfUrl, jfUser, serverKind } = settingsRef.current;
+    if (!jfUrl || (!jfUser && serverKind !== 'plex')) {
+      setJfStatus({ kind: 'error', message: serverKind === 'plex' ? 'Enter the server address first.' : 'Enter the server address and username first.' });
       return;
     }
     setJfStatus({ kind: 'busy', message: 'Signing in…' });
     try {
-      const sess = await signIn(jfUrl, jfUser, password, await deviceId());
+      const sess = await signInTo(serverKind, jfUrl, jfUser, password, await deviceId());
       await saveSession(sess);
       setSession(sess);
       update({ jfUrl: sess.baseUrl });

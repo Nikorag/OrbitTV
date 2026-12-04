@@ -1,14 +1,14 @@
-import type { JellyfinClient, JfLiveChannel, JfProgram, JfTimer } from './jellyfin';
+import type { MediaClient, JfLiveChannel, JfProgram, JfTimer } from './jellyfin';
 import type { LiveChannel } from './m3u';
 import type { EpgProgramme } from './xmltv';
 
-const channelCache = new WeakMap<JellyfinClient, Promise<JfLiveChannel[]>>();
+const channelCache = new WeakMap<MediaClient, Promise<JfLiveChannel[]>>();
 
 export const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export const normNoHd = (s: string) => norm(s.replace(/\b(hd|uhd|4k|fhd|sd)\b/gi, ''));
 
 /** Find the same channel on the Jellyfin server (matched by name, then channel number). */
-export async function findJfChannel(jf: JellyfinClient, ch: LiveChannel): Promise<JfLiveChannel> {
+export async function findJfChannel(jf: MediaClient, ch: LiveChannel): Promise<JfLiveChannel> {
   let p = channelCache.get(jf);
   if (!p) {
     p = jf.liveChannels();
@@ -26,7 +26,7 @@ export async function findJfChannel(jf: JellyfinClient, ch: LiveChannel): Promis
 }
 
 /** Find Jellyfin's own guide entry for an app guide entry (needed to schedule a recording). */
-export async function findJfProgram(jf: JellyfinClient, ch: LiveChannel, prog: EpgProgramme): Promise<JfProgram> {
+export async function findJfProgram(jf: MediaClient, ch: LiveChannel, prog: EpgProgramme): Promise<JfProgram> {
   const jc = await findJfChannel(jf, ch);
   const list = await jf.livePrograms(jc.Id, prog.start, prog.stop);
   let best: JfProgram | undefined;
