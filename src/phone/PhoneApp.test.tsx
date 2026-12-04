@@ -1,0 +1,42 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { PhoneApp } from './PhoneApp';
+import { AppFake } from '../testing/fakeApp';
+
+jest.mock('../lib/tv', () => ({ useTVEventHandler: () => {} }));
+jest.mock('../components/organisms/WebVodVideo/WebVodVideo', () => ({ WebVodVideo: () => null }));
+jest.mock('../components/organisms/LiveVideoSlot/LiveVideoSlot', () => ({ LiveVideoSlot: () => null }));
+
+const show = () => render(<AppFake><PhoneApp /></AppFake>);
+
+describe('PhoneApp', () => {
+  it('opens on Watch Now and moves between screens from the menu', () => {
+    show();
+    expect(screen.getByText('Watch Now')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Menu'));
+    fireEvent.click(screen.getByText('Settings'));
+    expect(screen.getByText('Media server')).toBeTruthy();
+    expect(screen.getByText('Plex')).toBeTruthy(); // the server choice is here too
+  });
+
+  it('search is one tap away from the header', () => {
+    show();
+    fireEvent.click(screen.getByLabelText('Search'));
+    expect(screen.getByPlaceholderText(/Search channels/)).toBeTruthy();
+  });
+
+  it('asks you to connect when there is no media server', () => {
+    show();
+    fireEvent.click(screen.getByLabelText('Menu'));
+    fireEvent.click(screen.getByText('Home'));
+    expect(screen.getByText(/Connect your media server/)).toBeTruthy();
+  });
+
+  it('a tapped programme offers Watch and Favourite, and Record needs Jellyfin or Emby', () => {
+    show();
+    fireEvent.click(screen.getAllByText('Taskmaster')[0]);
+    expect(screen.getByText(/^Watch (now|channel)$/)).toBeTruthy();
+    expect(screen.getByText('Add channel to favourites')).toBeTruthy();
+    expect(screen.getByText(/Sign in to Jellyfin or Emby in Settings to record/)).toBeTruthy();
+  });
+});

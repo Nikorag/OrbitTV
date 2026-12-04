@@ -37,3 +37,4 @@ android/captures/
 pnpm-lock.yaml
 storybook-static/
 test/visual/diff/
+dist-web/

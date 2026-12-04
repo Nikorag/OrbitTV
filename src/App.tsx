@@ -10,6 +10,8 @@ import { LibraryScreen } from './screens/LibraryScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import { PlayerScreen, PlaySource } from './screens/PlayerScreen';
 import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
+import { PhoneApp } from './phone/PhoneApp';
+import { useIsPhone } from './phone/useIsPhone';
 import { SearchScreen } from './screens/SearchScreen';
 import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import type { ComingItem } from './lib/arr';
@@ -46,6 +48,7 @@ function Shell() {
   const [loaded] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold });
   const { width, height } = useWindowDimensions();
   const app = useApp();
+  const phone = useIsPhone();
   const guard = useRecordingGuard();
   const [menu, setMenu] = useState<MenuKey>('home');
   const [stack, setStack] = useState<Route[]>([]);
@@ -196,6 +199,8 @@ function Shell() {
   }, [app.jf]);
 
   if (!loaded || !app.ready) return <View style={{ flex: 1, backgroundColor: colors.bgB }} />;
+  // A narrow browser window (the iPhone PWA) gets the phone layout instead of the scaled 1280x720 TV stage.
+  if (phone) return <PhoneApp />;
 
   const first = app.channels[0];
   const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;

@@ -8,6 +8,7 @@
     "start": "expo start",
     "prebuild": "EXPO_TV=1 expo prebuild --clean --platform android",
     "android": "EXPO_TV=1 expo run:android",
+    "build:web": "expo export -p web --output-dir dist-web",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:ci": "jest --ci --coverage=false",
@@ -83,7 +84,8 @@
         "rootDir": ".",
         "testMatch": [
           "<rootDir>/src/components/**/*.test.tsx",
-          "<rootDir>/src/screens/**/*.test.tsx"
+          "<rootDir>/src/screens/**/*.test.tsx",
+          "<rootDir>/src/phone/**/*.test.tsx"
         ],
         "setupFiles": [
           "<rootDir>/jest.setup.js"

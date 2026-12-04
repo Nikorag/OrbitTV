@@ -205,6 +205,21 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | Escape or Backspace | Back |
 | `R` or `O` | Long-press OK (programme options) |
 
+### On your iPhone (PWA)
+
+Orbit also runs in a browser and installs to an iPhone's home screen as an app. On a narrow screen it switches to a phone layout in the style of the Sky app: **Watch Now** (what's on and next, on every channel), **Home**, **Movies**, **TV Shows**, **Recordings**, **Search** and **Settings**, with a record menu on each programme and film pages with a Play / Resume button. Tap the menu for the screens and the magnifier for search. Films play through the browser's own player (full screen from its controls). The TV layout is unchanged.
+
+1. Build it: `npm run build:web` (writes `dist-web/`).
+2. Put `dist-web/` on any static host that serves **HTTPS** (a Raspberry Pi behind a reverse proxy, Caddy, Cloudflare Pages, GitHub Pages and so on). Installing to the home screen and the offline shell need HTTPS (plain `http://` works in a tab but cannot be installed with offline support).
+3. On the iPhone open the address in **Safari**, tap **Share**, then **Add to Home Screen**. Open Settings in the app and enter your media server and playlist as on the TV.
+
+What to know about running in a browser:
+
+- **HTTPS and mixed content.** An HTTPS page can't call an `http://` server. Your Jellyfin/Emby/Plex server (and playlist and guide) need HTTPS too, for example through a reverse proxy, or serve the app itself over plain HTTP on your home network and use it in a Safari tab.
+- **CORS.** The browser only lets the app read a server that allows it. Jellyfin and Emby do by default; many IPTV providers' playlists and guides don't. Dispatcharr (recommended above) can serve them.
+- **Live TV** needs streams a browser can play (HLS, or MPEG-TS where the browser supports it); some provider streams won't play on iPhone.
+- The phone layout covers the main screens. Xtream login, Radarr / Sonarr / Seerr and the recording guard settings are on the TV app.
+
 ## Configuration
 
 Everything is under **Sources**.
