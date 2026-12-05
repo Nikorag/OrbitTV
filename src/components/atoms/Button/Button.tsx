@@ -33,6 +33,10 @@ export function Button({ label, onPress, preferred, danger, disabled, size = 'de
   return (
     <Focusable
       onPress={disabled ? undefined : onPress}
+      aria-label={label}
+      // Announced as disabled by TalkBack / VoiceView. (react-native-web derives this attribute from Pressable's own `disabled`,
+      // which is not used here because a disabled Pressable can't take D-pad focus.)
+      aria-disabled={!!disabled}
       hasTVPreferredFocus={preferred}
       onFocusChange={onFocusChange}
       style={[{ height: height ?? base.height, paddingHorizontal: paddingX ?? base.paddingX, justifyContent: 'center', borderWidth: 1, borderColor: borderColor ?? colors.outline, opacity: disabled ? 0.45 : 1 }, style]}

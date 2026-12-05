@@ -29,3 +29,11 @@ export const inNextWindow = (cur: number, dur: number, windowS = NEXT_WINDOW_S) 
 
 /** Playback has reached the end. */
 export const hasEnded = (cur: number, dur: number) => dur > 0 && cur > 0 && dur - cur <= 1;
+
+/**
+ * Whether the player has anything on screen that changes with the clock. With the overlay hidden and no card showing,
+ * nothing does, so the once-a-second redraw of the whole player (on a TV stick's slow JS thread) can be skipped; near
+ * the end of a video it must run so the Up next card can appear.
+ */
+export const playerNeedsClock = (s: { overlay: boolean; offer: boolean; vod: boolean; cur: number; dur: number }) =>
+  s.overlay || s.offer || (s.vod && inNextWindow(s.cur, s.dur));

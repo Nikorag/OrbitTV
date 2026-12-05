@@ -8,6 +8,7 @@ import { WebVodVideo } from '../components/organisms/WebVodVideo/WebVodVideo';
 import { useTVEventHandler } from '../lib/tv';
 import { VideoView } from 'expo-video';
 import { vodSession } from '../lib/vodSession';
+import { playbackPosition } from '../lib/playback';
 import { T } from '../components/atoms/T/T';
 import { useApp } from '../state/AppState';
 import { useRecordingGuard } from '../hooks/useRecordingGuard';
@@ -16,7 +17,7 @@ import { TrackMenu } from '../components/molecules/TrackMenu/TrackMenu';
 import { choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
-import { hasEnded, inNextWindow, nextEpisode, nextSecsLeft } from '../lib/nextEpisode';
+import { hasEnded, inNextWindow, nextEpisode, nextSecsLeft, playerNeedsClock } from '../lib/nextEpisode';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { NextBanner } from '../components/organisms/NextBanner/NextBanner';
@@ -213,14 +214,18 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const canPickTracks = source.kind === 'vod' && hasTrackChoices(streams);
 
   const endRef = useRef<() => void>(() => {});
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  const offerRef = useRef(false);
 
   // ---- clock + Jellyfin progress -------------------------------------------
   useEffect(() => {
     let n = 0;
     const id = setInterval(() => {
-      setTick((t) => t + 1);
+      // Redraw only while something time-dependent is showing (see playerNeedsClock): not once a second for hours of viewing.
+      if (playerNeedsClock({ overlay: overlayRef.current, offer: offerRef.current, vod: source.kind === 'vod', cur: ctl.currentTime, dur: ctl.duration })) setTick((t) => t + 1);
       if (source.kind === 'vod' && hasEnded(ctl.currentTime, ctl.duration)) endRef.current();
-      if (source.kind === 'vod' && jf && ++n % 15 === 0) {
+      if (source.kind === 'vod' && jf && ++n % 15 === 0 && resumed.current) {
         try {
           jf.reportProgress(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS), !ctl.playing);
         } catch {}
@@ -228,6 +233,12 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     }, 1000);
     return () => clearInterval(id);
   }, [ctl, jf, source]);
+
+  /** Where the video is, or where it is about to resume from if it hasn't started yet (see playbackPosition). */
+  const position = useCallback(
+    () => playbackPosition({ started: resumed.current, current: ctl.currentTime, pendingSeek: pendingSeek.current, resumeSecs: source.kind === 'vod' ? source.resumeTicks / TICKS : 0 }),
+    [ctl, source],
+  );
 
   const stopped = useRef(false);
   const exit = useCallback(() => {
@@ -237,22 +248,24 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         ctl.pause();
       } catch {}
       if (source.kind === 'vod' && jf) {
-        const ticks = Math.floor(ctl.currentTime * TICKS);
-        if (Platform.OS !== 'web' && !error) {
+        const ticks = Math.floor(position() * TICKS);
+        // Only a video that has actually started is parked; one still loading is stopped, keeping its resume point.
+        if (Platform.OS !== 'web' && !error && resumed.current) {
           // Park it: paused here, last frame kept in the preview; Back again from the menu resumes it full screen.
           jf.reportProgress(source.item.Id, sessionId.current, ticks, true);
           vodSession.park({ id: source.item.Id, sessionId: sessionId.current, mode: mode.current, tracks: choiceRef.current });
         } else {
           jf.reportStopped(source.item.Id, sessionId.current, ticks);
-          if (Platform.OS !== 'web') vodSession.release();
+          if (Platform.OS !== 'web') vodSession.stop();
         }
       }
     }
     onExit();
-  }, [source, jf, ctl, onExit, error]);
+  }, [source, jf, ctl, onExit, error, position]);
 
   // ---- watch from start (live programme that is also in the library) --------
   const [offer, setOffer] = useState<{ item: JfItem; at: number } | null>(null);
+  offerRef.current = !!offer;
   const tunedId = source.kind === 'live' ? channel?.id : undefined;
   useEffect(() => {
     setOffer(null);
@@ -289,7 +302,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     left.current = true;
     stopped.current = true;
     try { ctl.pause(); } catch {}
-    jf?.reportStopped(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS));
+    jf?.reportStopped(source.item.Id, sessionId.current, Math.floor(position() * TICKS));
     if (toNext && nextEp && onPlayNext) onPlayNext(nextEp);
     else onExit();
   }, [source, jf, ctl, nextEp, onPlayNext, onExit]);
@@ -326,6 +339,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
 
   useEffect(() => () => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
+    if (seekTimer.current) clearTimeout(seekTimer.current);
   }, []);
 
   // ---- remote -------------------------------------------------------------
@@ -353,6 +367,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         setOffer(null); // anything else (channel up/down...) dismisses it and carries on
       }
       if (!channel || !store.count || !browseCh) return;
+      // The screen isn't redrawn while the overlay is hidden, so read the clock here rather than use the last draw's.
+      const now = Date.now();
+      const browseT = browse?.t ?? now;
       const k = e.eventType;
       if (k === 'up' || k === 'down') {
         const next = chAt(browseIdx + (k === 'down' ? 1 : -1)); // up: next number, matching the guide order

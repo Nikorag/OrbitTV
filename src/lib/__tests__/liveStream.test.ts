@@ -1,0 +1,95 @@
+/** The native live player: retries a dropped stream before reporting an error. expo-video is replaced by a mockPlayer player. */
+type Listener = (e: { status: string; error?: { message: string } }) => void;
+const mockPlayer = { replace: jest.fn(), play: jest.fn(), pause: jest.fn(), listener: undefined as Listener | undefined, loop: true, muted: true };
+jest.mock('expo-video', () => ({
+  createVideoPlayer: () => ({
+    get loop() { return mockPlayer.loop; }, set loop(v: boolean) { mockPlayer.loop = v; },
+    get muted() { return mockPlayer.muted; }, set muted(v: boolean) { mockPlayer.muted = v; },
+    replace: (...a: unknown[]) => mockPlayer.replace(...a), play: () => mockPlayer.play(), pause: () => mockPlayer.pause(),
+    addListener: (_: string, l: Listener) => { mockPlayer.listener = l; return { remove() {} }; },
+  }),
+}));
+jest.mock('react', () => ({ useSyncExternalStore: (_sub: unknown, get: () => unknown) => get() }));
+
+import { liveStream, RETRY_DELAYS_MS, useLiveStatus } from '../liveStream';
+
+const emit = (status: string, message?: string) => mockPlayer.listener!({ status, error: message ? { message } : undefined });
+const state = () => useLiveStatus().state;
+const URL_A = 'http://tv.invalid/a.m3u8';
+const URL_B = 'http://tv.invalid/b.ts';
+
+beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); });
+afterEach(() => { jest.useRealTimers(); });
+
+describe('liveStream', () => {
+  it('starts a stream once and treats a repeat of the same address as a no-op', () => {
+    liveStream.play(URL_A);
+    liveStream.play(URL_A);
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_A, contentType: 'hls' });
+    expect(state()).toBe('loading');
+    emit('readyToPlay');
+    expect(state()).toBe('ready');
+  });
+
+  it('reloads a stream that drops, without showing an error', () => {
+    liveStream.play(URL_A);
+    emit('readyToPlay');
+    emit('error', 'connection reset');
+    expect(state()).toBe('loading'); // not 'error': it is being retried
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(2);
+    expect(mockPlayer.replace).toHaveBeenLastCalledWith({ uri: URL_A, contentType: 'hls' });
+    emit('readyToPlay');
+    expect(state()).toBe('ready');
+  });
+
+  it('gives up after the last retry and reports the player error', () => {
+    liveStream.play(URL_A);
+    for (const d of RETRY_DELAYS_MS) { emit('error', 'HTTP 404'); jest.advanceTimersByTime(d); }
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length);
+    emit('error', 'HTTP 404');
+    expect(useLiveStatus()).toEqual({ state: 'error', message: 'HTTP 404' });
+    jest.advanceTimersByTime(60_000);
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length); // no more attempts on its own
+  });
+
+  it('a stream that recovers gets its full set of retries back', () => {
+    liveStream.play(URL_A);
+    emit('error'); jest.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+    emit('error'); jest.advanceTimersByTime(RETRY_DELAYS_MS[1]);
+    emit('readyToPlay');
+    for (const d of RETRY_DELAYS_MS) { emit('error'); expect(state()).toBe('loading'); jest.advanceTimersByTime(d); }
+  });
+
+  it('does not reload the old channel if the viewer changed channel while a retry was pending', () => {
+    liveStream.play(URL_A);
+    emit('error');
+    liveStream.play(URL_B);
+    expect(mockPlayer.replace).toHaveBeenLastCalledWith({ uri: URL_B, contentType: 'auto' });
+    jest.advanceTimersByTime(60_000);
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(2);
+  });
+
+  it('stopping cancels a pending retry', () => {
+    liveStream.play(URL_A);
+    emit('error');
+    liveStream.stop();
+    expect(state()).toBe('idle');
+    jest.advanceTimersByTime(60_000);
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(2); // the stream, then replace(null) from stop
+    expect(mockPlayer.replace).toHaveBeenLastCalledWith(null);
+  });
+
+  it('pressing the channel again after a final error starts afresh', () => {
+    liveStream.play(URL_A);
+    for (const d of RETRY_DELAYS_MS) { emit('error'); jest.advanceTimersByTime(d); }
+    emit('error');
+    expect(state()).toBe('error');
+    liveStream.play(URL_A);
+    expect(state()).toBe('loading');
+    emit('error');
+    expect(state()).toBe('loading'); // retries are available again
+  });
+});

@@ -29,7 +29,11 @@ export function loadMoreLibrary(jf: MediaClient, k: Key): Promise<Loaded> {
     .libraryPage({ types: k.types, maxRating: k.maxRating, startIndex: have?.items.length ?? 0, limit: PAGE })
     .then((page) => {
       const seen = new Set((have?.items ?? []).map((i) => i.Id));
-      const next: Loaded = { items: [...(have?.items ?? []), ...page.items.filter((i) => !seen.has(i.Id))], total: page.total };
+      const fresh = page.items.filter((i) => !seen.has(i.Id));
+      const items = [...(have?.items ?? []), ...fresh];
+      // A page that adds nothing means there is no more to fetch (something was removed, or the server's count is off):
+      // settle the total there, or the grid would ask for the same page every time the end is reached.
+      const next: Loaded = { items, total: fresh.length ? page.total : items.length };
       cache!.set(id, next);
       return next;
     })

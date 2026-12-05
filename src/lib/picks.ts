@@ -55,7 +55,8 @@ export function pickLive(opts: {
   const seen = new Set<string>();
   const picks: LivePick[] = [];
   for (const x of out) {
-    const key = x.p.title.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    // Letters and digits of any script: a Latin-only key made every Arabic, Cyrillic or CJK title the same (empty) one.
+    const key = x.p.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') || `id:${x.c.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
     picks.push(x);

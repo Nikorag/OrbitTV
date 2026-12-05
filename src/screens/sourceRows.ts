@@ -78,7 +78,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
           ] as Row[]),
           {
             id: 'tmdb', label: 'TMDB API key (optional)', hint: 'Used to find programme artwork (movies and TV) before falling back to TVMaze. Get a free key at themoviedb.org.',
-            value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: text('tmdbKey', 'TMDB API key (leave empty to use TVMaze only)', 'API key or read access token'),
+            value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: () => setEditing({ title: 'TMDB API key (leave empty to use TVMaze only)', initial: settings.tmdbKey, secret: true, placeholder: 'API key or read access token', onSubmit: (v) => { update({ tmdbKey: v }); setEditing(null); } }),
           },
           { id: 'reload', label: 'Refresh now', hint: 'Download the playlist and guide again.', value: live.kind === 'busy' ? live.message ?? 'Working…' : 'Press OK', onPress: () => { app.refreshLive(); } },
           { id: 'live-status', label: 'Status', value: live.message ?? 'Nothing loaded', tone: live.kind === 'ok' ? 'ok' : live.kind === 'error' ? 'error' : undefined, info: true },

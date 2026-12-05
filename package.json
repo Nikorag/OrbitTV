@@ -85,7 +85,8 @@
         "testMatch": [
           "<rootDir>/src/components/**/*.test.tsx",
           "<rootDir>/src/screens/**/*.test.tsx",
-          "<rootDir>/src/phone/**/*.test.tsx"
+          "<rootDir>/src/phone/**/*.test.tsx",
+          "<rootDir>/src/state/**/*.test.tsx"
         ],
         "setupFiles": [
           "<rootDir>/jest.setup.js"

@@ -23,7 +23,9 @@ export function RequestSheet({ item, cfg, onClose, onRequested }: { item: SeerrR
       setPicked(new Set(s.filter((x) => canRequest(x.status)).map((x) => x.number)));
     }).catch((e) => { if (alive) { setSeasons([]); setNote({ text: e instanceof Error ? e.message : String(e), error: true }); } });
     return () => { alive = false; };
-  }, [cfg, item, isTv]);
+    // by value: `cfg` and `item` are new objects on every parent render, which used to reload the seasons and tick them all again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg.url, cfg.key, item.id, isTv]);
 
   const toggle = (n: number) => setPicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
   const nothing = isTv ? !!seasons && seasons.length > 0 && seasons.every((s) => !canRequest(s.status)) : !canRequest(status);

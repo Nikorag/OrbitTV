@@ -215,7 +215,7 @@ Everything is under **Sources**.
 | Media server | Server type (Jellyfin, Emby or Plex), server address, username (or name), password (or Plex token) | Jellyfin | Sign in; shows connection status |
 | IPTV playlist | Provider type (M3U or Xtream), then Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
 | | TMDB API key | none | Optional; TVMaze is used without it |
-| | Refresh playlist | Daily | Manual, Daily or Weekly. **Refresh now** forces it |
+| | Refresh playlist | Daily | Manual, Daily or Weekly: how often the channel list is downloaded again. The guide is renewed about once a day on Daily and Weekly, because only the next day and a half of it is kept in memory. Orbit checks at launch, every half hour while it is open and when it comes back to the foreground. If a download fails the previous channels and guide stay on screen and it tries again an hour later. **Refresh now** forces both |
 | | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |
 | | Hide empty channels | On | Hide channels with no guide data once a guide is loaded |
 | | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
@@ -258,12 +258,14 @@ Ties go to the lower channel number, repeated titles collapse to one, and the to
 
 Orbit only talks to the servers you configure (your media server and your playlist and guide URLs) plus TMDB and TVMaze for artwork lookups. Programme titles are sent to those two services to find pictures; nothing else is. Settings and the media server's access token (or Plex token) are stored on the device. The app allows plain-HTTP connections because home servers usually don't have certificates.
 
+**Web image.** The Docker image (`ghcr.io/nikorag/orbittv`) serves the browser build and a `/proxy` route that lets the page reach plain-HTTP servers on your network. That route has no login of its own: anyone who can open the site can make requests through it to the hosts it allows (home-network addresses by default). Don't expose the container to the internet without authentication in front of it (a reverse proxy with auth, a VPN or Tailscale). `ORBIT_PROXY=0` turns the route off and `ORBIT_PROXY_ALLOW` (a regex) adds hosts; see the comments in [`docker/default.conf.template`](docker/default.conf.template).
+
 ## Troubleshooting
 
 | Symptom | Try |
 |---|---|
-| Live channel won't play | Check the stream URL plays in VLC; some providers limit simultaneous connections |
-| Guide is empty | Add the XMLTV URL in Sources and press **Refresh now**; channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
+| Live channel won't play | On a TV, Orbit retries a failed or dropped stream three times (after 1, 3 and 6 seconds) before showing an error (the browser build does not retry yet). If it still fails, check the stream URL plays in VLC; some providers limit simultaneous connections |
+| Guide is empty or out of date | Add the XMLTV URL in Sources and press **Refresh now** (the status line under it says why a download failed; downloads give up after ten minutes); channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
 | "Jellyfin doesn't have a channel called..." when recording | Set up Live TV in Jellyfin or Emby with the same playlist and guide so names match |
 | Tile or icon looks wrong on Fire TV | Uninstall and reinstall the APK, then restart the stick |
 | Remote does nothing during video | Update to the latest release; older builds had no focus target on the player |
@@ -292,14 +294,17 @@ The layout is authored at 1280 by 720 and scaled to the screen. Files named `*.w
 
 ### Tests and CI
 
-Unit tests cover the logic that doesn't depend on the TV's focus engine: the playlist and guide parsers (including a performance guard for large guides), the picks scoring, recording-state matching, artwork categories, the colour-contrast maths and settings storage.
+Unit tests cover the logic that doesn't depend on the TV's focus engine: the playlist and guide parsers (including a performance guard for large guides), the picks scoring, recording-state matching, artwork categories, the colour-contrast maths, settings storage, when the playlist and guide are due a refresh, live-stream retries and resume positions. `src/state/AppState.test.tsx` loads and refreshes a playlist and guide end to end against a fake network.
 
 | Workflow | When | What |
 |---|---|---|
 | [**Tests**](.github/workflows/test.yml) | Every pull request and push to `main` | `npm ci`, typecheck, Jest |
 | [**Security**](.github/workflows/security.yml) | Every pull request, push to `main` and weekly | `npm audit`, dependency review, secret scan (CodeQL runs via GitHub's default setup) |
 | [**Storybook**](.github/workflows/storybook.yml) | Every pull request and push to `main` | Builds Storybook, runs every story's interaction test and compares screenshots with the approved baselines |
-| [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM) and attaches `orbit-tv-v1.2.0.apk` to a GitHub release |
+| [**Android build**](.github/workflows/android.yml) | Pull requests that touch `android/`, `package.json`, the lockfile, `app.json` or `babel.config.js` | Compiles the release APK (32-bit ARM only) so a broken native build is caught before a release; publishes nothing |
+| [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM), attaches `orbit-tv-v1.2.0.apk` and its SHA-256 checksum to a GitHub release, and publishes the web image once the APK has built |
+
+Every action is pinned to a commit SHA and each job gets only the token permissions it needs; Dependabot raises the pins.
 
 To cut a release:
 
@@ -307,7 +312,7 @@ To cut a release:
 git tag v1.2.0 && git push origin v1.2.0
 ```
 
-The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`). Release builds are signed with the debug key, which is fine for sideloading.
+The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`). Release builds are signed with the debug key unless a release keystore is configured; see [Release signing](CONTRIBUTING.md#release-signing).
 
 ## AI usage disclosure
 

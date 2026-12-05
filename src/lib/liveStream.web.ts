@@ -67,6 +67,7 @@ export const liveStream = {
     wantPlay = true;
     set({ state: 'loading' });
     const v = getVideo();
+    v.muted = false; // a muted autoplay fallback on an earlier channel must not silence this one too
     const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
     const isHls = /\.m3u8(\?|$)/i.test(url);
     if (isHls && Hls.isSupported()) {

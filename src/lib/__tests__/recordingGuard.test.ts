@@ -55,3 +55,27 @@ describe('checkRecordingGuard', () => {
     expect(await checkRecordingGuard(jf([], 0, true), 'Auto', ch('ITV'))).toEqual({ block: false });
   });
 });
+
+describe('guard regressions', () => {
+  it('counts channels, not programmes: two recordings on one channel use one stream', () => {
+    const both = [timer('A', 'BBC One'), timer('B', 'BBC One')];
+    expect(guardCheck(both, ch('ITV'), 2)).toEqual({ block: false });
+    expect(guardCheck(both, ch('ITV'), 1)).toMatchObject({ block: true });
+    expect(guardCheck([timer('A', 'BBC One'), timer('B', 'Dave')], ch('ITV'), 2)).toMatchObject({ block: true });
+  });
+  it('does not confuse a +1 channel with its parent', () => {
+    expect(guardCheck([timer('A', 'ITV +1')], ch('ITV1'), 1)).toMatchObject({ block: true });
+    expect(guardCheck([timer('A', 'ITV +1')], ch('ITV+1'), 1)).toEqual({ block: false });
+  });
+  it('lets the channel change go ahead when the server has not answered in time', async () => {
+    jest.useFakeTimers();
+    try {
+      const slow: any = { timers: () => new Promise(() => {}), tunerCount: async () => 1 };
+      const r = checkRecordingGuard(slow, 'Auto', ch('ITV'), 2000);
+      await jest.advanceTimersByTimeAsync(2001);
+      await expect(r).resolves.toEqual({ block: false });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

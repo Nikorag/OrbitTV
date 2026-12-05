@@ -26,4 +26,14 @@ describe('ChoiceDialog', () => {
     pressBack();
     expect(onBack).toHaveBeenCalled();
   });
+  it('says so when the chosen action fails, and can be tried again', async () => {
+    const run = jest.fn().mockRejectedValueOnce(new Error('Server returned 500')).mockResolvedValueOnce(undefined);
+    render(<ChoiceDialog eyebrow="E" title="T" lines={['x']} onBack={() => {}} choices={[{ label: 'Cancel recording', run }]} />);
+    await act(async () => { fireEvent.click(screen.getByText('Cancel recording')); });
+    expect(screen.getByText('Failed: Server returned 500')).toBeInTheDocument();
+    expect(screen.getByText('Cancel recording')).toBeInTheDocument(); // no longer "Working…"
+    await act(async () => { fireEvent.click(screen.getByText('Cancel recording')); });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Failed/)).not.toBeInTheDocument();
+  });
 });

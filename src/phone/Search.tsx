@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { T } from '../components/atoms/T/T';
 import { useApp } from '../state/AppState';
+import { useDebounced } from '../lib/useDebounced';
 import { norm } from '../lib/recording';
 import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
 import { RequestSheet } from './RequestSheet';
@@ -21,10 +22,11 @@ export function PhoneSearch({ onOpen, onChannel }: { onOpen: (id: string) => voi
   const [items, setItems] = useState<JfItem[]>([]);
   const term = q.trim();
   // Channels by name, then programmes on now or later whose title matches (the same as the TV search)
+  const guideTerm = useDebounced(term, 350); // the scan of every programme waits for a pause in typing
   const chans = useMemo(() => {
     if (!term) return [];
     const out: { c: LiveChannel; why?: string }[] = store.search(term, 8).map((c) => ({ c }));
-    if (out.length < 8 && term.length >= 3) {
+    if (out.length < 8 && term.length >= 3 && guideTerm === term) {
       const now = Date.now();
       const needle = term.toLowerCase();
       for (const c of channels) {
@@ -35,7 +37,7 @@ export function PhoneSearch({ onOpen, onChannel }: { onOpen: (id: string) => voi
       }
     }
     return out;
-  }, [store, channels, programmesFor, term]);
+  }, [store, channels, programmesFor, term, guideTerm]);
 
   // Films and shows that aren't in the library: offer to request them through Seerr.
   useEffect(() => {

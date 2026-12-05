@@ -41,6 +41,11 @@ function useClock() {
   return clock(now);
 }
 
+/** Its own component so the 15-second tick redraws only the clock, not the menu and preview window. */
+function Clock() {
+  return <T size={22} style={{ marginLeft: 14 }}>{useClock()}</T>;
+}
+
 type Props = {
   active: MenuKey;
   onSelect: (k: MenuKey) => void;
@@ -53,7 +58,6 @@ type Props = {
 };
 
 export function Sidebar({ active, onSelect, preview, showClock = true, preferMenu = true, children }: Props) {
-  const time = useClock();
   // The Apps entry only exists where the app can list and launch other apps (the Android TV build).
   const items = MENU.filter((m) => m.key !== 'apps' || launcherAvailable);
   return (
@@ -64,7 +68,7 @@ export function Sidebar({ active, onSelect, preview, showClock = true, preferMen
       <View style={{ position: 'absolute', left: 30, top: 24, height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <OrbitMark height={30} />
         <T size={30} weight={600} style={{ letterSpacing: -0.5 }}>Orbit</T>
-        {showClock && <T size={22} style={{ marginLeft: 14 }}>{time}</T>}
+        {showClock && <Clock />}
       </View>
 
       <PreviewWindow preview={preview} />

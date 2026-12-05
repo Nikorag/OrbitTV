@@ -103,7 +103,9 @@ Visual baselines are the *approved* look. They are taken on CI's Linux runner (f
 
 ## Tests
 
-Tests live next to the code in `__tests__/` folders and run with Jest (`npm test`). They cover the logic that has no UI: the playlist and guide parsers, the "what to watch" scoring, recording-state matching, artwork categories, colour/contrast maths and settings storage.
+Tests live next to the code in `__tests__/` folders and run with Jest (`npm test`). They cover the logic that has no UI: the playlist and guide parsers, the "what to watch" scoring, recording-state matching, artwork categories, colour/contrast maths, settings storage, refresh scheduling (`liveRefresh`), stream retries (`liveStream`) and resume positions (`playback`). `src/state/AppState.test.tsx` drives the whole provider (load, refresh, failures) against a fake network; use it as the pattern for anything that crosses state and storage.
+
+Tests must not depend on the network or on what time it is: mock `fetch`, and pass `now` in or use Jest's fake timers where timing matters.
 
 When you change that logic, add a test that fails without your change. UI behaviour that depends on the TV's focus engine can't be unit tested, so describe in the pull request how you tried it (real device, emulator or web).
 
@@ -111,7 +113,7 @@ When you change that logic, add a test that fails without your change. UI behavi
 
 1. Branch from `main` (`fix/guide-focus`, `feat/hero-carousel`).
 2. Keep it focused: one change per pull request is far easier to review.
-3. Make sure `npm run typecheck` and `npm test` pass. CI runs both, and the Storybook workflow builds Storybook and runs the story and visual tests.
+3. Make sure `npm run typecheck` and `npm test` pass. CI runs both, and the Storybook workflow builds Storybook and runs the story and visual tests. A change under `android/` or to the dependencies also compiles the release APK (**Android build**).
 4. Fill in the pull request template, with screenshots for anything visual.
 5. Don't commit secrets, playlist URLs, API keys or keystores.
 
@@ -123,7 +125,22 @@ Maintainers publish a release by pushing a tag:
 git tag v1.2.0 && git push origin v1.2.0
 ```
 
-The **Release APK** workflow runs the tests, builds the APK for Fire TV and Android TV, and attaches it to a GitHub release. The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`). Release builds are currently signed with the debug key, so they install fine for sideloading but aren't suitable for a store.
+The **Release APK** workflow runs the tests, builds the APK for Fire TV and Android TV, attaches it and its SHA-256 checksum to a GitHub release, and publishes the web image once the APK has built. The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`).
+
+### Release signing
+
+Release builds are signed with the Android debug key by default. That key is public (it is in this repository), so the signature proves nothing about who built an APK; it installs fine for sideloading but isn't suitable for a store.
+
+`android/app/build.gradle` uses a real key instead when these environment variables are set, and the release workflow fills them from repository secrets of the same names:
+
+| Variable / secret | |
+|---|---|
+| `ORBIT_KEYSTORE_FILE` | Path to the keystore. In CI, store the file base64-encoded in the `ORBIT_KEYSTORE_BASE64` secret and the workflow writes it out |
+| `ORBIT_KEYSTORE_PASSWORD` | Keystore password |
+| `ORBIT_KEY_ALIAS` | Key alias |
+| `ORBIT_KEY_PASSWORD` | Key password |
+
+Nothing changes until the secrets exist. **Switching is a one-way, breaking step for existing installs:** Android refuses to install an APK over one signed with a different key, so everyone has to uninstall (losing their settings) and reinstall once. Do it at a major version, say so in the release notes, and keep the keystore backed up somewhere safe: without it no update can ever be published for those installs. Never commit a keystore (`*.jks`, `*.keystore` and `*.p12` are ignored).
 
 ## Code style
 

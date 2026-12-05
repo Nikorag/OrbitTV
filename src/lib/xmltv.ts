@@ -137,11 +137,23 @@ export async function parseXmltv(xml: string, opts: ParseOpts): Promise<EpgData>
   return { fetchedAt: Date.now(), byChannel, names };
 }
 
-/** Download a URL as text, transparently handling gzip (.xml.gz). */
-export async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const buf = new Uint8Array(await res.arrayBuffer());
-  if (buf[0] === 0x1f && buf[1] === 0x8b) return strFromU8(gunzipSync(buf));
-  return strFromU8(buf);
+/** How long a playlist or guide download may take before it is abandoned (a dead server otherwise hangs "Loading…" for ever). */
+export const FETCH_TIMEOUT_MS = 600_000;
+
+/** Download a URL as text, transparently handling gzip (.xml.gz). Gives up after `timeoutMs`. */
+export async function fetchText(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<string> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf[0] === 0x1f && buf[1] === 0x8b) return strFromU8(gunzipSync(buf));
+    return strFromU8(buf);
+  } catch (e) {
+    if (ctl.signal.aborted) throw new Error('The server took too long to respond');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -101,7 +101,13 @@ export function ProgrammeActions({ channel, prog, isFavourite, onToggleFavourite
           <T size={19} weight={300} color={colors.textSoft} style={{ lineHeight: 27 }}>{clash.text}</T>
           <View style={{ height: 8 }} />
           <Button size="large" preferred label="Keep both" onPress={onClose} />
-          <Button size="large" label={clash.timer.SeriesTimerId ? 'Cancel this episode' : 'Cancel this recording'} onPress={async () => { try { await jf!.cancelTimer(clash.timer.Id); onChanged?.(); } finally { onClose(); } }} />
+          <Button size="large" label={clash.timer.SeriesTimerId ? 'Cancel this episode' : 'Cancel this recording'} onPress={busy ? undefined : async () => {
+            setBusy(true);
+            try { await jf!.cancelTimer(clash.timer.Id); onChanged?.(); onClose(); }
+            catch (e) { setNote({ text: `Could not cancel it: ${e instanceof Error ? e.message : String(e)}`, error: true }); }
+            finally { setBusy(false); }
+          }} />
+          {note?.error ? <T size={17} color={colors.errorText}>{note.text}</T> : null}
         </View>
       </ModalScrim>
     );
