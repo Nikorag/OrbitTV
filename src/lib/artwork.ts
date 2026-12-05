@@ -86,6 +86,20 @@ function closeMatch(found: string, q: string) {
   return name === q || ((name.includes(q) || q.includes(name)) && Math.min(name.length, q.length) / Math.max(name.length, q.length) > 0.7);
 }
 
+/** Lookups run one after another, so one that never answers (Wi-Fi dropping mid-request) would stop all artwork until the app restarts. */
+export const LOOKUP_TIMEOUT_MS = 8000;
+/** The status and parsed JSON body; the time limit covers reading the body too, not just the headers. */
+async function fetchJson(url: string, init?: RequestInit): Promise<{ status: number; ok: boolean; data: unknown }> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), LOOKUP_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: ctl.signal });
+    return { status: res.status, ok: res.ok, data: res.ok ? await res.json() : undefined };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** undefined = temporary failure (don't cache); null = definitely nothing found. */
 type Found = string | null | undefined;
 
@@ -93,10 +107,10 @@ async function lookupTmdb(q: string, wide = true): Promise<Found> {
   try {
     const bearer = tmdbKey.length > 40; // v4 read-access tokens are long JWTs; v3 keys are 32 hex chars
     const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&include_adult=false${bearer ? '' : `&api_key=${encodeURIComponent(tmdbKey)}`}`;
-    const res = await fetch(url, bearer ? { headers: { Authorization: `Bearer ${tmdbKey}` } } : undefined);
+    const res = await fetchJson(url, bearer ? { headers: { Authorization: `Bearer ${tmdbKey}` } } : undefined);
     if (res.status === 401) { tmdbRejected = true; return undefined; }
     if (!res.ok) return undefined;
-    const data = (await res.json()) as { results?: { media_type: string; name?: string; title?: string; backdrop_path?: string | null; poster_path?: string | null }[] };
+    const data = res.data as { results?: { media_type: string; name?: string; title?: string; backdrop_path?: string | null; poster_path?: string | null }[] };
     const hit = data.results?.find((r) => (r.media_type === 'tv' || r.media_type === 'movie') && (r.backdrop_path || r.poster_path) && closeMatch(r.name ?? r.title ?? '', q));
     const path = wide ? hit?.backdrop_path ?? hit?.poster_path : hit?.poster_path ?? hit?.backdrop_path;
     return path ? `https://image.tmdb.org/t/p/w500${path}` : null;
@@ -107,10 +121,10 @@ async function lookupTmdb(q: string, wide = true): Promise<Found> {
 
 async function lookupTvmaze(q: string): Promise<Found> {
   try {
-    const res = await fetch(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(q)}`);
+    const res = await fetchJson(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(q)}`);
     if (res.status === 404) return null;
     if (!res.ok) return undefined;
-    const show = (await res.json()) as { name: string; image?: { medium?: string; original?: string } };
+    const show = res.data as { name: string; image?: { medium?: string; original?: string } };
     return closeMatch(show.name, q) ? show.image?.medium ?? show.image?.original ?? null : null;
   } catch {
     return undefined;
@@ -128,6 +142,16 @@ async function ask(source: 'tmdb' | 'tv', q: string, fn: (q: string) => Promise<
   return r;
 }
 
+/** The answer if every source that would be asked has already answered (undefined = a lookup is still needed). */
+function cached(q: string, wide: boolean): string | null | undefined {
+  if (tmdbKey && !tmdbRejected) {
+    const t = cache.get(`tmdb${wide ? '' : ':p'}:${q}`);
+    if (t === undefined) return undefined;
+    if (t) return t;
+  }
+  return cache.get(`tv:${q}`);
+}
+
 /** Resolve artwork for a programme title: TMDB first (when a key is set), then TVMaze. Queued ~2 requests/sec. */
 export function findArtwork(title: string, wide = true): Promise<string | null> {
   const q = normaliseTitle(title);
@@ -137,6 +161,10 @@ export function findArtwork(title: string, wide = true): Promise<string | null> 
     inflight.get(id) ??
     (() => {
       const p = load().then(() => {
+        // Already known: answer straight away. Only lookups that go to the network wait their turn (and pace themselves),
+        // so a screen of cached tiles no longer fills in one picture every half second.
+        const known = cached(q, wide);
+        if (known !== undefined) return known;
         const run = chain.then(async () => {
           let r: string | null = null;
           if (tmdbKey && !tmdbRejected) r = await ask('tmdb', q, (x) => lookupTmdb(x, wide), wide ? '' : ':p');

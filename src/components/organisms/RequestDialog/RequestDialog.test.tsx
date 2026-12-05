@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { RequestDialog } from './RequestDialog';
 
 const cfg = { url: 'http://seerr.invalid', key: 'k' };
@@ -36,5 +36,20 @@ describe('RequestDialog', () => {
     fireEvent.click(screen.getByText('Close'));
     pressBack();
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+  it('keeps the seasons you unticked when the screen behind it redraws', async () => {
+    const seasons = { seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }], mediaInfo: null };
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => seasons, text: async () => JSON.stringify(seasons) });
+    (globalThis as any).fetch = fetchMock;
+    const show = { kind: 'tv' as const, id: 7, title: 'Severance', year: '2022', overview: '', status: 0 };
+    const { rerender } = render(<RequestDialog item={show} cfg={{ ...cfg }} onClose={() => {}} />);
+    fireEvent.click(await screen.findByText('Series 2'));
+    expect(screen.getAllByText('✓')).toHaveLength(1); // only series 1 is still ticked
+    const loads = fetchMock.mock.calls.length;
+    // the parent re-renders with an equal but new config object (as every app-state change used to cause)
+    rerender(<RequestDialog item={{ ...show }} cfg={{ ...cfg }} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getAllByText('✓')).toHaveLength(1);
+    expect(fetchMock.mock.calls.length).toBe(loads);
   });
 });

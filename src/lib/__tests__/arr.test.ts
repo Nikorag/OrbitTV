@@ -69,3 +69,35 @@ describe('matching', () => {
     expect(normTitle('Mr. & Mrs. Smith')).toBe('mrandmrssmith');
   });
 });
+
+describe('loadComingSoon caching', () => {
+  const realFetch = globalThis.fetch;
+  const realNow = Date.now;
+  afterEach(() => { globalThis.fetch = realFetch; Date.now = realNow; });
+  const { loadComingSoon } = require('../arr') as typeof import('../arr');
+
+  it('shares one download between callers, and does not keep a failure for the full 15 minutes', async () => {
+    let t = NOW;
+    Date.now = () => t;
+    let ok = false;
+    const fetchMock = jest.fn(async () => { if (!ok) throw new Error('offline'); return { ok: true, status: 200, json: async () => [], text: async () => '[]' }; });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const cfg = { url: 'http://radarr.invalid', key: 'k' };
+
+    const [a, b] = await Promise.all([loadComingSoon(cfg), loadComingSoon(cfg)]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(b).toBe(a);
+    expect(a.errors.radarr).toBeTruthy();
+
+    ok = true;
+    t += 10_000; // straight away: the failure is still reused, so a broken server isn't hammered
+    expect((await loadComingSoon(cfg)).errors.radarr).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    t += 31_000; // half a minute later it is tried again
+    expect((await loadComingSoon(cfg)).errors.radarr).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    t += 5 * 60_000; // a good answer is kept for 15 minutes
+    await loadComingSoon(cfg);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

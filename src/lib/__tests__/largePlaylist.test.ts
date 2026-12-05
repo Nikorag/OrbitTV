@@ -1,3 +1,5 @@
+// picks -> artwork -> AppState (for a hook): not needed here, and AppState pulls in react-native
+jest.mock('../../state/AppState', () => ({ useApp: () => ({ settings: {} }) }));
 import { parseM3U } from '../m3u';
 import { ChannelStore, packChannels, unpackChannels } from '../channelStore';
 import { pickLive } from '../picks';

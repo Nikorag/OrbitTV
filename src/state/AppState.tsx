@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as RNAppState } from 'react-native';
 import { dbg } from '../lib/dbg';
 import { DEFAULT_SETTINGS, deviceId, loadFavourites, loadLiveCache, loadSession, loadSettings, saveFavourites, saveLiveCache, saveSession, saveSettings, Settings } from '../lib/storage';
 import { JfError } from '../lib/jellyfin';
@@ -8,6 +9,7 @@ import { LiveChannel, parseM3U } from '../lib/m3u';
 import { ChannelStore } from '../lib/channelStore';
 import { liveUrls } from '../lib/xtream';
 import { EpgData, EpgProgramme, fetchText, parseXmltv } from '../lib/xmltv';
+import { GUIDE_RETRY_AFTER, LiveMeta, liveStaleness, STALE_CHECK_EVERY } from '../lib/liveRefresh';
 
 export type Status = { kind: 'idle' | 'busy' | 'ok' | 'error'; message?: string };
 
@@ -32,7 +34,8 @@ export type AppValue = {
   channels: readonly LiveChannel[];
   epg: EpgData | null;
   liveStatus: Status;
-  refreshLive: () => Promise<void>;
+  /** Download the playlist and guide again ('guide': keep the playlist, renew only the guide). Calls made while one is running share it. */
+  refreshLive: (what?: 'all' | 'guide') => Promise<void>;
   /** Programmes for a channel (matched by tvg-id, then display-name). */
   programmesFor: (c: LiveChannel) => EpgProgramme[];
 
@@ -49,8 +52,6 @@ export const useApp = () => {
 };
 
 const EMPTY_STORE = new ChannelStore([]);
-const DAY = 24 * 3600 * 1000;
-const intervalMs = (r: Settings['refresh']) => (r === 'Daily' ? DAY : r === 'Weekly' ? 7 * DAY : Infinity);
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -66,33 +67,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [favourites, setFavourites] = useState<string[]>([]);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // What the live refresh needs to see without being re-created: the channels and guide in memory and where they came from.
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const epgRef = useRef(epg);
+  epgRef.current = epg;
+  const liveMeta = useRef<LiveMeta | null>(null);
+  const refreshing = useRef<{ p: Promise<void>; what: 'all' | 'guide'; urls: string } | null>(null);
+  /** When an automatic refresh last ran, so a playlist that keeps failing isn't downloaded again on every check. */
+  const autoTried = useRef({ at: 0, urls: '' });
 
   const jf = useMemo(() => (session ? createClient(session) : null), [session]);
 
   // ---- boot -----------------------------------------------------------
   useEffect(() => {
     (async () => {
-      dbg('boot: loading settings/session/favourites/cache');
-      const [s, sess, favs, cache] = await Promise.all([loadSettings(), loadSession(), loadFavourites(), loadLiveCache()]);
-      dbg(`boot: loaded; cache=${cache ? `${cache.channels.length} channels, ${cache.epg ? Object.keys(cache.epg.byChannel).length : 0} guide channels` : 'none'}`);
-      setSettings(s);
-      settingsRef.current = s;
-      setSession(sess);
-      setFavourites(favs);
-      if (sess) setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
-      const urls = liveUrls(s);
-      if (cache && cache.m3uUrl === urls.m3uUrl) {
-        setStore(new ChannelStore(cache.channels));
-        setEpg(cache.epg);
-        setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
+      try {
+        dbg('boot: loading settings/session/favourites/cache');
+        const [s, sess, favs, cache] = await Promise.all([loadSettings(), loadSession(), loadFavourites(), loadLiveCache()]);
+        dbg(`boot: loaded; cache=${cache ? `${cache.channels.length} channels, ${cache.epg ? Object.keys(cache.epg.byChannel).length : 0} guide channels` : 'none'}`);
+        setSettings(s);
+        settingsRef.current = s;
+        setSession(sess);
+        setFavourites(favs);
+        if (sess) setJfStatus({ kind: 'ok', message: `Connected as ${sess.userName}` });
+        const urls = liveUrls(s);
+        if (cache && cache.m3uUrl === urls.m3uUrl) {
+          const cached = new ChannelStore(cache.channels);
+          setStore(cached);
+          storeRef.current = cached;
+          setEpg(cache.epg);
+          epgRef.current = cache.epg;
+          liveMeta.current = { m3uUrl: cache.m3uUrl, epgUrl: cache.epgUrl, fetchedAt: cache.fetchedAt, guideAt: cache.epg?.fetchedAt };
+          setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
+        }
+      } catch (e) {
+        // Storage that can't be read must not leave a blank screen: start with defaults and let Sources show what is missing.
+        dbg(`boot: failed (${msg(e)}); starting with defaults`);
+      } finally {
+        setReady(true);
       }
-      setReady(true);
-      // refresh in the background when stale
-      if (urls.m3uUrl) {
-        const stale = !cache || cache.m3uUrl !== urls.m3uUrl || cache.epgUrl !== urls.epgUrl || Date.now() - cache.fetchedAt > intervalMs(s.refresh);
-        dbg(`boot: stale=${stale}`);
-        if (stale) refreshLive().catch(() => {});
-      }
+      refreshIfStale(); // in the background
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -100,7 +115,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      saveSettings(next);
+      saveSettings(next).catch(() => {}); // best-effort: the setting still applies for this session
       return next;
     });
   }, []);
@@ -115,7 +130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       if (e instanceof JfError && e.status === 401) {
         setSession(null);
-        saveSession(null);
+        saveSession(null).catch(() => {});
         setJfStatus({ kind: 'error', message: 'Session expired. Sign in again.' });
       }
       setHomeError(msg(e));
@@ -146,26 +161,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [update]);
 
   const disconnectJellyfin = useCallback(() => {
-    saveSession(null);
+    saveSession(null).catch(() => {});
     setSession(null);
     setJfStatus({ kind: 'idle' });
   }, []);
 
   // ---- Live TV --------------------------------------------------------
-  const refreshLive = useCallback(async () => {
+  const runRefresh = useCallback(async (what: 'all' | 'guide') => {
     const { m3uUrl, epgUrl } = liveUrls(settingsRef.current);
     if (!m3uUrl) {
       setLiveStatus({ kind: 'error', message: 'Set a playlist URL or Xtream login first.' });
       return;
     }
-    setLiveStatus({ kind: 'busy', message: 'Loading playlist…' });
+    const prev = liveMeta.current;
+    // Renewing only the guide needs the playlist it belongs to already in memory.
+    const guideOnly = what === 'guide' && !!prev && prev.m3uUrl === m3uUrl && storeRef.current.count > 0;
+    setLiveStatus({ kind: 'busy', message: guideOnly ? 'Updating guide…' : 'Loading playlist…' });
     try {
-      dbg('refresh: playlist download');
-      const chs = parseM3U(await fetchText(m3uUrl));
-      dbg(`refresh: playlist parsed, ${chs.length} channels`);
-      if (!chs.length) throw new Error('No channels found in playlist');
-      setStore(new ChannelStore(chs));
-      let guide: EpgData | null = null;
+      let chs = storeRef.current.all;
+      if (!guideOnly) {
+        dbg('refresh: playlist download');
+        chs = parseM3U(await fetchText(m3uUrl));
+        dbg(`refresh: playlist parsed, ${chs.length} channels`);
+        if (!chs.length) throw new Error('No channels found in playlist');
+        const next = new ChannelStore(chs);
+        setStore(next);
+        storeRef.current = next;
+      }
+      // If the guide can't be downloaded this time, the one already in memory (from the same address) stays:
+      // a server hiccup must not blank a guide that still has a day of programmes in it.
+      const kept = prev && prev.epgUrl === epgUrl ? epgRef.current : null;
+      let guide: EpgData | null = epgUrl ? kept : null;
+      let guideError: string | null = null;
       if (epgUrl) {
         setLiveStatus({ kind: 'busy', message: `${chs.length} channels. Loading guide…` });
         try {
@@ -180,19 +207,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             // without tvg-ids we have to keep everything and match by name
             wanted: wanted.size === chs.length ? wanted : undefined,
           });
+          dbg('refresh: guide parsed');
         } catch (e) {
-          setLiveStatus({ kind: 'error', message: `${chs.length} channels loaded. Guide failed: ${msg(e)}` });
+          guideError = msg(e);
+          dbg(`refresh: guide failed (${guideError})${kept ? '; keeping the previous guide' : ''}`);
         }
       }
-      dbg('refresh: guide parsed');
       setEpg(guide);
-      await saveLiveCache({ channels: chs, epg: guide, m3uUrl, epgUrl, fetchedAt: Date.now() });
+      epgRef.current = guide;
+      const fetchedAt = guideOnly ? prev!.fetchedAt : Date.now();
+      liveMeta.current = { m3uUrl, epgUrl, fetchedAt, guideAt: guide?.fetchedAt, guideTriedAt: epgUrl ? Date.now() : undefined };
+      await saveLiveCache({ channels: chs as LiveChannel[], epg: guide, m3uUrl, epgUrl, fetchedAt });
       dbg('refresh: saved');
-      setLiveStatus((s) => (s.kind === 'error' ? s : { kind: 'ok', message: `${chs.length} channels${guide ? `, ${Object.keys(guide.byChannel).length} with guide data` : ''}` }));
+      setLiveStatus(
+        guideError
+          ? { kind: 'error', message: `${chs.length} channels loaded. Guide failed: ${guideError}${guide ? ' (showing the previous guide)' : ''}` }
+          : { kind: 'ok', message: `${chs.length} channels${guide ? `, ${Object.keys(guide.byChannel).length} with guide data` : ''}` },
+      );
     } catch (e) {
       setLiveStatus({ kind: 'error', message: msg(e) });
     }
   }, []);
+
+  // One refresh at a time: the automatic check and "Refresh now" used to be able to run together, and whichever
+  // finished last overwrote the other's channels and cache.
+  const refreshLive = useCallback((what: 'all' | 'guide' = 'all'): Promise<void> => {
+    const urlsNow = () => { const u = liveUrls(settingsRef.current); return `${u.m3uUrl}\n${u.epgUrl}`; };
+    const start = (): Promise<void> => {
+      const run = { p: Promise.resolve(), what, urls: urlsNow() };
+      run.p = runRefresh(what).finally(() => { if (refreshing.current === run) refreshing.current = null; });
+      refreshing.current = run;
+      return run.p;
+    };
+    const cur = refreshing.current;
+    if (!cur) return start();
+    // The one in progress already covers this request: share it.
+    if (cur.urls === urlsNow() && (cur.what === 'all' || what === 'guide')) return cur.p;
+    // It doesn't (the addresses changed in Sources, or it is only fetching the guide and "Refresh now" wants both):
+    // run again once it has finished, rather than pretending the request was done.
+    return cur.p.catch(() => {}).then(() => refreshLive(what));
+  }, [runRefresh]);
+
+  const refreshIfStale = useCallback(() => {
+    const s = settingsRef.current;
+    const stale = liveStaleness(liveMeta.current, liveUrls(s), s.refresh, Date.now());
+    if (stale === 'none') return;
+    // A failed playlist download leaves everything stale: without this it was fetched again on every check and
+    // every return to the foreground (in a browser, every time the tab was looked at).
+    const urls = `${liveUrls(s).m3uUrl}\n${liveUrls(s).epgUrl}`;
+    if (stale === 'all' && autoTried.current.urls === urls && Date.now() - autoTried.current.at < GUIDE_RETRY_AFTER) return;
+    autoTried.current = { at: Date.now(), urls };
+    dbg(`live: stale=${stale}`);
+    refreshLive(stale).catch(() => {});
+  }, [refreshLive]);
+
+  // The app can stay open for days on a TV: re-check while it runs and whenever it comes back to the front.
+  useEffect(() => {
+    if (!ready) return;
+    const id = setInterval(refreshIfStale, STALE_CHECK_EVERY);
+    const sub = RNAppState.addEventListener('change', (state) => { if (state === 'active') refreshIfStale(); });
+    return () => { clearInterval(id); sub.remove(); };
+  }, [ready, refreshIfStale]);
 
   const programmesFor = useCallback(
     (c: LiveChannel): EpgProgramme[] => {
@@ -207,7 +282,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleFavourite = useCallback((id: string) => {
     setFavourites((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      saveFavourites(next);
+      saveFavourites(next).catch(() => {});
       return next;
     });
   }, []);

@@ -4,6 +4,7 @@ import { T } from '../components/atoms/T/T';
 import { Tile } from '../components/molecules/Tile/Tile';
 import { LiveTile } from '../components/molecules/LiveTile/LiveTile';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
+import { useDebounced } from '../lib/useDebounced';
 import { useApp } from '../state/AppState';
 import { ContentFocusContext } from '../lib/contentFocus';
 import { useTVEventHandler } from '../lib/tv';
@@ -93,11 +94,14 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
   const inLibrary = new Set(items.map((i) => norm(i.Name)));
   const toRequest = requestable.filter((r) => !inLibrary.has(norm(r.title)));
 
+  // Channel names are matched as you type (an index lookup). Looking through every programme of every channel is far
+  // heavier, so it waits until typing pauses rather than running on each letter.
+  const guideTerm = useDebounced(term, 350);
   const chans = useMemo(() => {
     if (!term) return [];
     const q = term.toLowerCase();
     const out: { c: LiveChannel; why?: string }[] = store.search(q, 12).map((c) => ({ c }));
-    if (out.length < 12 && term.length >= 3) {
+    if (out.length < 12 && term.length >= 3 && guideTerm === term) {
       const now = Date.now();
       for (const c of channels) {
         if (out.some((o) => o.c.id === c.id)) continue;
@@ -107,7 +111,7 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
       }
     }
     return out;
-  }, [term, store, channels, programmesFor]);
+  }, [term, guideTerm, store, channels, programmesFor]);
 
   const strip = (
     <Focusable

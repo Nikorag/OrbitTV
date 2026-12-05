@@ -34,20 +34,38 @@ export function guardCheck(timers: JfTimer[], ch: LiveChannel, limit: number): G
   const active = activeRecordings(timers);
   if (!active.length) return { block: false };
   if (active.some((t) => sameChannel(t.ChannelName, ch))) return { block: false };
-  if (active.length < limit) return { block: false };
+  // Streams in use = channels being recorded: two programmes recording back to back on one channel share a stream.
+  const inUse = new Set(active.map((t) => t.ChannelId ?? norm(t.ChannelName ?? t.Id))).size;
+  if (inUse < limit) return { block: false };
   return { block: true, recordings: active, limit };
 }
 
-/** Ask Jellyfin what is recording and check `ch`. Fails open: if the server can't be reached, don't get in the way. */
-export async function checkRecordingGuard(jf: MediaClient | null | undefined, setting: GuardSetting, ch: LiveChannel): Promise<GuardResult> {
+/** How long a channel change may wait for the server's answer before it goes ahead anyway. */
+export const GUARD_TIMEOUT_MS = 2000;
+
+/**
+ * Ask Jellyfin what is recording and check `ch`. Fails open: if the server can't be reached, or hasn't answered
+ * within `timeoutMs` (a sleeping server used to hold every channel change for the 20-second request timeout),
+ * don't get in the way.
+ */
+export async function checkRecordingGuard(jf: MediaClient | null | undefined, setting: GuardSetting, ch: LiveChannel, timeoutMs = GUARD_TIMEOUT_MS): Promise<GuardResult> {
   if (!jf || setting === 'Off') return { block: false };
+  const check = (async (): Promise<GuardResult> => {
+    try {
+      const timers = await jf.timers();
+      if (!activeRecordings(timers).length) return { block: false };
+      const limit = streamLimit(setting, setting === 'Auto' ? await jf.tunerCount() : 0);
+      return guardCheck(timers, ch, limit);
+    } catch {
+      return { block: false };
+    }
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUp = new Promise<GuardResult>((resolve) => { timer = setTimeout(() => resolve({ block: false }), timeoutMs); });
   try {
-    const timers = await jf.timers();
-    if (!activeRecordings(timers).length) return { block: false };
-    const limit = streamLimit(setting, setting === 'Auto' ? await jf.tunerCount() : 0);
-    return guardCheck(timers, ch, limit);
-  } catch {
-    return { block: false };
+    return await Promise.race([check, giveUp]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

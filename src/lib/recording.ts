@@ -4,7 +4,8 @@ import type { EpgProgramme } from './xmltv';
 
 const channelCache = new WeakMap<MediaClient, Promise<JfLiveChannel[]>>();
 
-export const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+// '+' is kept (as "plus") so a timeshift channel never matches its parent: "ITV +1" and "ITV1" used to both become "itv1".
+export const norm = (s: string) => s.toLowerCase().replace(/\+/g, 'plus').replace(/[^\p{L}\p{N}]/gu, '');
 export const normNoHd = (s: string) => norm(s.replace(/\b(hd|uhd|4k|fhd|sd)\b/gi, ''));
 
 /** Find the same channel on the Jellyfin server (matched by name, then channel number). */

@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, View } from 'react-nat
 import { T } from '../components/atoms/T/T';
 import { WebVodVideo } from '../components/organisms/WebVodVideo/WebVodVideo';
 import { LiveVideoSlot } from '../components/organisms/LiveVideoSlot/LiveVideoSlot';
+import { playbackPosition } from '../lib/playback';
 import { useApp } from '../state/AppState';
 import { fmtTime } from '../data';
 import { liveStream, useLiveStatus } from '../lib/liveStream';
@@ -118,6 +119,8 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
   };
 
   // ---- film: progress, end, up next --------------------------------------------
+  /** Where the film is, or where it is about to resume from if it hasn't started yet (see playbackPosition). */
+  const position = () => playbackPosition({ started: pendingSeek.current === null, current: el.current?.currentTime ?? 0, pendingSeek: pendingSeek.current, resumeSecs: 0 });
   const stopped = useRef(false);
   useEffect(() => {
     if (!vod || !jf) return;
@@ -128,11 +131,12 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
       tick((x) => x + 1);
       const v = el.current;
       if (v && hasEnded(v.currentTime, v.duration)) endRef.current();
-      if (v && ++n % 15 === 0) jf.reportProgress(id, session.current, Math.floor(v.currentTime * TICKS), v.paused);
+      // not until the resume seek has happened: a slow start must not report "at 0:00" and wipe the resume point
+      if (v && ++n % 15 === 0 && pendingSeek.current === null) jf.reportProgress(id, session.current, Math.floor(v.currentTime * TICKS), v.paused);
     }, 1000);
     return () => {
       clearInterval(t);
-      if (!stopped.current) { stopped.current = true; jf.reportStopped(id, session.current, Math.floor((el.current?.currentTime ?? 0) * TICKS)); }
+      if (!stopped.current) { stopped.current = true; jf.reportStopped(id, session.current, Math.floor(position() * TICKS)); }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vodId]);
@@ -154,7 +158,7 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
     left.current = true;
     stopped.current = true;
     el.current?.pause();
-    jf?.reportStopped(vod.item.Id, session.current, Math.floor((el.current?.currentTime ?? 0) * TICKS));
+    jf?.reportStopped(vod.item.Id, session.current, Math.floor(position() * TICKS));
     if (toNext && nextEp && onPlayNext) onPlayNext(nextEp); else onExit();
   }, [vod, jf, nextEp, onPlayNext, onExit]);
 

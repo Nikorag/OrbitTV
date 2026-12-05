@@ -1,6 +1,10 @@
 # Which hosts /proxy may reach. Home-network addresses by default (10.x, 192.168.x, 172.16-31.x, single-word
 # names such as "nas" and *.local / *.lan). Extra hosts: set ORBIT_PROXY_ALLOW to a regex, e.g. 'iptv\.example\.com(:[0-9]+)?'
 # or '.*' for anything. Set ORBIT_PROXY=0 to disable the route entirely.
+#
+# SECURITY: /proxy has no login of its own. Anyone who can open this site can make requests to every host the
+# allow-list permits, from inside your network. Do not publish this container to the internet without authentication
+# in front of it (your reverse proxy's auth, a VPN or Tailscale), and keep ORBIT_PROXY_ALLOW as narrow as you can.
 map $request_uri $orbit_host {
   default "";
   "~^/proxy/https?/(?<h>[^/?]+)" $h;
@@ -11,6 +15,9 @@ map $request_uri $orbit_target {
 }
 map $orbit_host $orbit_allowed {
   default 0;
+  # Never this container itself, IPv6 literals or link-local (cloud metadata) addresses, whatever ORBIT_PROXY_ALLOW
+  # says ("localhost" would otherwise pass as a single-word name). First match wins.
+  "~*^(localhost|127\.[0-9.]+|0\.0\.0\.0|\[[0-9a-f:.]*\]|169\.254\.[0-9.]+)(:[0-9]+)?$" 0;
   "~*^(10\.[0-9.]+|192\.168\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|[a-z0-9-]+|[a-z0-9.-]+\.(local|lan))(:[0-9]+)?$" ${ORBIT_PROXY};
   "~*^(${ORBIT_PROXY_ALLOW})$" ${ORBIT_PROXY};
 }
@@ -52,7 +59,18 @@ server {
     proxy_read_timeout 1h;
     client_max_body_size 20m;
     add_header Cache-Control "no-store";
+    # What an upstream sends back is served from Orbit's own address, where the app keeps its tokens and keys:
+    # never let it run as a page here, and keep cookies from crossing between this site and the upstreams.
+    # (A provider that needs a session cookie between its playlist and its segments won't work through the proxy.)
+    add_header Content-Security-Policy "sandbox; default-src 'none'" always;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    # Stream and API addresses carry tokens and provider passwords: keep them out of the access log. (nginx still
+    # writes the address to the error log when an upstream fails.)
+    access_log off;
   }
 
+  # A missing build file is a 404, not the page: otherwise the service worker could cache index.html under its name.
+  location /assets/ { try_files $uri =404; }
   location / { try_files $uri $uri/ /index.html; }
 }

@@ -185,6 +185,9 @@ export async function fetchSonarr(cfg: ArrConfig, now = Date.now()): Promise<Com
 export type ComingData = { movies: ComingItem[]; episodes: ComingItem[]; errors: { radarr?: string; sonarr?: string } };
 
 let cache: { key: string; at: number; data: ComingData } | null = null;
+let inflight: { key: string; p: Promise<ComingData> } | null = null;
+/** A result with a failure in it is only reused this long, so a TV that woke before its Wi-Fi isn't left empty for 15 minutes. */
+const ERROR_TTL = 30_000;
 const TTL = 15 * 60_000;
 const configured = (c?: ArrConfig) => (c && c.url.trim() && c.key.trim() ? c : undefined);
 
@@ -193,12 +196,19 @@ export async function loadComingSoon(radarr?: ArrConfig, sonarr?: ArrConfig, for
   const r = configured(radarr);
   const s = configured(sonarr);
   const key = `${r?.url}|${r?.key}|${s?.url}|${s?.key}`;
-  if (!force && cache && cache.key === key && Date.now() - cache.at < TTL) return cache.data;
+  const failed = (d: ComingData) => !!(d.errors.radarr || d.errors.sonarr);
+  if (!force && cache && cache.key === key && Date.now() - cache.at < (failed(cache.data) ? ERROR_TTL : TTL)) return cache.data;
+  if (!force && inflight?.key === key) return inflight.p; // Home and a detail page asking together share one download
+  const p = fetchComingSoon(r, s).then((data) => { cache = { key, at: Date.now(), data }; return data; }).finally(() => { if (inflight?.p === p) inflight = null; });
+  inflight = { key, p };
+  return p;
+}
+
+async function fetchComingSoon(r?: ArrConfig, s?: ArrConfig): Promise<ComingData> {
   const data: ComingData = { movies: [], episodes: [], errors: {} };
   await Promise.all([
     r ? fetchRadarr(r).then((v) => { data.movies = v; }).catch((e) => { data.errors.radarr = e instanceof Error ? e.message : String(e); }) : undefined,
     s ? fetchSonarr(s).then((v) => { data.episodes = v; }).catch((e) => { data.errors.sonarr = e instanceof Error ? e.message : String(e); }) : undefined,
   ]);
-  cache = { key, at: Date.now(), data };
   return data;
 }

@@ -57,3 +57,19 @@ describe('pickLive', () => {
     expect(picks.map((p) => p.c.id)).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('titles in other scripts', () => {
+  it('keeps different non-Latin titles as separate picks', () => {
+    const picks = run([
+      [chan('r', 'Россия 1', 1), [prog('Вести', -5, 40)]],
+      [chan('j', 'NHK', 2), [prog('ニュース', -5, 40)]],
+      [chan('a', 'Al Jazeera', 3), [prog('الأخبار', -5, 40)]],
+      [chan('r2', 'Россия 24', 4), [prog('Вести', -5, 40)]], // the same title still collapses to one
+    ]);
+    expect(picks.map((p) => p.p.title).sort()).toEqual(['Вести', 'ニュース', 'الأخبار'].sort());
+  });
+  it('still shows programmes whose title has no letters or digits', () => {
+    const picks = run([[chan('x', 'X', 1), [prog('!!!', -5, 40)]], [chan('y', 'Y', 2), [prog('???', -5, 40)]]]);
+    expect(picks).toHaveLength(2);
+  });
+});

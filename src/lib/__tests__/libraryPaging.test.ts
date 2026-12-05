@@ -44,3 +44,21 @@ describe('library paging', () => {
     expect(jf.libraryPage).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('library paging when the server\'s count is off', () => {
+  it('stops asking once a page adds nothing new', async () => {
+    const all = make(PAGE + 10);
+    // The server says there are more items than it will ever return (something was deleted while scrolling).
+    const libraryPage = jest.fn(async ({ startIndex = 0, limit = 200 }: { startIndex?: number; limit?: number }) => ({ items: all.slice(startIndex, startIndex + limit), total: PAGE + 50 }));
+    const jf = { libraryPage } as any;
+    const k = { types: 'Movie' };
+    await loadMoreLibrary(jf, k);
+    await loadMoreLibrary(jf, k);
+    const r = await loadMoreLibrary(jf, k); // nothing new comes back
+    expect(r.items).toHaveLength(PAGE + 10);
+    expect(r.total).toBe(PAGE + 10);
+    await loadMoreLibrary(jf, k);
+    await loadMoreLibrary(jf, k);
+    expect(libraryPage).toHaveBeenCalledTimes(3);
+  });
+});

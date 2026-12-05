@@ -20,8 +20,8 @@ export const HERO_COUNT = 5;
 export function useRandomHeroes(jf: MediaClient | null): JfItem[] | undefined {
   const [items, setItems] = useState<JfItem[] | undefined>(() => (jf ? heroPicks.get(jf) : undefined));
   useEffect(() => {
-    if (!jf) return;
-    if (heroPicks.has(jf)) { setItems(heroPicks.get(jf)); return; }
+    setItems(jf ? heroPicks.get(jf) : undefined); // never keep another server's picks
+    if (!jf || heroPicks.has(jf)) return;
     let alive = true;
     // A random sample from across the whole library (not just its first page alphabetically).
     Promise.all([jf.libraryPage({ types: 'Movie', limit: 60, sortBy: 'Random' }), jf.libraryPage({ types: 'Series', limit: 60, sortBy: 'Random' })])
@@ -32,7 +32,7 @@ export function useRandomHeroes(jf: MediaClient | null): JfItem[] | undefined {
         heroPicks.set(jf, picks);
         if (alive) setItems(picks);
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setItems([]); }); // no random picks: fall back to the latest titles instead of an empty hero for ever
     return () => { alive = false; };
   }, [jf]);
   return items; // undefined while loading

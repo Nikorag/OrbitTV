@@ -17,6 +17,21 @@ const set = (s: LiveStatus) => {
 let player: VideoPlayer | null = null;
 let current: string | null = null;
 
+/**
+ * IPTV streams drop all the time (provider hiccups, Wi-Fi, a transcoder restarting). Before telling the viewer a
+ * channel "could not be played", try it again a few times, a little further apart each time.
+ */
+export const RETRY_DELAYS_MS = [1000, 3000, 6000];
+let attempts = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const cancelRetry = () => { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } };
+
+function load(url: string) {
+  const p = getPlayer();
+  p.replace({ uri: url, contentType: /\.m3u8(\?|$)/i.test(url) ? 'hls' : 'auto' });
+  p.play();
+}
+
 function getPlayer(): VideoPlayer {
   if (!player) {
     player = createVideoPlayer(null);
@@ -24,9 +39,19 @@ function getPlayer(): VideoPlayer {
     player.muted = false;
     player.addListener('statusChange', ({ status: st, error }) => {
       if (!current) return;
-      if (st === 'readyToPlay') set({ state: 'ready' });
+      if (st === 'readyToPlay') { attempts = 0; set({ state: 'ready' }); }
       else if (st === 'loading') set({ state: 'loading' });
-      else if (st === 'error') set({ state: 'error', message: error?.message ?? 'This stream could not be played.' });
+      else if (st === 'error') {
+        if (retryTimer) return; // already waiting to try again
+        if (attempts >= RETRY_DELAYS_MS.length) { set({ state: 'error', message: error?.message ?? 'This stream could not be played.' }); return; }
+        const url = current;
+        set({ state: 'loading' });
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (current !== url) return; // the viewer moved on while we waited
+          try { load(url); } catch { set({ state: 'error', message: 'This stream could not be played.' }); }
+        }, RETRY_DELAYS_MS[attempts++]);
+      }
     });
   }
   return player;
@@ -39,13 +64,15 @@ export const liveStream = {
   /** Start `url`; does nothing if it is already the active stream. */
   play(url: string) {
     if (current === url && status.state !== 'error') return;
+    cancelRetry();
+    attempts = 0;
     current = url;
     set({ state: 'loading' });
-    const p = getPlayer();
-    p.replace({ uri: url, contentType: /\.m3u8(\?|$)/i.test(url) ? 'hls' : 'auto' });
-    p.play();
+    load(url);
   },
   stop() {
+    cancelRetry();
+    attempts = 0;
     if (!current) return;
     current = null;
     try { player?.pause(); player?.replace(null); } catch {}

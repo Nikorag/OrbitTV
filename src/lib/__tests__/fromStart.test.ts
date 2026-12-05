@@ -69,3 +69,24 @@ describe('timing and recordings', () => {
     expect(findRecording(recs, ch, prog({ start: start + 3600_000 }))).toBeUndefined();
   });
 });
+
+describe('library lookups are remembered per server, and only when they succeed', () => {
+  const eps = [ep('a', 'Pilot', 1, 1)];
+  it('asks again after a failure instead of remembering "nothing"', async () => {
+    let down = true;
+    const jf: any = { search: jest.fn(async () => { if (down) throw new Error('down'); return [{ Id: 's1', Name: 'Lost', Type: 'Series' }]; }), episodes: async () => eps };
+    const p = prog({ title: 'Lost', season: 1, episode: 1 });
+    expect(await findLibraryItem(jf, p)).toBeNull();
+    down = false;
+    expect((await findLibraryItem(jf, p))?.Id).toBe('a');
+    await findLibraryItem(jf, p);
+    expect(jf.search).toHaveBeenCalledTimes(2); // the success is cached
+  });
+  it('never offers one server\'s item on another', async () => {
+    const p = prog({ title: 'Heat' });
+    const one: any = { search: async () => [{ Id: 'server-one-heat', Name: 'Heat', Type: 'Movie' }] };
+    const two: any = { search: async () => [] };
+    expect((await findLibraryItem(one, p))?.Id).toBe('server-one-heat');
+    expect(await findLibraryItem(two, p)).toBeNull();
+  });
+});

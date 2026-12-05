@@ -9,6 +9,7 @@ ios/
 
 # Android build output (the android/ project itself is tracked: it holds the TV customisations)
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/app/.cxx/

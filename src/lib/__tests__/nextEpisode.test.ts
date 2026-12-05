@@ -56,3 +56,20 @@ describe('nextSecsLeft', () => {
     expect(nextSecsLeft(2400 - NEXT_WINDOW_S, 2400)).toBe(NEXT_WINDOW_S);
   });
 });
+
+describe('playerNeedsClock', () => {
+  const { playerNeedsClock } = require('../nextEpisode') as typeof import('../nextEpisode');
+  const hidden = { overlay: false, offer: false, vod: false, cur: 0, dur: 0 };
+  it('is off while nothing time-dependent is on screen (live TV or a film with the overlay hidden)', () => {
+    expect(playerNeedsClock(hidden)).toBe(false);
+    expect(playerNeedsClock({ ...hidden, vod: true, cur: 600, dur: 3000 })).toBe(false);
+  });
+  it('is on while the overlay or the Watch from start card shows', () => {
+    expect(playerNeedsClock({ ...hidden, overlay: true })).toBe(true);
+    expect(playerNeedsClock({ ...hidden, offer: true })).toBe(true);
+  });
+  it('comes on for the last 30 seconds of a video so the Up next card can appear, but never for live TV', () => {
+    expect(playerNeedsClock({ ...hidden, vod: true, cur: 2975, dur: 3000 })).toBe(true);
+    expect(playerNeedsClock({ ...hidden, vod: false, cur: 2975, dur: 3000 })).toBe(false);
+  });
+});

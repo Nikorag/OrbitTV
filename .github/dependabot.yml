@@ -18,3 +18,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # the node and nginx base images of the web image
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

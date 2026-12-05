@@ -11,7 +11,7 @@ export function useComingSoon(): ComingData & { loading: boolean } {
   const [data, setData] = useState<ComingData>(EMPTY);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
-    if (!(radarrUrl && radarrKey) && !(sonarrUrl && sonarrKey)) { setData(EMPTY); return; }
+    if (!(radarrUrl && radarrKey) && !(sonarrUrl && sonarrKey)) { setData(EMPTY); setLoading(false); return; }
     let alive = true;
     setLoading(true);
     loadComingSoon({ url: radarrUrl, key: radarrKey }, { url: sonarrUrl, key: sonarrKey })

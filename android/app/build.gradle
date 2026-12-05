@@ -98,6 +98,14 @@ android {
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
+    // A private release key is used when one is supplied through the environment (see "Release signing" in
+    // CONTRIBUTING.md); otherwise release builds fall back to the public debug key, as they always have.
+    def releaseKeystore = System.getenv('ORBIT_KEYSTORE_FILE')
+    if (releaseKeystore && !file(releaseKeystore).exists()) {
+        // Never fall back silently: a typo in the path would publish a debug-signed build that looks like a real one.
+        throw new GradleException("ORBIT_KEYSTORE_FILE is set but there is no file at ${file(releaseKeystore)} (relative paths are resolved from android/app)")
+    }
+    def hasReleaseKey = releaseKeystore as boolean
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -105,15 +113,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseKey) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ORBIT_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ORBIT_KEY_ALIAS')
+                keyPassword System.getenv('ORBIT_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

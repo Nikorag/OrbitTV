@@ -79,7 +79,7 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
   else if (route?.name === 'guide') body = <ChannelGuide channel={route.channel} onBack={pop} onOpen={setAiring} />;
   else if (route?.name === 'soon') body = <PhoneComingSoon item={route.item} onBack={pop} />;
   else if (tab === 'home') body = <PhoneHome onOpen={openItem} onOpenSoon={(item) => push({ name: 'soon', item })} onPlayChannel={playChannel} onSettings={() => go('settings')} />;
-  else if (tab === 'movies' || tab === 'shows') body = <PhoneLibrary kind={tab} onOpen={openItem} />;
+  else if (tab === 'movies' || tab === 'shows') body = <PhoneLibrary key={tab} kind={tab} onOpen={openItem} />;
   else if (tab === 'recordings') body = <PhoneRecordings onPlay={playItem} onSettings={() => go('settings')} />;
   else if (tab === 'search') body = <PhoneSearch onOpen={openItem} onChannel={playChannel} />;
   else if (tab === 'settings') body = <PhoneSettings />;

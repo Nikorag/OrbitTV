@@ -37,7 +37,8 @@ export function exactByName(items: JfItem[], type: 'Series' | 'Movie', title: st
   return hit.length === 1 ? hit[0] : undefined;
 }
 
-const cache = new Map<string, Promise<JfItem | null>>();
+// Per server connection, so an answer from one server (or user) is never offered on another.
+const caches = new WeakMap<MediaClient, Map<string, Promise<JfItem | null>>>();
 
 /**
  * The library item for this programme, or null. A series needs a matching episode (by numbers or title);
@@ -46,6 +47,9 @@ const cache = new Map<string, Promise<JfItem | null>>();
  */
 export function findLibraryItem(jf: MediaClient, p: EpgProgramme): Promise<JfItem | null> {
   const key = `${norm(p.title)}|${norm(p.subTitle ?? '')}|${p.season ?? ''}|${p.episode ?? ''}`;
+  let cache = caches.get(jf);
+  if (!cache) caches.set(jf, (cache = new Map()));
+  const mine = cache;
   let r = cache.get(key);
   if (!r) {
     r = (async () => {
@@ -56,7 +60,10 @@ export function findLibraryItem(jf: MediaClient, p: EpgProgramme): Promise<JfIte
         if (series) return findEpisode(await jf.episodes(series.Id), p) ?? null;
       }
       return exactByName(found, 'Movie', p.title) ?? null;
-    })().catch(() => null);
+    })().catch(() => {
+      mine.delete(key); // a server that didn't answer this time may next time: only real answers are remembered
+      return null;
+    });
     cache.set(key, r);
   }
   return r;

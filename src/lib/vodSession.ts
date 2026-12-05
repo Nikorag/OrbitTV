@@ -36,6 +36,11 @@ export const vodSession = {
     }
     return null;
   },
+  /** Empty the player whether or not anything is parked (leaving a video that never started, or that failed). */
+  stop() {
+    parked = null;
+    try { player?.pause(); player?.replace(null); } catch {}
+  },
   /** Drop whatever is parked (telling Jellyfin it stopped) and empty the player. */
   release(jf?: MediaClient | null) {
     if (parked && jf) {
