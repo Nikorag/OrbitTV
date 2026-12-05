@@ -52,7 +52,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^29.7.0",
     "pixelmatch": "^8.0.0",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
     "storybook": "^11.0.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
