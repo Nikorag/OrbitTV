@@ -44,7 +44,7 @@ export function AppsScreen() {
         <T size={18} weight={300} color={colors.textSoft} style={{ marginLeft: 36, marginTop: 6, marginBottom: 14 }}>Select an app to add it to, or remove it from, your Apps. Back to return.</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, paddingHorizontal: 36, width: 36 * 2 + COLS * 200 + (COLS - 1) * 16 }}>
           {installed.map((a) => (
-            <AppTile key={a.id} id={a.id} label={a.label} checked={isShown(a.id)} onPress={() => (isShown(a.id) ? remove(a.id) : add(a.id))} />
+            <AppTile key={a.id} id={a.id} label={a.label} labelAlways checked={isShown(a.id)} onPress={() => (isShown(a.id) ? remove(a.id) : add(a.id))} />
           ))}
         </View>
         {installed.length === 0 ? <T size={20} weight={300} color={colors.textSoft} style={{ marginLeft: 36 }}>No apps were found on this device.</T> : null}
@@ -52,20 +52,22 @@ export function AppsScreen() {
     );
   }
 
+  // Stacked rows with light headings, like Sky's Apps page: your apps, then a row to find more.
   return (
-    <View key="carousel" style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }}>
-      <View style={{ marginTop: 150 }}>
-        <SectionTitle weight={400} top={0}>Apps</SectionTitle>
-        <FocusStrip style={{ marginTop: 14 }}>
-          {[
-            ...shown.map((a) => <AppTile key={a.id} id={a.id} label={a.label} onPress={() => open(a.id, a.label)} onLongPress={() => remove(a.id)} />),
-            <AppTile key="__all" label="All Apps" preferred={cameBack} onPress={() => { setAll(true); setCameBack(false); }} />,
-          ]}
+    <ScrollView key="carousel" style={{ position: 'absolute', left: 320, top: 0, width: 960, height: 720 }} contentContainerStyle={{ paddingTop: 100, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+      <SectionTitle weight={400} top={0}>My apps</SectionTitle>
+      {shown.length ? (
+        <FocusStrip style={{ marginTop: 10 }} contentStyle={{ gap: 24 }}>
+          {shown.map((a) => <AppTile key={a.id} id={a.id} label={a.label} onPress={() => open(a.id, a.label)} onLongPress={() => remove(a.id)} />)}
         </FocusStrip>
-        <T size={18} weight={300} color={colors.textSoft} style={{ marginLeft: 36, marginTop: 14 }}>
-          {note || (shown.length ? 'Hold OK on an app to remove it. Add more from All Apps.' : 'Nothing here yet. Open All Apps to choose the apps you want.')}
-        </T>
-      </View>
-    </View>
+      ) : (
+        <T size={20} weight={300} color={colors.textSoft} style={{ marginLeft: 36, marginTop: 14, marginBottom: 14 }}>Nothing here yet. Open All Apps to choose the apps you want.</T>
+      )}
+      <T size={16} weight={300} color={colors.textSoft} style={{ marginLeft: 36, marginTop: 2 }}>{note || (shown.length ? 'Hold OK on an app to remove it.' : '')}</T>
+      <SectionTitle weight={400} top={26}>More</SectionTitle>
+      <FocusStrip style={{ marginTop: 10 }} contentStyle={{ gap: 24 }}>
+        <AppTile key="__all" label="All Apps" preferred={cameBack} onPress={() => { setAll(true); setCameBack(false); }} />
+      </FocusStrip>
+    </ScrollView>
   );
 }
