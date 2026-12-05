@@ -5,6 +5,7 @@ import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
 import { packChannels, unpackChannels } from './channelStore';
 import type { TrackPref } from './tracks';
+import { AppsChoice, NO_CHOICE } from './apps';
 
 export type Settings = {
   /** Which media server the address below is: Jellyfin, Emby or Plex. */
@@ -140,3 +141,7 @@ export async function saveLiveCache(c: LiveCache) {
     /* cache is best-effort */
   }
 }
+
+/** Which apps the Apps screen shows beyond the automatic ones, and which automatic ones were removed. */
+export const loadApps = async (): Promise<AppsChoice> => ({ ...NO_CHOICE, ...(await getJson<Partial<AppsChoice>>('orbit.apps')) });
+export const saveApps = (c: AppsChoice) => AsyncStorage.setItem('orbit.apps', JSON.stringify(c)).catch(() => {});

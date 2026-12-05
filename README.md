@@ -80,6 +80,7 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Next up.** A Home row with the next unwatched episode of each show you're following (Next Up on Jellyfin and Emby, On Deck on Plex), under Continue watching.
 - **Home hero.** Random library titles and programmes that are on now, rotating every 10 seconds. The title colour is chosen from the artwork for contrast. Press Up from the picks to focus it, Left and Right to browse, OK to open.
 - **Today's top picks.** Live programmes ranked by favourites, the last channel you watched, how recently they started, length and description, de-duplicated by title. Then your next unfinished episode and the latest films.
+- **Apps launcher.** An *Apps* menu (Android TV and Fire TV only) with your apps as squares in a carousel. The streaming apps it finds installed (BBC iPlayer, Netflix, Disney+, Prime Video, ITVX, Channel 4, Channel 5, NOW, Jellyfin and Plex) are added automatically. Everything else is added from *All Apps*: select an app there to add or remove it. Hold OK on an app in the carousel to remove it. Select an app to launch it.
 - **Search.** A letter strip down the side; searches your movies and shows and your live channels.
 - **Resume last channel.** Optionally start the last channel you watched in the preview window when the app opens.
 - **Favourites.** Mark channels from the guide and get a favourites-only guide.
