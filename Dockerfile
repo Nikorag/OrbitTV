@@ -13,7 +13,7 @@ RUN if [ -n "$APP_VERSION" ]; then \
     fi
 RUN npm run build:web
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 # nginx fills ${...} in templates from the environment when the container starts
 COPY docker/default.conf.template /etc/nginx/templates/default.conf.template
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
