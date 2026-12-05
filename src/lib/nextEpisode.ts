@@ -1,9 +1,13 @@
 import type { JfItem } from './jellyfin';
 
-/** The "Up next" card appears when this many seconds remain... */
+/**
+ * The "Up next" card appears when this many seconds remain. Its countdown is the time left in the episode, so the
+ * next one starts exactly as this one finishes (and the card stays put while paused).
+ */
 export const NEXT_WINDOW_S = 30;
-/** ...and plays the next episode automatically after this long if you do nothing. */
-export const NEXT_COUNTDOWN_S = 10;
+
+/** Whole seconds until the episode ends, for the card's countdown. */
+export const nextSecsLeft = (cur: number, dur: number) => (Number.isFinite(dur) ? Math.max(0, Math.ceil(dur - cur)) : 0);
 
 const order = (a: JfItem, b: JfItem) =>
   (a.ParentIndexNumber ?? 0) - (b.ParentIndexNumber ?? 0) || (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0);
