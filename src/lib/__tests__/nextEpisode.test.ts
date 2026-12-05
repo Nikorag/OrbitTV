@@ -1,4 +1,4 @@
-import { hasEnded, inNextWindow, nextEpisode } from '../nextEpisode';
+import { hasEnded, inNextWindow, nextEpisode, nextSecsLeft, NEXT_WINDOW_S } from '../nextEpisode';
 import type { JfItem } from '../jellyfin';
 
 const ep = (Id: string, s: number, e: number): JfItem => ({ Id, Name: Id, Type: 'Episode', ParentIndexNumber: s, IndexNumber: e });
@@ -36,5 +36,23 @@ describe('playback windows', () => {
     expect(hasEnded(2399.5, 2400)).toBe(true);
     expect(hasEnded(1000, 2400)).toBe(false);
     expect(hasEnded(0, 0)).toBe(false);
+  });
+});
+
+describe('nextSecsLeft', () => {
+  it('counts down the time left in the episode, reaching zero as it ends', () => {
+    expect(nextSecsLeft(2370, 2400)).toBe(30);
+    expect(nextSecsLeft(2370.4, 2400)).toBe(30);
+    expect(nextSecsLeft(2399.2, 2400)).toBe(1);
+    expect(nextSecsLeft(2400, 2400)).toBe(0);
+  });
+  it('never goes negative or NaN', () => {
+    expect(nextSecsLeft(2401, 2400)).toBe(0);
+    expect(nextSecsLeft(5, NaN)).toBe(0);
+  });
+  it('starts the countdown at the card window, so the card and the episode end together', () => {
+    // the card appears when NEXT_WINDOW_S remain, and its first reading is that same number
+    expect(inNextWindow(2400 - NEXT_WINDOW_S, 2400)).toBe(true);
+    expect(nextSecsLeft(2400 - NEXT_WINDOW_S, 2400)).toBe(NEXT_WINDOW_S);
   });
 });

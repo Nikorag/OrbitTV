@@ -11,7 +11,7 @@ import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
 import { audioStreams, choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, resolveChoice, streamLabel, subtitleStreams, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
-import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/nextEpisode';
+import { hasEnded, inNextWindow, NEXT_WINDOW_S, nextEpisode, nextSecsLeft } from '../lib/nextEpisode';
 import { findFromStart, markOffered, OFFER_SECONDS, wasOffered, worthOffering } from '../lib/fromStart';
 import { useRecordingNotice } from '../hooks/useRecordingNotice';
 import { colors } from '../theme';
@@ -162,7 +162,7 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
   const cur = el.current?.currentTime ?? 0;
   const dur = el.current?.duration ?? 0;
   const cardOn = !!vod && autoNext && !dismissedNext && !left.current && inNextWindow(cur, Number.isFinite(dur) ? dur : 0);
-  const secsLeft = Math.max(0, Math.ceil(Math.min(NEXT_COUNTDOWN_S, (Number.isFinite(dur) ? dur : 0) - cur)));
+  const secsLeft = nextSecsLeft(cur, dur);
   endRef.current = () => finish(autoNext && !dismissedNext);
   // the countdown card plays the next episode when it runs out
   useEffect(() => {
@@ -261,7 +261,7 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
           actions={[{ label: 'Watch from start', primary: true, onPress: () => { const it = offer.item; setOffer(null); onWatchFromStart?.(it); } }, { label: 'Keep watching', onPress: () => setOffer(null) }]} />
       )}
       {cardOn && nextEp && jf && (
-        <Card heading="Up next" status={`Playing in ${secsLeft}s`} image={jf.landscape(nextEp, 360)} title={itemTitle(nextEp)} sub={nextEp.Overview} pct={Math.min(1, Math.max(0, 1 - secsLeft / NEXT_COUNTDOWN_S))}
+        <Card heading="Up next" status={`Playing in ${secsLeft}s`} image={jf.landscape(nextEp, 360)} title={itemTitle(nextEp)} sub={nextEp.Overview} pct={Math.min(1, Math.max(0, 1 - secsLeft / NEXT_WINDOW_S))}
           actions={[{ label: 'Play now', primary: true, onPress: () => finish(true) }, { label: 'Cancel', onPress: () => setDismissedNext(true) }]} />
       )}
 

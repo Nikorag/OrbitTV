@@ -16,7 +16,7 @@ import { TrackMenu } from '../components/molecules/TrackMenu/TrackMenu';
 import { choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
-import { hasEnded, inNextWindow, NEXT_COUNTDOWN_S, nextEpisode } from '../lib/nextEpisode';
+import { hasEnded, inNextWindow, nextEpisode, nextSecsLeft } from '../lib/nextEpisode';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { NextBanner } from '../components/organisms/NextBanner/NextBanner';
@@ -299,15 +299,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const durT = ctl.duration;
   const cardOn = source.kind === 'vod' && autoNext && !dismissed && !left.current && inNextWindow(curT, durT);
   const cardRun = cardOn && ctl.playing; // a paused episode never skips itself
-  const cardSince = useRef<number | null>(null);
-  useEffect(() => {
-    if (!cardRun) { cardSince.current = null; return; }
-    cardSince.current = Date.now();
-    const t = setTimeout(() => finish(true), NEXT_COUNTDOWN_S * 1000);
-    return () => clearTimeout(t);
-  }, [cardRun, finish]);
+  // No timer of its own: the card counts down the time left in the episode, and the next one starts when it ends.
   endRef.current = () => finish(autoNext && !dismissed); // played to the end: next episode, or Home
-  const secsLeft = cardSince.current ? Math.max(0, Math.ceil(NEXT_COUNTDOWN_S - (Date.now() - cardSince.current) / 1000)) : NEXT_COUNTDOWN_S;
+  const secsLeft = nextSecsLeft(curT, durT);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

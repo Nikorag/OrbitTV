@@ -3,11 +3,11 @@ import { Image, View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Glass } from '../../atoms/Glass/Glass';
 import { Eyebrow } from '../../atoms/Eyebrow/Eyebrow';
-import { NEXT_COUNTDOWN_S } from '../../../lib/nextEpisode';
+import { NEXT_WINDOW_S } from '../../../lib/nextEpisode';
 import { colors } from '../../../theme';
 
 /** Up next / Watch from start card over the video, in the same glass look as the live TV channel overlay. */
-export function NextBanner({ imageUri, title, code, overview, secs, running, heading = 'Up next', status, okLabel = 'Play now', backLabel = 'Cancel', total = NEXT_COUNTDOWN_S }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean; heading?: string; status?: string; okLabel?: string; backLabel?: string; total?: number }) {
+export function NextBanner({ imageUri, title, code, overview, secs, running, heading = 'Up next', status, okLabel = 'Play now', backLabel = 'Cancel', total = NEXT_WINDOW_S }: { imageUri?: string; title: string; code: string; overview?: string; secs: number; running: boolean; heading?: string; status?: string; okLabel?: string; backLabel?: string; total?: number }) {
   const pct = running ? Math.min(1, Math.max(0, 1 - secs / total)) : 0;
   const action = (key: string, label: string, top: number, primary?: boolean) => (
     <View style={{ position: 'absolute', left: 1040, top, width: 200, height: 70, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: primary ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: primary ? colors.white : 'rgba(255,255,255,0.35)' }}>
