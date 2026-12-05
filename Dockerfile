@@ -3,7 +3,7 @@
 #   docker run -p 8080:80 orbit-web
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci --ignore-scripts
 COPY . .
 # Stamp the version shown in Settings > About (the release workflow passes the tag)
