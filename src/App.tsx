@@ -13,6 +13,7 @@ import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
 import { PhoneApp } from './phone/PhoneApp';
 import { useIsPhone } from './phone/useIsPhone';
 import { SearchScreen } from './screens/SearchScreen';
+import { AppsScreen } from './screens/AppsScreen';
 import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import type { ComingItem } from './lib/arr';
 import { GuideNav } from './components/molecules/GuideNav/GuideNav';
@@ -231,6 +232,7 @@ function Shell() {
   else if (menu === 'favourites') content = <GuideScreen favouritesOnly onPlay={playChannel} onGoSources={goSources} />;
   else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
   else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
+  else if (menu === 'apps') content = <AppsScreen />;
   else if (menu === 'sources') content = <SourcesScreen section={section} />;
   else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
   else content = <HomeScreen onOpen={open} onOpenSoon={openSoon} onPlayChannel={playChannel} onGoSources={goSources} />;

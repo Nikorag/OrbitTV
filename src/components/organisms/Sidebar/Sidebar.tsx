@@ -10,6 +10,7 @@ import { LivePreview } from '../LivePreview/LivePreview';
 import { VodVideoSlot } from '../VodVideoSlot/VodVideoSlot';
 import { OrbitMark } from '../../atoms/OrbitMark/OrbitMark';
 import { useApp } from '../../../state/AppState';
+import { launcherAvailable } from '../../../lib/launcher';
 import { useProgrammeArt } from '../../../lib/artwork';
 import type { MenuKey, Preview } from '../../../data';
 
@@ -21,6 +22,7 @@ export const MENU: { key: MenuKey; label: string }[] = [
   { key: 'movies', label: 'Movies' },
   { key: 'shows', label: 'TV shows' },
   { key: 'search', label: 'Search' },
+  { key: 'apps', label: 'Apps' },
   { key: 'sources', label: 'Sources' },
   { key: 'quit', label: 'Quit' },
 ];
@@ -52,6 +54,8 @@ type Props = {
 
 export function Sidebar({ active, onSelect, preview, showClock = true, preferMenu = true, children }: Props) {
   const time = useClock();
+  // The Apps entry only exists where the app can list and launch other apps (the Android TV build).
+  const items = MENU.filter((m) => m.key !== 'apps' || launcherAvailable);
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width: 320, height: 720 }}>
       <LinearGradient colors={[colors.sideA, colors.sideB]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -67,8 +71,8 @@ export function Sidebar({ active, onSelect, preview, showClock = true, preferMen
 
       {children ?? (
         <View style={{ position: 'absolute', left: 22, top: 292, width: 276, gap: 2 }}>
-          {MENU.map((m) => (
-            <MenuItem key={m.key} label={m.label} selected={m.key === active} onPress={() => onSelect(m.key)} preferred={preferMenu && m.key === active} />
+          {items.map((m) => (
+            <MenuItem key={m.key} label={m.label} height={items.length > 9 ? 37 : 40} selected={m.key === active} onPress={() => onSelect(m.key)} preferred={preferMenu && m.key === active} />
           ))}
         </View>
       )}
@@ -103,12 +107,12 @@ function PreviewArt({ preview, uri, placeholder }: { preview: Preview; uri?: str
   );
 }
 
-function MenuItem({ label, selected, onPress, preferred }: { label: string; selected: boolean; onPress: () => void; preferred: boolean }) {
+function MenuItem({ label, selected, onPress, preferred, height = 40 }: { label: string; selected: boolean; onPress: () => void; preferred: boolean; height?: number }) {
   return (
     <Focusable
       onPress={onPress}
       hasTVPreferredFocus={preferred}
-      style={{ height: 40, paddingHorizontal: 20, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
+      style={{ height, paddingHorizontal: 20, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' }}
       focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
     >
       {(focused) => (
