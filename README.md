@@ -205,25 +205,6 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 | Escape or Backspace | Back |
 | `R` or `O` | Long-press OK (programme options) |
 
-### On your iPhone (PWA)
-
-Orbit also runs in a browser and installs to an iPhone's home screen as an app. On a narrow screen it switches to a phone layout in the style of the Sky app: **Watch Now** (what's on and next, on every channel), **Home**, **Movies**, **TV Shows**, **Recordings**, **Search** and **Settings**, with a record menu on each programme and film pages with a Play / Resume button. Tap the menu for the screens and the magnifier for search. Films play through the browser's own player (full screen from its controls). The TV layout is unchanged.
-
-1. Get the web build, either way:
-   - **Docker (easiest):** every release publishes an image to GitHub Container Registry. Run `docker run -d -p 8080:80 ghcr.io/nikorag/orbittv:latest` (or pin a version such as `:1.3.2`). It is nginx serving the built app; put it behind your HTTPS reverse proxy. To build the image yourself: `docker build --build-arg APP_VERSION=1.3.2 -t orbit-web .`
-   - **From source:** `npm run build:web` (writes `dist-web/`) and copy that folder to any static host.
-2. Serve it over **HTTPS** (Caddy, Traefik or nginx in front of the container, Cloudflare Pages, GitHub Pages and so on). Installing to the home screen and the offline shell need HTTPS (plain `http://` works in a tab but cannot be installed with offline support).
-3. On the iPhone open the address in **Safari**, tap **Share**, then **Add to Home Screen**. Open Settings in the app and enter your media server and playlist as on the TV.
-
-What to know about running in a browser:
-
-- **HTTPS and mixed content.** An HTTPS page can't call an `http://` server. The Docker image solves this: when the app is opened over HTTPS it sends `http://` addresses (Jellyfin/Emby/Plex, Radarr/Sonarr/Seerr, your playlist and guide, channel logos and streams) through its own `/proxy/` route, so you can keep entering plain `http://192.168.1.x:8096` addresses in Settings. By default the proxy only reaches home-network hosts (10.x, 192.168.x, 172.16-31.x, single-word names like `nas`, and `*.local` / `*.lan`), so it can't be used as an open relay. To allow others, such as an IPTV provider on plain HTTP, set a regex: `docker run -e ORBIT_PROXY_ALLOW='iptv\.example\.com(:[0-9]+)?' ...` (or `.*` for anything, only if the container isn't exposed to the internet). `-e ORBIT_PROXY=0` turns it off. Without the Docker image, serve your own proxy or give those servers HTTPS. The proxy carries the video, so a stream from a far-away server runs through your host.
-  - **Servers that allow-list client IPs** (Dispatcharr's M3U/EPG network access, for example) see the Orbit container's address, not your phone's, because the proxy drops `X-Forwarded-For` and friends. In Kubernetes, allow the pod network (such as `10.42.0.0/16`) there. Use the server's IP address, or its full DNS name (`dispatcharr.<namespace>.svc.cluster.local`), in Settings: short service names don't resolve through the proxy.
-  - **Don't expose it publicly without protection.** Anyone who can reach the container can use the proxy to reach the hosts it allows. Keep it on your network or behind a VPN or an authenticating reverse proxy.
-- **CORS.** The browser only lets the app read a server that allows it. Jellyfin and Emby do by default; many IPTV providers' playlists and guides don't. Dispatcharr (recommended above) can serve them.
-- **Live TV** needs streams a browser can play (HLS, or MPEG-TS where the browser supports it); some provider streams won't play on iPhone.
-- The phone layout has the same features as the TV app, including all Settings (Xtream, Radarr, Sonarr, Seerr, recording guard), recordings, the channel guide and the record menus. What it leaves out is TV-specific: the live preview window, resuming the last channel on startup, the timeline guide grid (Watch Now and the channel guide replace it) and Quit.
-
 ## Configuration
 
 Everything is under **Sources**.
@@ -317,7 +298,7 @@ Unit tests cover the logic that doesn't depend on the TV's focus engine: the pla
 | [**Tests**](.github/workflows/test.yml) | Every pull request and push to `main` | `npm ci`, typecheck, Jest |
 | [**Security**](.github/workflows/security.yml) | Every pull request, push to `main` and weekly | `npm audit`, dependency review, secret scan (CodeQL runs via GitHub's default setup) |
 | [**Storybook**](.github/workflows/storybook.yml) | Every pull request and push to `main` | Builds Storybook, runs every story's interaction test and compares screenshots with the approved baselines |
-| [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM) and attaches `orbit-tv-v1.2.0.apk` to a GitHub release, and publishes the web/PWA Docker image to `ghcr.io/nikorag/orbittv` (tagged `1.2.0` and `latest`) |
+| [**Release APK**](.github/workflows/release.yml) | Pushing a tag like `v1.2.0` | Runs the tests, builds the Fire TV / Android TV APK (32 and 64-bit ARM) and attaches `orbit-tv-v1.2.0.apk` to a GitHub release |
 
 To cut a release:
 
