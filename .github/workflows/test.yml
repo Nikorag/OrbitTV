@@ -4,23 +4,29 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The release workflow runs these same checks before it builds anything.
+  workflow_call:
 
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  # A newer push to a branch replaces the run in progress; a release's checks are never cancelled.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read
 
+# Actions are pinned to full commit SHAs (the comment is the release); Dependabot keeps both up to date.
 jobs:
   test:
     name: Typecheck and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: npm
