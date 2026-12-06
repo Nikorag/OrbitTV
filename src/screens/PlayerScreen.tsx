@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, View } from 'react-native';
+import { AppState as RNAppState, BackHandler, Platform, View } from 'react-native';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
 import { LiveVideoSlot } from '../components/organisms/LiveVideoSlot/LiveVideoSlot';
@@ -9,6 +9,7 @@ import { useTVEventHandler } from '../lib/tv';
 import { VideoView } from 'expo-video';
 import { vodSession } from '../lib/vodSession';
 import { playbackPosition } from '../lib/playback';
+import { backgroundResume } from '../lib/backgroundResume';
 import { T } from '../components/atoms/T/T';
 import { useApp } from '../state/AppState';
 import { useRecordingGuard } from '../hooks/useRecordingGuard';
@@ -232,6 +233,20 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       }
     }, 1000);
     return () => clearInterval(id);
+  }, [ctl, jf, source]);
+
+  // Home pressed and back again: without this the film came back frozen. See backgroundResume.
+  useEffect(() => {
+    if (source.kind !== 'vod') return;
+    const bg = backgroundResume(ctl, {
+      started: () => resumed.current,
+      onLeave: (at, playing) => { try { jf?.reportProgress(source.item.Id, sessionId.current, Math.floor(at * TICKS), !playing); } catch {} },
+    });
+    const sub = RNAppState.addEventListener('change', (next) => {
+      if (next === 'background') bg.leave();
+      else if (next === 'active') bg.back();
+    });
+    return () => sub.remove();
   }, [ctl, jf, source]);
 
   /** Where the video is, or where it is about to resume from if it hasn't started yet (see playbackPosition). */

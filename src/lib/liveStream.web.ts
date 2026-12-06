@@ -91,6 +91,13 @@ export const liveStream = {
     }
     start();
   },
+  /** The tab or app came back after being hidden: its buffer is old, so start the stream again at the live edge. */
+  resume() {
+    const url = current;
+    if (!url) return;
+    current = null; // so play() does not treat it as already running
+    this.play(url);
+  },
   stop() {
     if (!current) return;
     destroy();
