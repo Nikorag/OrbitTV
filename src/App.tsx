@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
+import { AppState as RNAppState, BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
 import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
 import { Backdrop } from './components/atoms/Backdrop/Backdrop';
 import { Sidebar } from './components/organisms/Sidebar/Sidebar';
@@ -177,6 +177,18 @@ function Shell() {
   // Remember the last live channel; optionally restore it (in the preview) on startup.
   const lastId = lastPlayed?.channel?.id;
   useEffect(() => { if (lastId) saveLastChannel(lastId); }, [lastId]);
+
+  // Coming back after the app was in the background (Home pressed, another input selected): the live picture is
+  // frozen on an old buffer, so rejoin the channel at the live edge, and redraw a parked film's frame. 'inactive' alone (a system overlay) is ignored.
+  useEffect(() => {
+    let was = RNAppState.currentState;
+    const sub = RNAppState.addEventListener('change', (next) => {
+      if (next === 'active' && was === 'background') liveStream.resume();
+      if (next === 'active' && was === 'background') vodSession.refresh();
+      was = next;
+    });
+    return () => sub.remove();
+  }, []);
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || !app.ready || !app.channels.length) return;

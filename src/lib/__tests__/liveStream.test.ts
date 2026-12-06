@@ -32,6 +32,31 @@ describe('liveStream', () => {
     expect(state()).toBe('ready');
   });
 
+  it('resume() loads the current stream again so it rejoins live, and does nothing when idle', () => {
+    liveStream.resume();
+    expect(mockPlayer.replace).not.toHaveBeenCalled();
+    liveStream.play(URL_A);
+    emit('readyToPlay');
+    mockPlayer.replace.mockClear(); mockPlayer.play.mockClear();
+    liveStream.resume();
+    expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_A, contentType: 'hls' });
+    expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+    expect(state()).toBe('loading');
+    emit('readyToPlay');
+    expect(state()).toBe('ready');
+  });
+
+  it('resume() also recovers a stream that had run out of retries', () => {
+    liveStream.play(URL_A);
+    for (const d of RETRY_DELAYS_MS) { emit('error', 'down'); jest.advanceTimersByTime(d); }
+    emit('error', 'down');
+    expect(state()).toBe('error');
+    mockPlayer.replace.mockClear();
+    liveStream.resume();
+    expect(mockPlayer.replace).toHaveBeenCalledTimes(1);
+    expect(state()).toBe('loading');
+  });
+
   it('reloads a stream that drops, without showing an error', () => {
     liveStream.play(URL_A);
     emit('readyToPlay');

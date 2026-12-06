@@ -70,6 +70,18 @@ export const liveStream = {
     set({ state: 'loading' });
     load(url);
   },
+  /**
+   * The app came back from the background. The player was paused and its buffer is old, so the picture would sit
+   * frozen on the last frame; loading the stream again joins it at the live edge.
+   */
+  resume() {
+    const url = current;
+    if (!url) return;
+    cancelRetry();
+    attempts = 0;
+    set({ state: 'loading' });
+    try { load(url); } catch { set({ state: 'error', message: 'This stream could not be played.' }); }
+  },
   stop() {
     cancelRetry();
     attempts = 0;

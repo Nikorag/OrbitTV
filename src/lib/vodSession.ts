@@ -27,6 +27,11 @@ export const vodSession = {
     parked = info;
     try { player?.pause(); } catch {}
   },
+  /** The app came back from the background: nudge a parked video to its own position so its frame is drawn again. */
+  refresh() {
+    if (!parked || !player) return;
+    try { player.currentTime = player.currentTime; } catch {}
+  },
   /** Claim the parked video if it is `id`; returns it (and clears the parked state) so it can resume. */
   take(id: string): ParkedVod | null {
     if (parked && parked.id === id) {
