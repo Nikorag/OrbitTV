@@ -1,0 +1,38 @@
+title: Orbit
+description: A Sky Q-style home screen for Fire TV and Android TV that puts your Jellyfin, Emby or Plex library, your recordings and live IPTV in one remote-friendly app.
+url: https://nikorag.github.io
+baseurl: /OrbitTV
+
+# GitHub Pages builds this with the github-pages gem; remote_theme is supported.
+remote_theme: just-the-docs/just-the-docs@v0.10.0
+plugins:
+  - jekyll-remote-theme
+
+color_scheme: dark
+search_enabled: true
+heading_anchors: true
+logo: /assets/logo.png
+favicon_ico: /assets/orbit-mark.svg
+
+aux_links:
+  "Orbit on GitHub": "https://github.com/Nikorag/OrbitTV"
+aux_links_new_tab: true
+
+back_to_top: true
+back_to_top_text: "Back to top"
+
+footer_content: 'Orbit is MIT licensed. <a href="https://ko-fi.com/nikorag">Support on Ko-fi</a>.'
+
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: "https://github.com/Nikorag/OrbitTV"
+gh_edit_branch: "main"
+gh_edit_source: docs
+gh_edit_view_mode: "edit"
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - vendor
+  - node_modules

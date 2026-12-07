@@ -1,3 +1,10 @@
+---
+layout: default
+title: Vega OS port
+nav_order: 14
+permalink: /vega/
+---
+
 # Vega OS port (issue #87)
 
 Status: **planning only.** Nothing here has been built or run on Vega; the Vega SDK was not available when this was written, so every Vega-side name below is an assumption to check against Amazon's Vega docs.
