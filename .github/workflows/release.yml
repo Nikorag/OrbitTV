@@ -175,7 +175,7 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           sed -i -E "s/^version = \".*\"/version = \"$VERSION_NAME\"/; s/^build-number = .*/build-number = $VERSION_CODE/" manifest.toml
-          echo "export const APP_VERSION = '$VERSION_NAME';" > src/lib/version.ts
+          echo "export const APP_VERSION = '$VERSION_NAME';" > ../src/lib/version.ts
           npm pkg set version="$VERSION_NAME"
           grep -E '^(version|build-number) =' manifest.toml
 

@@ -2,5 +2,5 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": { "strict": true, "types": ["jest"] },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "android", "dist", "vega"]
+  "exclude": ["node_modules", "android", "dist", "vega", "src/**/*.kepler.ts", "src/**/*.kepler.tsx"]
 }

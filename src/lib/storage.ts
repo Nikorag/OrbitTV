@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { File, Paths } from 'expo-file-system';
+import { readLiveCacheText, writeLiveCacheText } from './liveCacheFile';
 import type { JfSession, MediaServerKind } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
@@ -119,13 +119,12 @@ export async function deviceId(): Promise<string> {
 
 // Parsed playlist + guide are too big for AsyncStorage; keep them as a file in the cache dir.
 export type LiveCache = { channels: LiveChannel[]; epg: EpgData | null; m3uUrl: string; epgUrl: string; fetchedAt: number };
-const cacheFile = () => new File(Paths.cache, 'orbit-live.json');
 
 export async function loadLiveCache(): Promise<LiveCache | null> {
   try {
-    const f = cacheFile();
-    if (!f.exists) return null;
-    const raw = JSON.parse(await f.text()) as Omit<LiveCache, 'channels'> & { channels: unknown };
+    const text = await readLiveCacheText();
+    if (text == null) return null;
+    const raw = JSON.parse(text) as Omit<LiveCache, 'channels'> & { channels: unknown };
     return { ...raw, channels: unpackChannels(raw.channels) };
   } catch {
     return null;
@@ -134,9 +133,7 @@ export async function loadLiveCache(): Promise<LiveCache | null> {
 
 export async function saveLiveCache(c: LiveCache) {
   try {
-    const f = cacheFile();
-    if (!f.exists) f.create();
-    await f.write(JSON.stringify({ ...c, channels: packChannels(c.channels) }));
+    await writeLiveCacheText(JSON.stringify({ ...c, channels: packChannels(c.channels) }));
   } catch {
     /* cache is best-effort */
   }

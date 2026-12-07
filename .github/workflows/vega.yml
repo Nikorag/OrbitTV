@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'vega/**'
+      - 'src/**'
+      - 'assets/**'
       - '.github/workflows/vega.yml'
   workflow_dispatch:
 
