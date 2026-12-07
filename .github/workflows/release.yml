@@ -1,6 +1,6 @@
 name: Release APK
 
-# Push a tag like v1.2.3 to build the Fire TV / Android TV APK and attach it to a GitHub release.
+# Push a tag like v1.2.3 to build the Fire TV / Android TV APK and the Vega OS VPKG and attach both to a GitHub release.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -114,6 +114,93 @@ jobs:
             orbit-tv-${{ github.ref_name }}.apk.sha256
           if-no-files-found: error
 
+  vpkg:
+    name: Build VPKG (Vega OS)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # Pin the exact SDK for reproducible builds.
+      VEGA_SDK_VERSION: '2.0.15159'
+    defaults:
+      run:
+        working-directory: vega
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same scheme as the APK's versionCode, so v1.3.1 is build-number 10301. The Appstore refuses a VPKG whose build
+      # number is not higher than the one already live.
+      - name: Work out the version from the tag
+        id: version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor patch <<< "$v"
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vega/package-lock.json
+
+      - name: Cache the Vega SDK
+        id: sdk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/vega
+          key: vega-sdk-${{ runner.os }}-${{ env.VEGA_SDK_VERSION }}
+
+      - name: Install the Vega SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        env:
+          NONINTERACTIVE: 'true'
+          SKIP_VVD_INSTALL: 'true'
+        run: curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash
+
+      - name: Put vega on the PATH
+        run: echo "$HOME/vega/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Values reach the scripts through the environment, never by pasting ${{ }} into the script text.
+      - name: Stamp the version into the app (manifest, About screen, Jellyfin client version)
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          sed -i -E "s/^version = \".*\"/version = \"$VERSION_NAME\"/; s/^build-number = .*/build-number = $VERSION_CODE/" manifest.toml
+          echo "export const APP_VERSION = '$VERSION_NAME';" > src/lib/version.ts
+          npm pkg set version="$VERSION_NAME"
+          grep -E '^(version|build-number) =' manifest.toml
+
+      - name: Build the release VPKG (armv7, aarch64 and x86_64)
+        run: npx react-native build-vega --build-type Release
+
+      - name: Name the VPKGs and write their checksums
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          for f in build/*-release/*.vpkg; do
+            arch=$(basename "$f" .vpkg); arch=${arch##*_}
+            out="$GITHUB_WORKSPACE/out/orbit-tv-${GITHUB_REF_NAME}-${arch}.vpkg"
+            cp "$f" "$out"
+            vega exec vpt info "$out" --json | jq '{id, version, build_number}' || true
+          done
+          cd "$GITHUB_WORKSPACE/out"
+          sha256sum ./*.vpkg > "orbit-tv-${GITHUB_REF_NAME}.vpkg.sha256"
+          cat "orbit-tv-${GITHUB_REF_NAME}.vpkg.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orbit-tv-vpkg-${{ github.ref_name }}
+          path: out/
+          if-no-files-found: error
+
   # Published only once the APK has built, so a release whose APK fails to build doesn't move the `latest` image.
   docker:
     name: Publish web image
@@ -149,7 +236,7 @@ jobs:
   # The only job that can write to the repository, and it runs no project code: it just attaches the built files.
   release:
     name: Publish the GitHub release
-    needs: apk
+    needs: [apk, vpkg]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -159,11 +246,17 @@ jobs:
         with:
           name: orbit-tv-${{ github.ref_name }}
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: orbit-tv-vpkg-${{ github.ref_name }}
+
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             orbit-tv-${{ github.ref_name }}.apk
             orbit-tv-${{ github.ref_name }}.apk.sha256
+            orbit-tv-${{ github.ref_name }}-*.vpkg
+            orbit-tv-${{ github.ref_name }}.vpkg.sha256
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
@@ -173,5 +266,8 @@ jobs:
             adb connect <tv-ip>:5555
             adb install -r orbit-tv-${{ github.ref_name }}.apk
             ```
+
+            Vega OS (Fire TV with Vega): the `.vpkg` files are the Vega package, one per CPU architecture. Upload the one
+            for the target in the Amazon Developer Console (Vega OS release track).
 
             See the [README](https://github.com/${{ github.repository }}#install) for details.

@@ -1,0 +1,63 @@
+schema-version = 1
+
+[package]
+title = "Orbit TV"
+version = "1.3.1"
+# Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
+build-number = 10301
+id = "com.orbit.tv"
+icon = "@image/app_icon.png"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+[needs]
+[[needs.service]]
+id = "com.amazon.networking"
+
+[wants]
+[[wants.module]]
+id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+[[wants.service]]
+id = "com.amazon.media.server"
+
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+[[wants.service]]
+id = "com.amazon.audio.stream"
+
+[[wants.service]]
+id = "com.amazon.audio.control"
+
+[[wants.privilege]]
+id = "com.amazon.devconf.privilege.accessibility"
+
+[components]
+[[components.interactive]]
+id = "com.orbit.tv.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+[offers]
+[[offers.service]]
+id = "com.amazon.gipc.uuid.*"
+
+# Orbit talks to user-configured Jellyfin / Plex / IPTV servers, usually plain HTTP on the LAN.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]

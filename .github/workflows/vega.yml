@@ -1,0 +1,73 @@
+name: Vega build
+
+# Compiles the Vega OS package (VPKG) on pull requests that touch the Vega project, so a broken Vega build is found at
+# review time rather than when a release tag is pushed. Nothing is published.
+on:
+  pull_request:
+    paths:
+      - 'vega/**'
+      - '.github/workflows/vega.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: vega-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pin the exact SDK for reproducible builds (the version the port was developed and tested with).
+  VEGA_SDK_VERSION: '2.0.15159'
+
+# Actions are pinned to full commit SHAs (the comment is the release); Dependabot keeps both up to date.
+jobs:
+  build:
+    name: Release VPKG compiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: vega
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vega/package-lock.json
+
+      - name: Cache the Vega SDK
+        id: sdk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/vega
+          key: vega-sdk-${{ runner.os }}-${{ env.VEGA_SDK_VERSION }}
+
+      # Amazon's documented non-interactive install ("Integrating the Vega SDK into CI Pipelines"). No virtual device is
+      # needed to build.
+      - name: Install the Vega SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        env:
+          NONINTERACTIVE: 'true'
+          SKIP_VVD_INSTALL: 'true'
+        run: curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash
+
+      - name: Put vega on the PATH
+        run: echo "$HOME/vega/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the release VPKG
+        run: npx react-native build-vega --build-type Release
+
+      - name: Check the package and report its size
+        run: |
+          for f in build/*-release/*.vpkg; do
+            echo "$f"; vega exec vpt info "$f" --json | jq '{id, version, build_number}' || true
+            echo "- \`$(basename "$f")\`: $(( $(stat -c %s "$f") / 1024 )) KB" >> "$GITHUB_STEP_SUMMARY"
+          done
