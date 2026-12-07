@@ -1,8 +1,12 @@
 name: Amazon Appstore
 
-# Submits the APK from a GitHub release to the Amazon Appstore (Fire TV) as a new version of the EXISTING listing.
+# Submits the APK (and optionally the Vega OS VPKG) from a GitHub release to the Amazon Appstore (Fire TV) as a new version of the EXISTING listing.
 # The listing itself (text, icons, screenshots, content rating, pricing) is created once by hand in the Amazon Developer
 # Console; this only replaces the APK and submits the update for review. Amazon's review still happens before it goes live.
+#
+# VPKG upload is EXPERIMENTAL: Amazon's App Submission API docs only describe APKs and Amazon staff have said VPKGs are not
+# supported yet, although a VPKG already on a listing does show up in the API's apks list. Tick upload_vpkg together with
+# dry_run to find out whether Amazon accepts it; if it does not, the run fails before anything is submitted.
 #
 # Run it by hand (Actions > Amazon Appstore > Run workflow) with a release tag such as v1.3.2. Start with dry_run on: it
 # signs in, uploads the APK to a scratch edit (which makes Amazon validate it, e.g. that versionCode went up), then discards
@@ -27,6 +31,11 @@ on:
         required: true
         type: boolean
         default: true
+      upload_vpkg:
+        description: 'Also upload the Vega OS VPKG (orbit-tv-<tag>-armv7.vpkg) to the same edit. Experimental, see the top of this file.'
+        required: true
+        type: boolean
+        default: false
       discard_open_edit:
         description: 'If an edit is already open in the Developer Console (a draft someone started), delete it and carry on. Off = stop instead.'
         required: true
@@ -77,6 +86,8 @@ jobs:
           INPUT_DRY: ${{ inputs.dry_run }}
           INPUT_DISCARD: ${{ inputs.discard_open_edit }}
           INPUT_DEBUG: ${{ inputs.allow_debug_key }}
+          INPUT_VPKG: ${{ inputs.upload_vpkg }}
+          VAR_VPKG: ${{ vars.AMAZON_UPLOAD_VPKG }}
         run: |
           tag="$INPUT_TAG"
           [ "$EVENT" = workflow_run ] && tag="$RUN_TAG"
@@ -91,6 +102,8 @@ jobs:
             echo "dry_run=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DRY" || echo false)"
             echo "discard=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DISCARD" || echo false)"
             echo "allow_debug=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DEBUG" || echo false)"
+            # Automatic runs include the VPKG only once the repository variable AMAZON_UPLOAD_VPKG is "true".
+            echo "vpkg=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_VPKG" || { [ "$VAR_VPKG" = true ] && echo true || echo false; })"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download the APK from the release and check its checksum
@@ -100,6 +113,16 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "orbit-tv-$TAG.apk" --pattern "orbit-tv-$TAG.apk.sha256"
           sha256sum -c "orbit-tv-$TAG.apk.sha256"
           echo "APK=orbit-tv-$TAG.apk" >> "$GITHUB_ENV"
+
+      - name: Download the VPKG from the release and check its checksum
+        if: steps.rel.outputs.vpkg == 'true'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          # armv7 is the package Amazon's docs say to upload for submission (it also runs on Fire TV sticks).
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "orbit-tv-$TAG-armv7.vpkg" --pattern "orbit-tv-$TAG.vpkg.sha256"
+          grep "orbit-tv-$TAG-armv7.vpkg" "orbit-tv-$TAG.vpkg.sha256" | sha256sum -c -
+          echo "VPKG=orbit-tv-$TAG-armv7.vpkg" >> "$GITHUB_ENV"
 
       # The release workflow signs with the public debug key until ORBIT_KEYSTORE_BASE64 is configured (see CONTRIBUTING.md).
       - name: Check how the APK is signed
@@ -123,6 +146,7 @@ jobs:
           TAG: ${{ steps.rel.outputs.tag }}
           DRY_RUN: ${{ steps.rel.outputs.dry_run }}
           DISCARD_OPEN_EDIT: ${{ steps.rel.outputs.discard }}
+          UPLOAD_VPKG: ${{ steps.rel.outputs.vpkg }}
         run: |
           set -euo pipefail
           base="https://developer.amazon.com/api/appstore/v1/applications/$AMAZON_APP_ID"
@@ -174,7 +198,10 @@ jobs:
           trap cleanup EXIT
 
           # --- replace the APK (keeps the existing device targeting) --------------------------------------------
-          apks=$(call GET "$base/edits/$edit/apks")
+          all_binaries=$(call GET "$base/edits/$edit/apks")
+          # A Vega VPKG, if the listing has one, is listed alongside the APKs; never replace it with an APK.
+          is_vpkg='((.name // "") | test("\\.vpkg$|^VPKG"; "i")) or ((.id // "") | startswith("STAGING"))'
+          apks=$(jq "[.[] | select(($is_vpkg) | not)]" <<< "$all_binaries")
           count=$(jq 'length' <<< "$apks")
           if [ "$count" -ge 1 ]; then
             apk_id=$(jq -er '.[0].id' <<< "$apks")
@@ -191,9 +218,28 @@ jobs:
           fi
           echo "Uploaded $APK"
 
+          # --- optional: the Vega OS VPKG, into the same edit ----------------------------------------------------
+          if [ "$UPLOAD_VPKG" = true ]; then
+            vpkgs=$(call GET "$base/edits/$edit/apks" | jq "[.[] | select($is_vpkg)]")
+            if [ "$(jq 'length' <<< "$vpkgs")" -ge 1 ]; then
+              vpkg_id=$(jq -er '.[0].id' <<< "$vpkgs")
+              echo "Replacing the VPKG already on the listing ($vpkg_id)."
+              call PUT "$base/edits/$edit/apks/$vpkg_id/replace" \
+                -H "If-Match: $(etag_of "$base/edits/$edit/apks/$vpkg_id")" \
+                -H "fileName: $(basename "$VPKG")" -H "Content-Type: application/octet-stream" \
+                --data-binary "@$VPKG" >/dev/null
+            else
+              echo "No VPKG on the listing yet: uploading it as the first one."
+              call POST "$base/edits/$edit/apks/upload" \
+                -H "fileName: $(basename "$VPKG")" -H "Content-Type: application/octet-stream" \
+                --data-binary "@$VPKG" >/dev/null
+            fi
+            echo "Uploaded $VPKG"
+          fi
+
           if [ "$DRY_RUN" = true ]; then
             echo "### Dry run OK" >> "$GITHUB_STEP_SUMMARY"
-            echo "Amazon accepted \`$APK\`. The scratch edit has been discarded and nothing was submitted." >> "$GITHUB_STEP_SUMMARY"
+            echo "Amazon accepted \`$APK\`${VPKG:+ and \`$VPKG\`}. The scratch edit has been discarded and nothing was submitted." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
