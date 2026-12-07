@@ -12,3 +12,4 @@ CMakeUserPresets.json
 npm-debug.log
 # vendored Amazon-patched hls.js (source, not build output)
 !platform/hlsjsplayer/dist
+buildinfo.json
