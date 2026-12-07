@@ -76,7 +76,11 @@
           "node_modules/(?!(@react-native-async-storage)/)"
         ],
         "displayName": "logic",
-        "rootDir": "."
+        "rootDir": ".",
+        "testPathIgnorePatterns": [
+          "/node_modules/",
+          "<rootDir>/vega/"
+        ]
       },
       {
         "displayName": "components",
@@ -104,6 +108,10 @@
         },
         "transformIgnorePatterns": [
           "node_modules/(?!(react-native-web|@react-native-async-storage)/)"
+        ],
+        "testPathIgnorePatterns": [
+          "/node_modules/",
+          "<rootDir>/vega/"
         ]
       }
     ]

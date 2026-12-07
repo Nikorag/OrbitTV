@@ -1,0 +1,317 @@
+// TODO(dependency:expo-font): Figtree fonts are not loaded on Vega; the system font is used (NextSteps.md).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState as RNAppState, BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
+import { usePreventHideSplashScreen, useHideSplashScreenCallback } from '@amazon-devices/react-native-kepler';
+import { useReportFullyDrawn } from '@amazon-devices/kepler-performance-api';
+import { Backdrop } from './components/atoms/Backdrop/Backdrop';
+import { Sidebar } from './components/organisms/Sidebar/Sidebar';
+import { AppProvider, useApp } from './state/AppState';
+import { HomeScreen } from './screens/HomeScreen';
+import { GuideScreen } from './screens/GuideScreen';
+import { LibraryScreen } from './screens/LibraryScreen';
+import { DetailScreen } from './screens/DetailScreen';
+import { PlayerScreen, PlaySource } from './screens/PlayerScreen';
+import { SourcesNav, SourcesScreen } from './screens/SourcesScreen';
+import { PhoneApp } from './phone/PhoneApp';
+import { useIsPhone } from './phone/useIsPhone';
+import { SearchScreen } from './screens/SearchScreen';
+import { AppsScreen } from './screens/AppsScreen';
+import { ComingSoonScreen } from './screens/ComingSoonScreen';
+import type { ComingItem } from './lib/arr';
+import { GuideNav } from './components/molecules/GuideNav/GuideNav';
+import { RecordingsScreen } from './screens/RecordingsScreen';
+import { loadLastChannel, saveLastChannel } from './lib/storage';
+import { warmLibraries } from './lib/library';
+import { liveStream } from './lib/liveStream';
+import { useRecordingGuard } from './hooks/useRecordingGuard';
+import { useRecordingNotice } from './hooks/useRecordingNotice';
+import { checkRecordingGuard } from './lib/recordingGuard';
+import { vodSession } from './lib/vodSession';
+import { dbg } from './lib/dbg';
+import { gradFor, MenuKey, Preview } from './data';
+import type { LiveChannel } from './lib/m3u';
+import type { JfItem } from './lib/jellyfin';
+import { colors, H, W } from './theme';
+import { LinearGradient } from '@amazon-devices/expo-linear-gradient';
+import { ContentFocus, ContentFocusContext } from './lib/contentFocus';
+
+type Route = { name: 'detail'; id: string } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PlaySource };
+
+export function App() {
+  usePreventHideSplashScreen();
+  const hideSplashScreen = useHideSplashScreenCallback();
+  const reportFullyDrawnCallback = useReportFullyDrawn();
+  const appStateRef = useRef(RNAppState.currentState ?? 'active');
+  useEffect(() => {
+    const sub = RNAppState.addEventListener('change', (next) => {
+      const was = appStateRef.current;
+      appStateRef.current = next;
+      if ((was === 'inactive' || was === 'background') && next === 'active') reportFullyDrawnCallback();
+    });
+    return () => sub.remove();
+  }, [reportFullyDrawnCallback]);
+  const onReady = useCallback(() => {
+    hideSplashScreen(); // must come before reportFullyDrawn
+    reportFullyDrawnCallback();
+  }, [hideSplashScreen, reportFullyDrawnCallback]);
+  return (
+    <AppProvider>
+      <Shell onReady={onReady} />
+    </AppProvider>
+  );
+}
+
+let renders = 0;
+function Shell({ onReady }: { onReady: () => void }) {
+  if (++renders % 25 === 0) dbg(`Shell render #${renders}`);
+  // Fonts: Figtree is not bundled on Vega yet (see NextSteps.md); the system font is used.
+  const { width, height } = useWindowDimensions();
+  const app = useApp();
+  const readyReported = useRef(false);
+  useEffect(() => { if (app.ready && !readyReported.current) { readyReported.current = true; onReady(); } }, [app.ready, onReady]);
+  const phone = useIsPhone();
+  const guard = useRecordingGuard();
+  const [menu, setMenu] = useState<MenuKey>('home');
+  const [stack, setStack] = useState<Route[]>([]);
+  const [lastPlayed, setLastPlayed] = useState<Preview | null>(null);
+  const [section, setSection] = useState('jellyfin');
+  const [guideGroup, setGuideGroup] = useState('All');
+  const [guideNav, setGuideNav] = useState(false); // sidebar shows the guide's filter menu instead of the main menu
+  const [navTick, setNavTick] = useState(0); // bump to remount the filter menu so it takes focus
+  const [gridTick, setGridTick] = useState(0); // bump to remount the guide so the grid takes focus
+  const [navHidden, setNavHidden] = useState(false); // briefly unmount the filter menu so focus moves to the grid
+  const navFocus = useRef(0); // how many filter-menu items hold focus (0 = focus is elsewhere)
+  const [zone, setZone] = useState<'menu' | 'content'>('menu');
+  const contentFocus = useRef<ContentFocus>({ active: false, taken: false });
+
+  const route = stack[stack.length - 1];
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
+
+  // Back: pop detail/player; from a menu screen go Home; on Home exit the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length) {
+        pop();
+        return true;
+      }
+      if (menu === 'guide' && guideNav) {
+        if (navFocus.current > 0) { setGuideNav(false); setZone('menu'); } // filter menu -> main menu
+        else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
+        return true;
+      }
+      // Sources is where you set things up, so Back always leaves it for Home, even with something playing
+      // (otherwise Back reopened the player, whose Back returned here: a loop).
+      if (menu === 'sources') {
+        setMenu('home');
+        return true;
+      }
+      // A Jellyfin video is parked (paused, still shown in the preview): Back brings it back full screen.
+      if (lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id) {
+        push({ name: 'player', source: { kind: 'vod', item: lastPlayed.vodItem, resumeTicks: 0 } });
+        return true;
+      }
+      // Something is playing in the preview window: Back from the menu returns to it full screen.
+      if (lastPlayed?.channel && liveStream.url) {
+        push({ name: 'player', source: { kind: 'live', channel: lastPlayed.channel } });
+        return true;
+      }
+      if (menu !== 'home') {
+        setMenu('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [stack.length, menu, guideNav, pop, push, lastPlayed]);
+
+  const playChannel = useCallback((c: LiveChannel) => {
+    // Tuning a channel can take a stream from a recording that is running: ask first.
+    guard.ask(c, () => {
+      vodSession.release(app.jf); // a parked film gives way to live TV
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      push({ name: 'player', source: { kind: 'live', channel: c } });
+    });
+  }, [push, app.jf, guard.ask]);
+
+  const playItem = useCallback((item: JfItem, resumeTicks: number) => {
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
+    push({ name: 'player', source: { kind: 'vod', item, resumeTicks } });
+  }, [push, app.jf]);
+
+  // Leaving a Jellyfin video always lands on Home with the main menu focused on Home (the video stays
+  // parked, paused, in the preview), not back through the detail page and list it was started from.
+  const exitVod = useCallback(() => {
+    contentFocus.current = { active: false, taken: false };
+    setStack([]);
+    setMenu('home');
+    setZone('menu');
+    setGuideNav(false);
+    navFocus.current = 0;
+    setGridTick((t) => t + 1);
+  }, []);
+
+  // A recording is about to start and needs the stream we are watching: switch to it, or stop watching.
+  const notice = useRecordingNotice({
+    channel: lastPlayed?.channel,
+    onSwitch: (c) => {
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      if (route?.name === 'player' && route.source.kind === 'live') setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'live', channel: c } }]);
+      else push({ name: 'player', source: { kind: 'live', channel: c } });
+    },
+    onStop: () => {
+      liveStream.stop();
+      setLastPlayed(null);
+      exitVod();
+    },
+  });
+
+  // Up next: swap the finished episode for the next one in place (no stack growth, no menu in between).
+  const playNext = useCallback((item: JfItem) => {
+    const p = item.UserData?.PlaybackPositionTicks ?? 0;
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
+    setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'vod', item, resumeTicks: p > 30 * 10_000_000 ? p : 0 } }]);
+  }, [app.jf]);
+
+  // Watch from start: swap the live channel for the library copy (or recording) in place.
+  const playFromStart = useCallback((item: JfItem) => {
+    setLastPlayed({ label: item.SeriesName ?? item.Name, colors: gradFor(item.Name), image: app.jf?.landscape(item, 400), vodItem: item });
+    setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'vod', item, resumeTicks: 0 } }]);
+  }, [app.jf]);
+
+  const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
+  const openSoon = useCallback((item: ComingItem) => push({ name: 'soon', item }), [push]);
+  const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
+  const select = useCallback((k: MenuKey) => {
+    if (k === 'quit') { BackHandler.exitApp(); return; }
+    // The guide opens its filter menu first; every other screen hands focus straight to its content.
+    contentFocus.current = { active: k !== 'guide', taken: false };
+    setZone(k === 'guide' ? 'menu' : 'content');
+    if (k === 'guide') { navFocus.current = 0; setNavTick((t) => t + 1); }
+    setStack([]);
+    setMenu(k);
+    setGridTick((t) => t + 1); // remount so the screen's first focusable takes focus, even when re-selecting the current page
+    setGuideNav(k === 'guide');
+  }, []);
+
+  // Remember the last live channel; optionally restore it (in the preview) on startup.
+  const lastId = lastPlayed?.channel?.id;
+  useEffect(() => { if (lastId) saveLastChannel(lastId); }, [lastId]);
+
+  // Coming back after the app was in the background (Home pressed, another input selected): the live picture is
+  // frozen on an old buffer, so rejoin the channel at the live edge, and redraw a parked film's frame. 'inactive' alone (a system overlay) is ignored.
+  useEffect(() => {
+    let was = RNAppState.currentState;
+    const sub = RNAppState.addEventListener('change', (next) => {
+      if (next === 'active' && was === 'background') liveStream.resume();
+      if (next === 'active' && was === 'background') vodSession.refresh();
+      was = next;
+    });
+    return () => sub.remove();
+  }, []);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !app.ready || !app.channels.length) return;
+    restored.current = true;
+    if (app.settings.resumeLast !== 'On') return;
+    loadLastChannel().then((id) => {
+      const c = id ? app.store.get(id) : undefined;
+      // Restoring starts the preview stream, so it must not take one from a recording either.
+      if (c) checkRecordingGuard(app.jf, app.settings.recordingGuard, c).then((r) => {
+        if (!r.block) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      });
+    });
+  }, [app.ready, app.store, app.settings.resumeLast]);
+
+  // Fetch the movie/TV listings and artwork in the background once signed in.
+  useEffect(() => {
+    if (!app.jf) return;
+    let cancelled = false;
+    const id = setTimeout(() => warmLibraries(app.jf!, () => cancelled), 1500);
+    return () => { cancelled = true; clearTimeout(id); };
+  }, [app.jf]);
+
+  if (!app.ready) return <View style={{ flex: 1, backgroundColor: colors.bgB }} />;
+  // A narrow browser window (the iPhone PWA) gets the phone layout instead of the scaled 1280x720 TV stage.
+  if (phone) return <PhoneApp />;
+
+  const first = app.channels[0];
+  const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
+  const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: [colors.focusBg, '#061a6e'] });
+
+  // Layout is authored at 1280x720; scale it to the actual screen.
+  // Fit the stage inside the window; when the window is only slightly off 16:9, fill it instead
+  // (trimming a sliver of the edges) so there are no gutters.
+  const fit = Math.min(width / W, height / H);
+  const fill = Math.max(width / W, height / H);
+  const stretch = fill / fit <= 1.12; // window close to 16:9: stretch a touch rather than crop or letterbox
+  const scaleX = stretch ? width / W : fit;
+  const scaleY = stretch ? height / H : fit;
+  const stage = {
+    position: 'absolute' as const,
+    left: 0,
+    top: 0,
+    width: W,
+    height: H,
+    // 'clip', unlike 'hidden', can't be scrolled by the browser either: focusing something wider or lower than the
+    // stage used to slide the whole page (sidebar included) sideways or up, exposing the gutters.
+    overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as 'hidden',
+    transform: [{ translateX: width / 2 - W / 2 }, { translateY: height / 2 - H / 2 }, { scaleX }, { scaleY }],
+  };
+
+  let content: React.ReactNode;
+  if (menu === 'guide') content = <GuideScreen group={guideGroup} focusGrid={zone === 'content'} onPlay={playChannel} onGoSources={goSources} />;
+  else if (menu === 'favourites') content = <GuideScreen favouritesOnly onPlay={playChannel} onGoSources={goSources} />;
+  else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
+  else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
+  else if (menu === 'apps') content = <AppsScreen />;
+  else if (menu === 'sources') content = <SourcesScreen section={section} />;
+  else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
+  else content = <HomeScreen onOpen={open} onOpenSoon={openSoon} onPlayChannel={playChannel} onGoSources={goSources} />;
+
+  // The 16:9 stage is letterboxed in other window shapes: paint the gutters to continue the page
+  // (gradient + sidebar column) instead of leaving flat bars. The player's gutters are plain black.
+  const inPlayer = route?.name === 'player';
+  const offX = (width - W * scaleX) / 2;
+  const offY = (height - H * scaleY) / 2;
+  return (
+    <View style={{ flex: 1, backgroundColor: inPlayer ? '#000' : colors.bgB }}>
+      <StatusBar hidden />
+      {!inPlayer && (
+        <>
+          <LinearGradient colors={[colors.bgA, colors.bgB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          {offY > 0.5 && (
+            <>
+              <View style={{ position: 'absolute', left: offX, width: 320 * scaleX, top: 0, height: offY + 1, backgroundColor: colors.sideA }} />
+              <View style={{ position: 'absolute', left: offX, width: 320 * scaleX, bottom: 0, height: offY + 1, backgroundColor: colors.sideB }} />
+            </>
+          )}
+        </>
+      )}
+      <View style={stage}>
+        {route?.name === 'player' ? (
+          <PlayerScreen
+            key={route.source.kind === 'vod' ? route.source.item.Id : `live:${route.source.channel.id}`}
+            source={route.source}
+            onExit={route.source.kind === 'vod' ? exitVod : pop}
+            onPlayNext={playNext}
+            onWatchFromStart={playFromStart}
+            onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c })}
+          />
+        ) : (
+          <>
+            <Backdrop disc2Top={menu === 'home' ? 150 : 120} />
+            <ContentFocusContext.Provider value={contentFocus}>
+              <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} onSoon={openSoon} /> : route?.name === 'soon' ? <ComingSoonScreen item={route.item} /> : content}</React.Fragment>
+            </ContentFocusContext.Provider>
+            <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
+              {menu === 'sources' && !route ? <SourcesNav section={section} onSection={setSection} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
+            </Sidebar>
+          </>
+        )}
+        {guard.dialog}
+        {notice.dialog}
+      </View>
+    </View>
+  );
+}

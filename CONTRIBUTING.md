@@ -125,7 +125,7 @@ Maintainers publish a release by pushing a tag:
 git tag v1.2.0 && git push origin v1.2.0
 ```
 
-The **Release APK** workflow runs the tests, builds the APK for Fire TV and Android TV, attaches it and its SHA-256 checksum to a GitHub release, and publishes the web image once the APK has built. The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`).
+The **Release APK** workflow runs the tests, builds the APK for Fire TV and Android TV and the Vega OS package (see [Vega OS](#vega-os)), attaches them and their SHA-256 checksums to a GitHub release, and publishes the web image once the APK has built. The tag sets the version name (`1.2.0`) and the build number (`major*10000 + minor*100 + patch`).
 
 ### Release signing
 
@@ -161,3 +161,11 @@ To submit automatically after every tagged release, set the repository variable 
 - TypeScript strict mode. No `any` unless there's no alternative, with a comment saying why.
 - Prefer small functions in `src/lib/` that are easy to test over logic inside components.
 - Comments explain *why* (TV quirks, performance), not what.
+
+### Vega OS
+
+The Vega OS port lives in `vega/` (its own React Native 0.83 project with its own `package.json`; see `vega/NextSteps.md` for what differs from the Expo app). Root typecheck, tests and the Docker image ignore it. **`vega/src` started as a copy of `src`**, so a fix to shared logic (Jellyfin, Xtream, EPG, storage) has to be made in both places for now.
+
+- **Vega build** (`.github/workflows/vega.yml`) compiles the release VPKG on pull requests that touch `vega/`. It installs the pinned Vega SDK (`VEGA_SDK_VERSION`) with Amazon's non-interactive installer; bump it in `vega.yml` and `release.yml` together.
+- The **Release APK** workflow also builds a VPKG per architecture (`orbit-tv-vX.Y.Z-armv7.vpkg`, `-aarch64`, `-x86_64`) and attaches them to the release. The tag sets the manifest `version` and `build-number` (same `major*10000 + minor*100 + patch` scheme as the APK); the Appstore needs each build number higher than the last.
+- **Submitting the VPKG is manual.** Amazon's App Submission API handles APKs, but their developers' forum says it does not support VPKGs yet, so `amazon-appstore.yml` only touches the APK. Download the `.vpkg` from the release and upload it in the Developer Console on the Vega OS release track of the same listing (same package name, `com.orbit.tv`).
