@@ -1,7 +1,7 @@
 # Orbit web / PWA build served by nginx.
 #   docker build --build-arg APP_VERSION=1.3.2 -t orbit-web .
 #   docker run -p 8080:80 orbit-web
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --ignore-scripts
