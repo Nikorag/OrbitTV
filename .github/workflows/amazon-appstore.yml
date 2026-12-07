@@ -1,0 +1,204 @@
+name: Amazon Appstore
+
+# Submits the APK from a GitHub release to the Amazon Appstore (Fire TV) as a new version of the EXISTING listing.
+# The listing itself (text, icons, screenshots, content rating, pricing) is created once by hand in the Amazon Developer
+# Console; this only replaces the APK and submits the update for review. Amazon's review still happens before it goes live.
+#
+# Run it by hand (Actions > Amazon Appstore > Run workflow) with a release tag such as v1.3.2. Start with dry_run on: it
+# signs in, uploads the APK to a scratch edit (which makes Amazon validate it, e.g. that versionCode went up), then discards
+# the edit without submitting anything.
+#
+# Optionally it also runs after every successful "Release APK" run. That is OFF until you set the repository variable
+# AMAZON_AUTO_SUBMIT to "true".
+#
+# One-off setup (see "Amazon Appstore" in CONTRIBUTING.md):
+#   - Environment "amazon-appstore" (Settings > Environments). Add required reviewers there if you want a manual gate.
+#   - Environment secrets  AMAZON_CLIENT_ID, AMAZON_CLIENT_SECRET   (Developer Console > Tools > API Access, a Security Profile)
+#   - Environment variable AMAZON_APP_ID                            (the app's id in the Developer Console)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to submit, e.g. v1.3.2 (its GitHub release must have the orbit-tv-<tag>.apk asset)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Upload to a scratch edit to validate the APK, then discard it. Nothing is submitted.'
+        required: true
+        type: boolean
+        default: true
+      discard_open_edit:
+        description: 'If an edit is already open in the Developer Console (a draft someone started), delete it and carry on. Off = stop instead.'
+        required: true
+        type: boolean
+        default: false
+      allow_debug_key:
+        description: 'Submit even though the APK is signed with the public Android debug key (not recommended for a store).'
+        required: true
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ['Release APK']
+    types: [completed]
+
+# Two submissions never race: Amazon allows one open edit per app. A submission in progress is never cancelled half way.
+concurrency:
+  group: amazon-appstore
+  cancel-in-progress: false
+
+# Nothing by default: the job asks for exactly what it needs.
+permissions: {}
+
+jobs:
+  submit:
+    name: Submit to the Amazon Appstore
+    # Automatic runs only for a successful tag release and only once AMAZON_AUTO_SUBMIT is "true".
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && vars.AMAZON_AUTO_SUBMIT == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: amazon-appstore
+    permissions:
+      contents: read # gh release download
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AMAZON_APP_ID: ${{ vars.AMAZON_APP_ID }}
+      AMAZON_CLIENT_ID: ${{ secrets.AMAZON_CLIENT_ID }}
+      AMAZON_CLIENT_SECRET: ${{ secrets.AMAZON_CLIENT_SECRET }}
+    steps:
+      # Values reach the scripts through the environment, never by pasting ${{ }} into the script text.
+      - name: Work out which release to submit
+        id: rel
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event_name }}
+          INPUT_DRY: ${{ inputs.dry_run }}
+          INPUT_DISCARD: ${{ inputs.discard_open_edit }}
+          INPUT_DEBUG: ${{ inputs.allow_debug_key }}
+        run: |
+          tag="$INPUT_TAG"
+          [ "$EVENT" = workflow_run ] && tag="$RUN_TAG"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not a release tag like v1.2.3"; exit 1
+          fi
+          if [ -z "$AMAZON_APP_ID" ] || [ -z "$AMAZON_CLIENT_ID" ] || [ -z "$AMAZON_CLIENT_SECRET" ]; then
+            echo "::error::Set AMAZON_APP_ID (variable) and AMAZON_CLIENT_ID / AMAZON_CLIENT_SECRET (secrets) on the 'amazon-appstore' environment."; exit 1
+          fi
+          # Automatic runs are real submissions; only a manual run can be a dry run.
+          { echo "tag=$tag"
+            echo "dry_run=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DRY" || echo false)"
+            echo "discard=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DISCARD" || echo false)"
+            echo "allow_debug=$([ "$EVENT" = workflow_dispatch ] && echo "$INPUT_DEBUG" || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the APK from the release and check its checksum
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "orbit-tv-$TAG.apk" --pattern "orbit-tv-$TAG.apk.sha256"
+          sha256sum -c "orbit-tv-$TAG.apk.sha256"
+          echo "APK=orbit-tv-$TAG.apk" >> "$GITHUB_ENV"
+
+      # The release workflow signs with the public debug key until ORBIT_KEYSTORE_BASE64 is configured (see CONTRIBUTING.md).
+      - name: Check how the APK is signed
+        env:
+          ALLOW_DEBUG: ${{ steps.rel.outputs.allow_debug }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          certs=$("$apksigner" verify --print-certs "$APK")
+          echo "$certs"
+          if grep -qi "CN=Android Debug" <<< "$certs"; then
+            if [ "$ALLOW_DEBUG" = true ]; then
+              echo "::warning::This APK is signed with the public Android debug key. Submitting anyway because allow_debug_key is on."
+            else
+              echo "::error::This APK is signed with the public Android debug key. Configure the release keystore secrets (CONTRIBUTING.md > Release signing), or re-run with allow_debug_key to override."
+              exit 1
+            fi
+          fi
+
+      - name: Submit to the Amazon Appstore
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          DRY_RUN: ${{ steps.rel.outputs.dry_run }}
+          DISCARD_OPEN_EDIT: ${{ steps.rel.outputs.discard }}
+        run: |
+          set -euo pipefail
+          base="https://developer.amazon.com/api/appstore/v1/applications/$AMAZON_APP_ID"
+
+          # --- sign in (Login with Amazon, client credentials) ---------------------------------------------------
+          token=$(curl -fsS -X POST https://api.amazon.com/auth/o2/token \
+            --data-urlencode grant_type=client_credentials \
+            --data-urlencode "client_id=$AMAZON_CLIENT_ID" \
+            --data-urlencode "client_secret=$AMAZON_CLIENT_SECRET" \
+            --data-urlencode scope=appstore::apps:readwrite | jq -er .access_token)
+          echo "::add-mask::$token"
+          auth="Authorization: Bearer $token"
+
+          # Print the API's own error body (curl -f hides it) and fail.
+          call() { # call METHOD URL [curl args...] -> body on stdout
+            local method=$1 url=$2; shift 2
+            local out; out=$(mktemp)
+            local code; code=$(curl -sS -o "$out" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$url")
+            if [ "${code:0:1}" != 2 ]; then echo "::error::$method $url -> HTTP $code: $(head -c 800 "$out")" >&2; return 1; fi
+            cat "$out"
+          }
+          etag_of() { # etag_of URL -> value of the ETag response header
+            curl -fsS -D - -o /dev/null -H "$auth" "$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag"{print $2}'
+          }
+
+          # --- one open edit per app: never trample a draft someone started in the console -----------------------
+          open_code=$(curl -sS -o /tmp/open.json -w '%{http_code}' -H "$auth" "$base/edits")
+          if [ "$open_code" = 200 ] && jq -e '.id' /tmp/open.json >/dev/null 2>&1; then
+            open_id=$(jq -r .id /tmp/open.json)
+            if [ "$DISCARD_OPEN_EDIT" = true ]; then
+              echo "::warning::Discarding the open edit $open_id as requested."
+              call DELETE "$base/edits/$open_id" -H "If-Match: $(etag_of "$base/edits/$open_id")" >/dev/null
+            else
+              echo "::error::An edit ($open_id) is already open for this app (a draft in the Developer Console?). Finish or discard it there, or re-run with discard_open_edit."
+              exit 1
+            fi
+          fi
+
+          # --- new edit; from here on, never leave it open if something fails ------------------------------------
+          edit=$(call POST "$base/edits" | jq -er .id)
+          echo "Created edit $edit"
+          committed=false
+          cleanup() {
+            if [ "$committed" != true ]; then
+              echo "Discarding edit $edit"
+              curl -sS -X DELETE -H "$auth" -H "If-Match: $(etag_of "$base/edits/$edit" || true)" "$base/edits/$edit" >/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          # --- replace the APK (keeps the existing device targeting) --------------------------------------------
+          apks=$(call GET "$base/edits/$edit/apks")
+          count=$(jq 'length' <<< "$apks")
+          if [ "$count" -ge 1 ]; then
+            apk_id=$(jq -er '.[0].id' <<< "$apks")
+            [ "$count" -gt 1 ] && echo "::warning::$count APKs on the listing; replacing the first ($apk_id)."
+            call PUT "$base/edits/$edit/apks/$apk_id/replace" \
+              -H "If-Match: $(etag_of "$base/edits/$edit/apks/$apk_id")" \
+              -H "fileName: $(basename "$APK")" -H "Content-Type: application/octet-stream" \
+              --data-binary "@$APK" >/dev/null
+          else
+            echo "No APK on the listing yet: uploading as the first one."
+            call POST "$base/edits/$edit/apks/upload" \
+              -H "fileName: $(basename "$APK")" -H "Content-Type: application/octet-stream" \
+              --data-binary "@$APK" >/dev/null
+          fi
+          echo "Uploaded $APK"
+
+          if [ "$DRY_RUN" = true ]; then
+            echo "### Dry run OK" >> "$GITHUB_STEP_SUMMARY"
+            echo "Amazon accepted \`$APK\`. The scratch edit has been discarded and nothing was submitted." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # --- submit for review --------------------------------------------------------------------------------
+          call POST "$base/edits/$edit/commit" -H "If-Match: $(etag_of "$base/edits/$edit")" >/dev/null
+          committed=true
+          echo "### Submitted to the Amazon Appstore" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$APK\` ($TAG) was submitted for review. It goes live once Amazon approves it; check the Developer Console for status." >> "$GITHUB_STEP_SUMMARY"
