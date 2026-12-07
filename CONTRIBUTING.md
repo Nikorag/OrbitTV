@@ -142,6 +142,20 @@ Release builds are signed with the Android debug key by default. That key is pub
 
 Nothing changes until the secrets exist. **Switching is a one-way, breaking step for existing installs:** Android refuses to install an APK over one signed with a different key, so everyone has to uninstall (losing their settings) and reinstall once. Do it at a major version, say so in the release notes, and keep the keystore backed up somewhere safe: without it no update can ever be published for those installs. Never commit a keystore (`*.jks`, `*.keystore` and `*.p12` are ignored).
 
+### Amazon Appstore
+
+`.github/workflows/amazon-appstore.yml` submits a release's APK to the Amazon Appstore as an update to an existing listing. Create the listing once by hand in the Amazon Developer Console (text, icons, screenshots, content rating); the workflow only replaces the APK and submits it for review.
+
+One-off setup:
+
+1. In the Developer Console, create a Security Profile for the App Submission API (Tools, API Access) and note its client id and secret.
+2. In the repository, create an environment called `amazon-appstore` (add required reviewers there if you want a manual approval before anything is submitted).
+3. On that environment add the secrets `AMAZON_CLIENT_ID` and `AMAZON_CLIENT_SECRET`, and the variable `AMAZON_APP_ID` (the app's id in the Console).
+
+Run it from Actions, choosing a release tag. Leave **dry_run** on the first time: it uploads to a scratch edit so Amazon validates the APK, then discards it without submitting. The workflow refuses an APK signed with the public debug key unless you tick **allow_debug_key**; set up [release signing](#release-signing) first. It also stops, rather than overwrites, if a draft edit is already open in the Console.
+
+To submit automatically after every tagged release, set the repository variable `AMAZON_AUTO_SUBMIT` to `true`. Amazon requires each upload's `versionCode` to be higher than the last; the release workflow's `major*10000 + minor*100 + patch` scheme already does that.
+
 ## Code style
 
 - TypeScript strict mode. No `any` unless there's no alternative, with a comment saying why.
