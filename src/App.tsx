@@ -119,9 +119,14 @@ function Shell() {
     push({ name: 'player', source: { kind: 'vod', item, resumeTicks } });
   }, [push, app.jf]);
 
+  // Playback has moved Continue watching and Next up, so refresh Home when leaving a video.
+  const reloadHomeRef = useRef(app.reloadHome);
+  reloadHomeRef.current = app.reloadHome;
+
   // Leaving a Jellyfin video always lands on Home with the main menu focused on Home (the video stays
   // parked, paused, in the preview), not back through the detail page and list it was started from.
   const exitVod = useCallback(() => {
+    reloadHomeRef.current();
     contentFocus.current = { active: false, taken: false };
     setStack([]);
     setMenu('home');
