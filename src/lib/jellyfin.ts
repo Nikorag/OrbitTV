@@ -327,7 +327,7 @@ export class JellyfinClient implements MediaClient {
 
   /** Original file, no transcoding. Fails on codecs the device can't decode. */
   directUrl(id: string): string {
-    return `${this.base}/Videos/${id}/stream?static=true&MediaSourceId=${id}&DeviceId=${this.s.deviceId}&api_key=${this.s.token}`;
+    return `${this.base}/Videos/${id}/stream.mp4?static=true&MediaSourceId=${id}&DeviceId=${this.s.deviceId}&ApiKey=${this.s.token}`;
   }
 
   /** HLS with server-side transcoding as needed. `maxBitrate` in bits per second. */
@@ -337,7 +337,7 @@ export class JellyfinClient implements MediaClient {
       `MediaSourceId=${id}`,
       `DeviceId=${this.s.deviceId}`,
       `PlaySessionId=${playSessionId}`,
-      `api_key=${this.s.token}`,
+      `ApiKey=${this.s.token}`,
       `VideoCodec=${webSafe ? 'h264' : 'h264,hevc'}`,
       `AudioCodec=${webSafe ? 'aac,mp3' : 'aac,ac3,eac3,mp3'}`,
       `MaxStreamingBitrate=${maxBitrate}`,

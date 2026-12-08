@@ -1,7 +1,8 @@
 import { AppRegistry, LogBox } from 'react-native';
-import './src/lib/webRemote';
-import { installProxy } from './src/lib/proxy';
-import { App } from './src/App';
+// Everything except the platform glue in ./platform is the shared app in ../src (see metro.config.js).
+import '../src/lib/webRemote';
+import { installProxy } from '../src/lib/proxy';
+import App from '../src/App';
 import { name as appName } from './app.json';
 
 installProxy();

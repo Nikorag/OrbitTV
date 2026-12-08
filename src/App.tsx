@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState, BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
-import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
+import { useAppFonts } from './lib/useAppFonts';
+import { useAppStartup } from './lib/useAppStartup';
 import { Backdrop } from './components/atoms/Backdrop/Backdrop';
 import { Sidebar } from './components/organisms/Sidebar/Sidebar';
 import { AppProvider, useApp } from './state/AppState';
@@ -36,19 +37,24 @@ import { ContentFocus, ContentFocusContext } from './lib/contentFocus';
 type Route = { name: 'detail'; id: string } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PlaySource };
 
 export default function App() {
+  const onReady = useAppStartup();
   return (
     <AppProvider>
-      <Shell />
+      <Shell onReady={onReady} />
     </AppProvider>
   );
 }
 
 let renders = 0;
-function Shell() {
+function Shell({ onReady }: { onReady: () => void }) {
   if (++renders % 25 === 0) dbg(`Shell render #${renders}`);
-  const [loaded] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold });
+  const loaded = useAppFonts();
   const { width, height } = useWindowDimensions();
   const app = useApp();
+  const readyReported = useRef(false);
+  useEffect(() => {
+    if (loaded && app.ready && !readyReported.current) { readyReported.current = true; onReady(); }
+  }, [loaded, app.ready, onReady]);
   const phone = useIsPhone();
   const guard = useRecordingGuard();
   const [menu, setMenu] = useState<MenuKey>('home');
