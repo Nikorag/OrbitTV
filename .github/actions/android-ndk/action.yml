@@ -1,0 +1,39 @@
+name: Install the Android NDK
+description: >
+  Restores the NDK from the Actions cache, or installs it with sdkmanager, retrying on failure. Gradle's own auto-install
+  downloads it once with no retry, so a truncated download (java.util.zip.ZipException: Archive is not a ZIP archive) fails
+  the whole build. sdkmanager checks every archive against the SHA-1 in Google's repository manifest, so a corrupt
+  download is caught and retried instead of being used.
+inputs:
+  version:
+    description: NDK version. Keep in step with ndkVersion in the react-native Gradle plugin (currently 27.1.12297006).
+    default: 27.1.12297006
+runs:
+  using: composite
+  steps:
+    - name: Cache the NDK
+      id: ndk-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /usr/local/lib/android/sdk/ndk/${{ inputs.version }}
+        key: android-ndk-${{ runner.os }}-${{ inputs.version }}
+
+    - name: Install the NDK (retrying)
+      if: steps.ndk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        NDK_VERSION: ${{ inputs.version }}
+      run: |
+        sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+        sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+        for attempt in 1 2 3 4 5; do
+          rm -rf "$sdk/ndk/$NDK_VERSION"
+          if "$sdkmanager" --install "ndk;$NDK_VERSION" && [ -f "$sdk/ndk/$NDK_VERSION/source.properties" ]; then
+            echo "NDK $NDK_VERSION installed (attempt $attempt)"
+            exit 0
+          fi
+          echo "::warning::NDK install failed (attempt $attempt of 5); retrying"
+          sleep $(( attempt * 15 ))
+        done
+        echo "::error::Could not install the NDK after 5 attempts"
+        exit 1
