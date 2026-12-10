@@ -37,7 +37,7 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "^11.0.1",
+    "@storybook/addon-a11y": "^11.0.3",
     "@storybook/addon-docs": "^11.0.2",
     "@storybook/react-native-web-vite": "^11.0.1",
     "@testing-library/dom": "^10.4.2",
