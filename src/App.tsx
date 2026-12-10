@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState, BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
 import { useAppFonts } from './lib/useAppFonts';
 import { useAppStartup } from './lib/useAppStartup';
+import { trackEvent } from './lib/analytics';
 import { Backdrop } from './components/atoms/Backdrop/Backdrop';
 import { Sidebar } from './components/organisms/Sidebar/Sidebar';
 import { AppProvider, useApp } from './state/AppState';
@@ -56,6 +57,12 @@ function Shell({ onReady }: { onReady: () => void }) {
     if (loaded && app.ready && !readyReported.current) { readyReported.current = true; onReady(); }
   }, [loaded, app.ready, onReady]);
   const phone = useIsPhone();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!app.ready || opened.current) return;
+    opened.current = true;
+    trackEvent('app_open', app.settings.analytics === 'On');
+  }, [app.ready, app.settings.analytics]);
   const guard = useRecordingGuard();
   const [menu, setMenu] = useState<MenuKey>('home');
   const [stack, setStack] = useState<Route[]>([]);
