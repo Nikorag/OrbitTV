@@ -228,11 +228,10 @@ function HeroCarousel({ slides, onOpen, onPlayChannel, onFocused }: { slides: He
     Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start();
   }, [idx, fade]);
 
-  // Focused on the hero: Left/Right browse the slides, OK opens the one showing.
+  // Focused on the hero: Right browses the slides (Left is left to normal focus navigation, so it reaches the main menu), OK opens the one showing.
   useTVEventHandler((e) => {
     if (!focused || n < 2) return;
     if (e.eventType === 'right') setIdx((i) => i + 1);
-    else if (e.eventType === 'left') setIdx((i) => i - 1);
   });
   const open = () => {
     if (cur?.kind === 'jf') onOpen(cur.item.Id);
@@ -240,7 +239,7 @@ function HeroCarousel({ slides, onOpen, onPlayChannel, onFocused }: { slides: He
   };
 
   return (
-    <Focusable noAutoFocus trap={['left', 'right']} onFocusChange={(f) => { setFocused(f); if (f) onFocused?.(); }} onPress={open} style={{ width: 960, height: 350, backgroundColor: '#061a6e' }}>
+    <Focusable noAutoFocus trap={['right']} onFocusChange={(f) => { setFocused(f); if (f) onFocused?.(); }} onPress={open} style={{ width: 960, height: 350, backgroundColor: '#061a6e' }}>
       <Animated.View style={{ flex: 1, opacity: fade }}>
         {cur?.kind === 'live' ? <Hero live={cur} /> : <Hero item={cur?.kind === 'jf' ? cur.item : undefined} />}
       </Animated.View>
