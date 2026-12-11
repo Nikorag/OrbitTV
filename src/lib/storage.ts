@@ -30,6 +30,8 @@ export type Settings = {
   /** Offer the next episode near the end of a series episode and start it automatically. */
   autoplayNext: 'On' | 'Off';
   showClock: 'On' | 'Off';
+  /** Anonymous usage statistics (app opens only; no titles, servers or addresses). */
+  analytics: 'On' | 'Off';
   /** When tuning to a programme that is also in the Jellyfin library, offer to watch it from the start. */
   offerFromStart: 'On' | 'Off';
   /** Ask before tuning a channel that would take a tuner/connection away from a recording in progress. */
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxQuality: 'Auto',
   autoplayNext: 'On',
   showClock: 'On',
+  analytics: 'On',
   offerFromStart: 'On',
   recordingGuard: 'Auto',
   resumeLast: 'Off',

@@ -134,6 +134,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
       case 'display':
         return [
           { id: 'clock', label: 'Show clock', value: settings.showClock, onPress: cycle('showClock', ['On', 'Off']) },
+          { id: 'analytics', label: 'Usage statistics', hint: 'Share anonymous app-open counts and the app version with the developer (Google Analytics). No channels, titles, servers or addresses are ever sent.', value: settings.analytics, onPress: cycle('analytics', ['On', 'Off']) },
           { id: 'hero', label: 'Home hero', hint: 'Mixed picks a random Jellyfin title or a programme that is on now.', value: settings.heroSource, onPress: cycle('heroSource', ['Mixed', 'Jellyfin', 'On Now']) },
         ];
       default:
