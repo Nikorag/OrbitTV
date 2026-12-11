@@ -8,6 +8,10 @@
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <uses-feature android:name="android.hardware.faketouch" android:required="false"/>
   <uses-feature android:name="android.software.leanback" android:required="false"/>
+  <uses-feature android:name="android.software.live_tv" android:required="false"/>
+  <!-- Orbit publishes its channels and guide to the system TV provider, for the Fire TV Live tab (see LiveGuideSync) -->
+  <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA"/>
+  <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA"/>
   <queries>
     <!-- Lets the Apps screen see (and launch) the TV and ordinary launcher apps installed on the device -->
     <intent>
@@ -36,5 +40,13 @@
         <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
       </intent-filter>
     </activity>
+    <!-- The Fire TV Live tab binds to this to play Orbit's channels; the setup activity is its Sync Sources entry. -->
+    <activity android:name=".LiveSetupActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay"/>
+    <service android:name=".OrbitTvInputService" android:exported="true" android:label="@string/app_name" android:permission="android.permission.BIND_TV_INPUT">
+      <intent-filter>
+        <action android:name="android.media.tv.TvInputService"/>
+      </intent-filter>
+      <meta-data android:name="android.media.tv.input" android:resource="@xml/orbit_tv_input"/>
+    </service>
   </application>
 </manifest>
