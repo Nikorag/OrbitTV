@@ -18,7 +18,7 @@ const state = () => useLiveStatus().state;
 const URL_A = 'http://tv.invalid/a.m3u8';
 const URL_B = 'http://tv.invalid/b.ts';
 
-beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); });
+beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); mockPlayer.pause.mockClear(); });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('liveStream', () => {
@@ -44,6 +44,22 @@ describe('liveStream', () => {
     expect(state()).toBe('loading');
     emit('readyToPlay');
     expect(state()).toBe('ready');
+  });
+
+  it('pause() silences the player and drops the stream, and resume() rejoins the same channel', () => {
+    liveStream.pause(); // idle: nothing happens
+    expect(mockPlayer.pause).not.toHaveBeenCalled();
+    liveStream.play(URL_A);
+    emit('readyToPlay');
+    mockPlayer.pause.mockClear(); mockPlayer.replace.mockClear();
+    liveStream.pause();
+    expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.replace).toHaveBeenCalledWith(null);
+    expect(liveStream.url).toBe(URL_A);
+    expect(state()).toBe('idle');
+    mockPlayer.replace.mockClear();
+    liveStream.resume();
+    expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_A, contentType: 'hls' });
   });
 
   it('resume() also recovers a stream that had run out of retries', () => {

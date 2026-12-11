@@ -98,6 +98,8 @@ export const liveStream = {
     current = null; // so play() does not treat it as already running
     this.play(url);
   },
+  /** Nothing to do on the web: the browser pauses a hidden tab's video itself, and resume() restarts it. */
+  pause() {},
   stop() {
     if (!current) return;
     destroy();

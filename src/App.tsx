@@ -194,6 +194,7 @@ function Shell({ onReady }: { onReady: () => void }) {
   useEffect(() => {
     let was = RNAppState.currentState;
     const sub = RNAppState.addEventListener('change', (next) => {
+      if (next === 'background') liveStream.pause(); // otherwise the audio keeps playing after the app is closed
       if (next === 'active' && was === 'background') liveStream.resume();
       if (next === 'active' && was === 'background') vodSession.refresh();
       was = next;

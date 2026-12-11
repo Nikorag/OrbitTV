@@ -82,6 +82,16 @@ export const liveStream = {
     set({ state: 'loading' });
     try { load(url); } catch { set({ state: 'error', message: 'This stream could not be played.' }); }
   },
+  /**
+   * The app went to the background (or was closed): stop the picture and the sound and let go of the stream, but keep
+   * the channel so resume() can rejoin it. Without this the audio carried on after leaving the app.
+   */
+  pause() {
+    cancelRetry();
+    if (!current) return;
+    try { player?.pause(); player?.replace(null); } catch {}
+    set({ state: 'idle' });
+  },
   stop() {
     cancelRetry();
     attempts = 0;
