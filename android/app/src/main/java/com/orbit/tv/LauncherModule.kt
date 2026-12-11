@@ -93,6 +93,18 @@ class LauncherModule(private val ctx: ReactApplicationContext) : ReactContextBas
     }
   }
 
+  /** Publishes the playlist and guide (a JSON feed from src/lib/tvGuide.ts) to the Fire TV system guide. Resolves with the channel count. */
+  @ReactMethod
+  fun syncLiveGuide(feedJson: String, promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(LiveGuideSync.sync(ctx, org.json.JSONArray(feedJson)))
+      } catch (e: Exception) {
+        promise.reject("E_GUIDE", e)
+      }
+    }.start()
+  }
+
   companion object {
     const val NAME = "OrbitLauncher"
   }

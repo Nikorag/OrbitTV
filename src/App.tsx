@@ -24,6 +24,7 @@ import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
 import { useRecordingGuard } from './hooks/useRecordingGuard';
 import { useRecordingNotice } from './hooks/useRecordingNotice';
+import { useTvGuideSync } from './lib/useTvGuideSync';
 import { checkRecordingGuard } from './lib/recordingGuard';
 import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
@@ -57,6 +58,7 @@ function Shell({ onReady }: { onReady: () => void }) {
   }, [loaded, app.ready, onReady]);
   const phone = useIsPhone();
   const guard = useRecordingGuard();
+  useTvGuideSync(); // publish channels and guide to the Fire TV Live tab
   const [menu, setMenu] = useState<MenuKey>('home');
   const [stack, setStack] = useState<Route[]>([]);
   const [lastPlayed, setLastPlayed] = useState<Preview | null>(null);
