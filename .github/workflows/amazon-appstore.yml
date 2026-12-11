@@ -41,6 +41,10 @@ on:
         required: true
         type: boolean
         default: false
+      release_notes:
+        description: 'Recent changes shown on the store listing. Leave blank to use the GitHub release notes.'
+        required: false
+        type: string
       allow_debug_key:
         description: 'Submit even though the APK is signed with the public Android debug key (not recommended for a store).'
         required: true
@@ -147,6 +151,7 @@ jobs:
           DRY_RUN: ${{ steps.rel.outputs.dry_run }}
           DISCARD_OPEN_EDIT: ${{ steps.rel.outputs.discard }}
           UPLOAD_VPKG: ${{ steps.rel.outputs.vpkg }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
           base="https://developer.amazon.com/api/appstore/v1/applications/$AMAZON_APP_ID"
@@ -236,6 +241,21 @@ jobs:
             fi
             echo "Uploaded $VPKG"
           fi
+
+          # --- "Recent changes": Amazon refuses to commit an edit whose listing has none for a language ----------
+          # Order: the text typed into the dispatch dialog, else the GitHub release notes, else a one-liner.
+          notes="$INPUT_NOTES"
+          [ -n "${notes//[[:space:]]/}" ] || notes=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body || true)
+          notes=$(head -c 3500 <<< "$notes")
+          [ -n "${notes//[[:space:]]/}" ] || notes="Orbit TV ${TAG#v}: improvements and bug fixes."
+          listings=$(call GET "$base/edits/$edit/listings")
+          for lang in $(jq -r '.listings | keys[]' <<< "$listings"); do
+            body=$(call GET "$base/edits/$edit/listings/$lang" | jq --arg n "$notes" '.recentChanges = $n')
+            call PUT "$base/edits/$edit/listings/$lang" \
+              -H "If-Match: $(etag_of "$base/edits/$edit/listings/$lang")" \
+              -H "Content-Type: application/json" --data "$body" >/dev/null
+            echo "Set recent changes for $lang"
+          done
 
           if [ "$DRY_RUN" = true ]; then
             echo "### Dry run OK" >> "$GITHUB_STEP_SUMMARY"
