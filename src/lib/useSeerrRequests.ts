@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../state/AppState';
-import { listRequests, SeerrRequestRow, SeerrResult, seerrDetails, seerrReady } from './seerr';
+import { listRequests, SeerrRequestRow, SeerrResult, seerrConfig, seerrDetails, seerrReady } from './seerr';
 
 export type MyRequest = { item: SeerrResult; label: string };
 
@@ -19,8 +19,8 @@ let cache: { key: string; at: number; data: MyRequest[] } | null = null;
 /** The viewer's latest Seerr requests with titles and artwork, cached for a few minutes. */
 export function useSeerrRequests(): { requests: MyRequest[]; reload: () => void } {
   const { settings } = useApp();
-  const cfg = { url: settings.seerrUrl, key: settings.seerrKey };
-  const key = `${cfg.url}|${cfg.key}`;
+  const cfg = seerrConfig(settings);
+  const key = `${cfg.url}|${cfg.key}|${cfg.language}`;
   const [requests, setRequests] = useState<MyRequest[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => {

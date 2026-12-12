@@ -52,6 +52,15 @@ describe('requests', () => {
     expect(calls[0].init.headers['X-Api-Key']).toBe('k');
     expect(r[0].title).toBe('Dune');
   });
+  it('asks for results in the configured language', async () => {
+    const calls = mock(200, { results: [], seasons: [], id: 1, mediaType: 'tv', name: 'x' });
+    await searchSeerr({ ...cfg, language: 'en-GB' }, 'jumanji');
+    await seerrSeasons({ ...cfg, language: 'de' }, 5);
+    await searchSeerr({ ...cfg, language: ' ' }, 'jumanji');
+    expect(calls[0].url).toBe('http://seerr.local:5055/api/v1/search?query=jumanji&page=1&language=en-GB');
+    expect(calls[1].url).toBe('http://seerr.local:5055/api/v1/tv/5?language=de');
+    expect(calls[2].url).toBe('http://seerr.local:5055/api/v1/search?query=jumanji&page=1');
+  });
   it('requests a film, and chosen seasons of a show', async () => {
     const calls = mock(201, { id: 5 });
     await requestMedia(cfg, 'movie', 603);
