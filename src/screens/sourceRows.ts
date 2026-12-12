@@ -29,7 +29,7 @@ export type Row = {
 export type Editing = { title: string; initial: string; secret?: boolean; placeholder?: string; onSubmit: (v: string) => void };
 
 
-/** The settings rows for one Sources section: shared by the TV screen and the phone layout, so both offer exactly the same settings. `setEditing` opens whatever text editor the layout uses. */
+/** The settings rows for one Settings section: shared by the TV screen and the phone layout, so both offer exactly the same settings. `setEditing` opens whatever text editor the layout uses. */
 export function useSourceRows(section: string, setEditing: (e: Editing | null) => void): Row[] {
   const app = useApp();
   const { settings, update } = app;

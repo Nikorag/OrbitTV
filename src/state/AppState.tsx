@@ -102,7 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setLiveStatus({ kind: 'ok', message: `${cache.channels.length} channels` });
         }
       } catch (e) {
-        // Storage that can't be read must not leave a blank screen: start with defaults and let Sources show what is missing.
+        // Storage that can't be read must not leave a blank screen: start with defaults and let Settings show what is missing.
         dbg(`boot: failed (${msg(e)}); starting with defaults`);
       } finally {
         setReady(true);
@@ -243,7 +243,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!cur) return start();
     // The one in progress already covers this request: share it.
     if (cur.urls === urlsNow() && (cur.what === 'all' || what === 'guide')) return cur.p;
-    // It doesn't (the addresses changed in Sources, or it is only fetching the guide and "Refresh now" wants both):
+    // It doesn't (the addresses changed in Settings, or it is only fetching the guide and "Refresh now" wants both):
     // run again once it has finished, rather than pretending the request was done.
     return cur.p.catch(() => {}).then(() => refreshLive(what));
   }, [runRefresh]);

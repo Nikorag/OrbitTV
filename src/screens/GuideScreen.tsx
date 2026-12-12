@@ -169,8 +169,8 @@ export function GuideScreen({ favouritesOnly, group = 'All', focusGrid = true, o
     return (
       <Empty
         title={favouritesOnly ? 'No favourites yet' : liveStatus.kind === 'busy' ? 'Loading channels…' : 'No channels yet'}
-        body={favouritesOnly ? 'Hold OK on a channel in the TV guide and choose Add channel to favourites.' : liveStatus.message ?? 'Add your IPTV playlist (and optionally an XMLTV guide) in Sources.'}
-        action={favouritesOnly ? undefined : 'Open Sources'}
+        body={favouritesOnly ? 'Hold OK on a channel in the TV guide and choose Add channel to favourites.' : liveStatus.message ?? 'Add your IPTV playlist (and optionally an XMLTV guide) in Settings.'}
+        action={favouritesOnly ? undefined : 'Open Settings'}
         onAction={onGoSources}
       />
     );

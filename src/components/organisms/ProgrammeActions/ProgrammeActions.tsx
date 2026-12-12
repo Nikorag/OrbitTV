@@ -134,7 +134,7 @@ export function ProgrammeActions({ channel, prog, isFavourite, onToggleFavourite
         <Button size="large" label={isFavourite ? 'Remove from favourites' : 'Add channel to favourites'} onPress={() => { onToggleFavourite(); onClose(); }} />
         <Button size="large" label="Close" onPress={onClose} />
         <T size={17} weight={300} color={note?.error ? colors.errorText : colors.ok} style={{ minHeight: 44, lineHeight: 24 }}>
-          {busy ? 'Working…' : note?.text ?? (!jf ? 'Sign in to Jellyfin in Sources to record.' : !checked ? 'Checking Jellyfin…' : '')}
+          {busy ? 'Working…' : note?.text ?? (!jf ? 'Sign in to Jellyfin in Settings to record.' : !checked ? 'Checking Jellyfin…' : '')}
         </T>
       </View>
     </ModalScrim>

@@ -18,7 +18,7 @@ nav_order: 3
 
 ## Recommended: use Dispatcharr alongside Orbit
 
-For live TV we suggest running [Dispatcharr](https://github.com/dispatcharr/dispatcharr) in tandem with Orbit. Dispatcharr is a self-hosted IPTV manager: it sits between your provider and your apps, lets you tidy channels, groups and guide data in one place, and serves a clean M3U playlist and XMLTV guide. Point Orbit's **Playlist URL** and **Guide URL** (Sources, IPTV playlist) at Dispatcharr, and use the same playlist and guide in Jellyfin Live TV so recording matches by channel name.
+For live TV we suggest running [Dispatcharr](https://github.com/dispatcharr/dispatcharr) in tandem with Orbit. Dispatcharr is a self-hosted IPTV manager: it sits between your provider and your apps, lets you tidy channels, groups and guide data in one place, and serves a clean M3U playlist and XMLTV guide. Point Orbit's **Playlist URL** and **Guide URL** (Settings, IPTV playlist) at Dispatcharr, and use the same playlist and guide in Jellyfin Live TV so recording matches by channel name.
 
 ## Install
 

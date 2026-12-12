@@ -89,7 +89,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
       {loadingHero ? <View style={{ width: 960, height: 350 }} /> : <HeroCarousel slides={slides} onOpen={onOpen} onPlayChannel={onPlayChannel} onFocused={() => scrollPage(0)} />}
 
       {nothing ? (
-        <Empty style={{ position: 'relative', left: 36, top: 0, marginTop: 10 }} title="Nothing here yet" body="Connect your Jellyfin server and an IPTV playlist to fill this screen." action="Open Sources" onAction={onGoSources} />
+        <Empty style={{ position: 'relative', left: 36, top: 0, marginTop: 10 }} title="Nothing here yet" body="Connect your Jellyfin server and an IPTV playlist to fill this screen." action="Open Settings" onAction={onGoSources} />
       ) : (
         <>
           {(liveNow.length > 0 || (home && home.latestMovies.length > 0)) && (

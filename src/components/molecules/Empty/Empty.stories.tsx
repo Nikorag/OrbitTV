@@ -11,4 +11,4 @@ export default meta;
 type Story = StoryObj<typeof Empty>;
 
 export const MessageOnly: Story = {};
-export const WithAction: Story = { args: { action: 'Open Sources' } };
+export const WithAction: Story = { args: { action: 'Open Settings' } };

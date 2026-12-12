@@ -34,7 +34,7 @@ body:
         - Home screen / hero
         - Search
         - Recordings
-        - Sources / settings
+        - Settings
         - App icon / launcher tile
         - Other
     validations:
@@ -57,7 +57,7 @@ body:
     id: version
     attributes:
       label: Orbit version
-      description: Shown under Sources, then About.
+      description: Shown under Settings, then About.
       placeholder: "1.1"
     validations:
       required: true

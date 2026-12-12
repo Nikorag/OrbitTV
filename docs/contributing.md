@@ -53,7 +53,7 @@ The `android/` folder is committed because it holds TV-specific changes (hold-Ba
 | Path | What's in it |
 |---|---|
 | `src/App.tsx` | The shell: stage scaling, navigation state, focus hand-off, Back handling |
-| `src/screens/` | One file per screen (Home, Guide, Library, Detail, Player, Recordings, Search, Sources) |
+| `src/screens/` | One file per screen (Home, Guide, Library, Detail, Player, Recordings, Search, Settings) |
 | `src/components/` | Shared UI in Atomic Design levels: `atoms/`, `molecules/`, `organisms/` (see [UI guidelines](#ui-guidelines-atomic-design)) |
 | `src/hooks/` | UI hooks that render dialogs (recording guard and recording notice) |
 | `src/lib/` | Logic with no UI: M3U and XMLTV parsers, Jellyfin/Emby client (`jellyfin.ts`), Plex client (`plex.ts`, behind the `MediaClient` interface), artwork lookup, picks scoring, storage, blurhash |
@@ -75,7 +75,7 @@ UI follows [Atomic Design](https://atomicdesign.bradfrost.com), and **the existi
 | Molecules | `src/components/molecules/` | A few atoms forming one unit | `Tile`, `RecTile`, `LiveTile`, `Empty`, `Pill`, `SectionTitle`, `Shelf`, `DialogPanel`, `FocusStrip`, `GuideNav`, `WatchMenu`, `TrackMenu` |
 | Organisms | `src/components/organisms/` | Meaningful sections of an interface | `Sidebar`, `HeroBanner`, `TvGrid`, `ProgrammeActions`, `ConfirmDialog`, `ChoiceDialog`, `NextBanner`, `ChannelBanner`, `VodControls`, video slots |
 | Templates | `src/components/templates/` | Page layouts that own structure, not content | `HeroGridLayout`: the sticky hero over a scrolling tile grid shared by Movies, TV shows and Recordings |
-| Pages | `src/screens/` | Templates plus real data and state | Home, Guide, Library, Recordings, ... Library, Recordings and Sources have stories (`Pages/...`) driven by `src/testing/fakeApp.tsx` and an in-memory Jellyfin (`src/testing/mockJellyfin.ts`), plus Jest tests |
+| Pages | `src/screens/` | Templates plus real data and state | Home, Guide, Library, Recordings, ... Library, Recordings and Settings have stories (`Pages/...`) driven by `src/testing/fakeApp.tsx` and an in-memory Jellyfin (`src/testing/mockJellyfin.ts`), plus Jest tests |
 
 Each component lives in its own folder with an `index.ts`:
 

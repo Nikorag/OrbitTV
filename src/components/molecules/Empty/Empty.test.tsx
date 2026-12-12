@@ -11,7 +11,7 @@ describe('Empty', () => {
   });
   it('shows an action that calls back', () => {
     const onAction = jest.fn();
-    render(<Empty title="t" body="b" action="Open Sources" onAction={onAction} />);
+    render(<Empty title="t" body="b" action="Open Settings" onAction={onAction} />);
     fireEvent.click(screen.getByRole('button'));
     expect(onAction).toHaveBeenCalledTimes(1);
   });
