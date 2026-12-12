@@ -35,7 +35,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
   const { settings, update } = app;
   const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; seerr?: string; busy?: boolean }>({});
 
-  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'xtreamUrl' | 'xtreamUser' | 'xtreamPass' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey' | 'seerrUrl', title: string, placeholder: string) => () =>
+  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'xtreamUrl' | 'xtreamUser' | 'xtreamPass' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey' | 'seerrUrl' | 'seerrLanguage', title: string, placeholder: string) => () =>
     setEditing({ title, initial: settings[key], placeholder, onSubmit: (v) => { update({ [key]: v } as Partial<Settings>); setEditing(null); } });
 
   const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
@@ -119,6 +119,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
           ...(arrCheck.sonarr ? [{ id: 'son-status', label: 'Sonarr', value: arrCheck.sonarr, tone: tone(arrCheck.sonarr), info: true } as Row] : []),
           { id: 'seerr-url', label: 'Seerr address', hint: 'Seerr, Jellyseerr or Overseerr. Search then offers a Request button for films and shows that are not in your library, and Home lists your requests.', value: settings.seerrUrl || 'Not set', onPress: text('seerrUrl', 'Seerr address', 'http://192.168.1.10:5055') },
           { id: 'seerr-key', label: 'Seerr API key', hint: 'Seerr > Settings > General > API Key. Requests are made as that account.', value: mask(settings.seerrKey), onPress: () => setEditing({ title: 'Seerr API key', initial: settings.seerrKey, secret: true, onSubmit: (v) => { update({ seerrKey: v }); setEditing(null); } }) },
+          { id: 'seerr-lang', label: 'Seerr language', hint: 'Language for search results and titles, as a TMDB code: en, en-GB, de, fr, es... Leave empty to use the Seerr server default.', value: settings.seerrLanguage || 'Server default', onPress: text('seerrLanguage', 'Seerr language code', 'en') },
           { id: 'seerr-test', label: 'Check Seerr', value: arrCheck.busy ? 'Checking…' : 'Press OK', onPress: () => { checkSeerrNow(); } },
           ...(arrCheck.seerr ? [{ id: 'seerr-status', label: 'Seerr', value: arrCheck.seerr, tone: tone(arrCheck.seerr), info: true } as Row] : []),
         ];

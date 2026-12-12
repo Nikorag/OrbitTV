@@ -44,6 +44,8 @@ export type Settings = {
   /** Seerr / Jellyseerr / Overseerr for requesting films and shows. */
   seerrUrl: string;
   seerrKey: string;
+  /** Language (a TMDB code like en, en-GB or de) for Seerr search results and titles. */
+  seerrLanguage: string;
   /** What the Home hero shows. */
   heroSource: 'Mixed' | 'Jellyfin' | 'On Now';
 };
@@ -75,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sonarrKey: '',
   seerrUrl: '',
   seerrKey: '',
+  seerrLanguage: 'en',
   heroSource: 'Mixed',
 };
 

@@ -20,7 +20,7 @@ import type { EpgProgramme } from '../lib/xmltv';
 import { ComingItem, episodeCode, releaseLabel, sameSeries } from '../lib/arr';
 import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
 import { useSeerrRequests } from '../lib/useSeerrRequests';
-import { SeerrResult } from '../lib/seerr';
+import { SeerrResult, seerrConfig } from '../lib/seerr';
 import { colors as palette } from '../theme';
 import { Eyebrow } from '../components/atoms/Eyebrow/Eyebrow';
 import { Disc } from '../components/atoms/Disc/Disc';
@@ -79,7 +79,7 @@ export function HomeScreen({ onOpen, onOpenSoon, onPlayChannel, onGoSources }: P
   const { slides, loading: loadingHero } = useHeroSlides();
   const { requests, reload: reloadRequests } = useSeerrRequests();
   const [asking, setAsking] = useState<SeerrResult | null>(null);
-  const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const seerrCfg = seerrConfig(settings);
   const nextUp = home ? nextUpRow(home.nextUp, home.resume) : [];
   const recent = home ? [...home.latestMovies, ...home.latestShows].slice(0, 14) : [];
   const nothing = !jf && channels.length === 0;

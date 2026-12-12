@@ -13,7 +13,7 @@ import { colors } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
 import { RequestDialog } from '../components/organisms/RequestDialog/RequestDialog';
-import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
+import { searchSeerr, seerrConfig, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
 import { norm } from '../lib/recording';
 
 const KEYS = ['DEL', 'SPACE', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')];
@@ -26,7 +26,7 @@ type Props = { onOpen: (id: string) => void; onPlay: (c: LiveChannel) => void };
 /** Letter/number strip on the left; results on the right. Up/Down scrolls the strip, OK types. */
 export function SearchScreen({ onOpen, onPlay }: Props) {
   const { jf, store, channels, programmesFor, settings } = useApp();
-  const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const seerrCfg = seerrConfig(settings);
   const seerrOn = seerrReady(seerrCfg);
   const [requestable, setRequestable] = useState<SeerrResult[]>([]);
   const [asking, setAsking] = useState<SeerrResult | null>(null);
@@ -90,7 +90,7 @@ export function SearchScreen({ onOpen, onPlay }: Props) {
     }, 400);
     return () => { alive = false; clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seerrOn, settings.seerrUrl, settings.seerrKey, term]);
+  }, [seerrOn, settings.seerrUrl, settings.seerrKey, settings.seerrLanguage, term]);
   const inLibrary = new Set(items.map((i) => norm(i.Name)));
   const toRequest = requestable.filter((r) => !inLibrary.has(norm(r.title)));
 

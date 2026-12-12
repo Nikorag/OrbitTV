@@ -4,7 +4,7 @@ import { T } from '../components/atoms/T/T';
 import { useApp } from '../state/AppState';
 import { useDebounced } from '../lib/useDebounced';
 import { norm } from '../lib/recording';
-import { searchSeerr, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
+import { searchSeerr, seerrConfig, seerrReady, SeerrResult, statusLabel } from '../lib/seerr';
 import { RequestSheet } from './RequestSheet';
 import { colors, fonts } from '../theme';
 import type { JfItem } from '../lib/jellyfin';
@@ -14,7 +14,7 @@ import { PAD, Thumb } from './ui';
 /** Search your channels and your library. */
 export function PhoneSearch({ onOpen, onChannel }: { onOpen: (id: string) => void; onChannel: (c: LiveChannel) => void }) {
   const { jf, store, channels, programmesFor, settings } = useApp();
-  const seerrCfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const seerrCfg = seerrConfig(settings);
   const seerrOn = seerrReady(seerrCfg);
   const [requestable, setRequestable] = useState<SeerrResult[]>([]);
   const [asking, setAsking] = useState<SeerrResult | null>(null);
@@ -46,7 +46,7 @@ export function PhoneSearch({ onOpen, onChannel }: { onOpen: (id: string) => voi
     const t = setTimeout(() => searchSeerr(seerrCfg, term).then((r) => { if (alive) setRequestable(r.filter((x) => x.status !== 5).slice(0, 10)); }, () => { if (alive) setRequestable([]); }), 400);
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seerrOn, settings.seerrUrl, settings.seerrKey, term]);
+  }, [seerrOn, settings.seerrUrl, settings.seerrKey, settings.seerrLanguage, term]);
   const inLibrary = new Set(items.map((i) => norm(i.Name)));
   const toRequest = requestable.filter((r) => !inLibrary.has(norm(r.title)));
 

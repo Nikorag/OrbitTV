@@ -13,7 +13,7 @@ import { useProgrammeArt } from '../lib/artwork';
 import { nextUpRow } from '../lib/nextUp';
 import { ComingItem, episodeCode, sameSeries } from '../lib/arr';
 import { useSeerrRequests } from '../lib/useSeerrRequests';
-import type { SeerrResult } from '../lib/seerr';
+import { seerrConfig, type SeerrResult } from '../lib/seerr';
 import { colors } from '../theme';
 import { Hint, PAD, Thumb } from './ui';
 import { RequestSheet } from './RequestSheet';
@@ -91,7 +91,7 @@ export function PhoneHome({ onOpen, onOpenSoon, onPlayChannel, onSettings }: { o
   const soon = useSoon();
   const { requests, reload } = useSeerrRequests();
   const [asking, setAsking] = useState<SeerrResult | null>(null);
-  const cfg = { url: settings.seerrUrl, key: settings.seerrKey };
+  const cfg = seerrConfig(settings);
 
   // A series the server already has opens its own page; anything else opens the Coming soon page.
   const openSoon = async (c: ComingItem) => {
