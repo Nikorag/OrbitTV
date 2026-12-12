@@ -28,8 +28,8 @@ const TMDB_IMG = 'https://image.tmdb.org/t/p/w342';
 /** The Seerr connection from the saved settings. */
 export const seerrConfig = (s: { seerrUrl: string; seerrKey: string; seerrLanguage?: string }): SeerrConfig => ({ url: s.seerrUrl, key: s.seerrKey, language: s.seerrLanguage });
 
-/** `&language=xx` for the cfg's language, or nothing when it isn't set (the server then uses its own default). */
-const langParam = (cfg: SeerrConfig) => (cfg.language?.trim() ? `&language=${encodeURIComponent(cfg.language.trim())}` : '');
+/** The cfg's language as a query parameter after `sep` (`?` or `&`), or '' when it isn't set (the server then uses its own default). */
+const langParam = (cfg: SeerrConfig, sep: '?' | '&') => (cfg.language?.trim() ? `${sep}language=${encodeURIComponent(cfg.language.trim())}` : '');
 
 export const seerrReady = (c: Partial<SeerrConfig>): c is SeerrConfig => !!c.url?.trim() && !!c.key?.trim();
 
@@ -95,13 +95,13 @@ export function normaliseResults(raw: RawResult[]): SeerrResult[] {
 }
 
 export async function searchSeerr(cfg: SeerrConfig, query: string): Promise<SeerrResult[]> {
-  const r = await call<{ results?: RawResult[] }>(cfg, `/api/v1/search?query=${encodeURIComponent(query)}&page=1${langParam(cfg)}`);
+  const r = await call<{ results?: RawResult[] }>(cfg, `/api/v1/search?query=${encodeURIComponent(query)}&page=1${langParam(cfg, '&')}`);
   return normaliseResults(r.results ?? []);
 }
 
 /** Seasons of a show with what has already been requested or is available. */
 export async function seerrSeasons(cfg: SeerrConfig, tmdbId: number): Promise<SeerrSeason[]> {
-  const r = await call<{ seasons?: { seasonNumber: number; episodeCount?: number }[]; mediaInfo?: { seasons?: { seasonNumber: number; status: number }[] } }>(cfg, `/api/v1/tv/${tmdbId}${langParam(cfg).replace('&', '?')}`);
+  const r = await call<{ seasons?: { seasonNumber: number; episodeCount?: number }[]; mediaInfo?: { seasons?: { seasonNumber: number; status: number }[] } }>(cfg, `/api/v1/tv/${tmdbId}${langParam(cfg, '?')}`);
   const st = new Map((r.mediaInfo?.seasons ?? []).map((s) => [s.seasonNumber, s.status]));
   return (r.seasons ?? []).filter((s) => s.seasonNumber > 0).map((s) => ({ number: s.seasonNumber, episodes: s.episodeCount ?? 0, status: st.get(s.seasonNumber) ?? 0 }));
 }
@@ -134,7 +134,7 @@ export async function listRequests(cfg: SeerrConfig, take = 12): Promise<SeerrRe
 
 /** A request's title and artwork (the request list only has ids). */
 export async function seerrDetails(cfg: SeerrConfig, kind: MediaKind, tmdbId: number): Promise<SeerrResult> {
-  const r = await call<RawResult & { posterPath?: string | null; mediaInfo?: { status?: number } }>(cfg, `/api/v1/${kind}/${tmdbId}${langParam(cfg).replace('&', '?')}`);
+  const r = await call<RawResult & { posterPath?: string | null; mediaInfo?: { status?: number } }>(cfg, `/api/v1/${kind}/${tmdbId}${langParam(cfg, '?')}`);
   return normaliseResults([{ ...r, id: tmdbId, mediaType: kind }])[0] ?? { kind, id: tmdbId, title: `#${tmdbId}`, status: 0 };
 }
 
