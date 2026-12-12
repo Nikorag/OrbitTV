@@ -7,7 +7,7 @@ nav_order: 4
 # First run
 {: .no_toc }
 
-Open **Sources** at the bottom of the menu.
+Open **Settings** at the bottom of the menu.
 
 1. **Media server:** choose **Jellyfin**, **Emby** or **Plex** on the *Media server* row (Jellyfin is the default).
    - *Jellyfin / Emby:* enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.

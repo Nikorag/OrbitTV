@@ -65,7 +65,7 @@ export function LibraryScreen({ kind, onOpen, onGoSources }: { kind: LibraryKind
   }, [jf, data, q.types, q.maxRating]);
 
   if (!jf) {
-    return <Empty title={q.title} body="Sign in to your Jellyfin server to browse your library." action="Open Sources" onAction={onGoSources} />;
+    return <Empty title={q.title} body="Sign in to your Jellyfin server to browse your library." action="Open Settings" onAction={onGoSources} />;
   }
   if (error) return <Empty title={q.title} body={`Could not load the library: ${error}`} />;
   if (!data) return <Empty title={q.title} body="Loading…" />;

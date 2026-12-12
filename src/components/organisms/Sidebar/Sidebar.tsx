@@ -23,7 +23,7 @@ export const MENU: { key: MenuKey; label: string }[] = [
   { key: 'shows', label: 'TV shows' },
   { key: 'search', label: 'Search' },
   { key: 'apps', label: 'Apps' },
-  { key: 'sources', label: 'Sources' },
+  { key: 'sources', label: 'Settings' },
   { key: 'quit', label: 'Quit' },
 ];
 
@@ -53,7 +53,7 @@ type Props = {
   showClock?: boolean;
   /** Whether the menu (rather than the screen content) should hold preferred focus. */
   preferMenu?: boolean;
-  /** Replace the menu with custom content (used by Sources). */
+  /** Replace the menu with custom content (used by Settings). */
   children?: React.ReactNode;
 };
 

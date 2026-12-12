@@ -7,7 +7,7 @@ nav_order: 6
 # Configuration
 {: .no_toc }
 
-Everything is under **Sources**.
+Everything is under **Settings**.
 
 | Section | Setting | Default | |
 |---|---|---|---|

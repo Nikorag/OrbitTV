@@ -14,14 +14,14 @@ const setup = (props = {}) => {
 describe('Sidebar', () => {
   it('lists every menu entry in order', () => {
     setup();
-    expect(MENU.map((m) => m.label)).toEqual(['Home', 'TV guide', 'Recordings', 'Favourites', 'Movies', 'TV shows', 'Search', 'Apps', 'Sources', 'Quit']);
+    expect(MENU.map((m) => m.label)).toEqual(['Home', 'TV guide', 'Recordings', 'Favourites', 'Movies', 'TV shows', 'Search', 'Apps', 'Settings', 'Quit']);
     // Apps needs the Android launcher module, so it isn't offered in the browser
     for (const m of MENU.filter((x) => x.key !== 'apps')) expect(screen.getByText(m.label)).toBeInTheDocument();
     expect(screen.queryByText('Apps')).toBeNull();
   });
   it('selects an entry', () => {
     const { onSelect } = setup();
-    fireEvent.click(screen.getByText('Sources'));
+    fireEvent.click(screen.getByText('Settings'));
     expect(onSelect).toHaveBeenCalledWith('sources');
   });
   it('emphasises the active entry', () => {

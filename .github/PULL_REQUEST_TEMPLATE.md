@@ -15,6 +15,6 @@
 - [ ] `npm run typecheck` passes
 - [ ] `npm test` passes, and I added or updated tests for logic I changed (parsers, scoring, settings, etc.)
 - [ ] Remote navigation still works: every screen is reachable and escapable with the D-pad, Select and Back
-- [ ] New settings have a sensible default and show up under **Sources**
+- [ ] New settings have a sensible default and show up under **Settings**
 - [ ] I updated the README (features, remote controls, settings) if behaviour changed
 - [ ] No secrets, personal playlist URLs or server addresses in the diff or screenshots

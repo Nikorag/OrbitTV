@@ -122,7 +122,7 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
     load();
   }, [load]);
 
-  if (!jf) return <Empty title="Recordings" body="Sign in to your Jellyfin server (with Live TV set up) to see your recordings." action="Open Sources" onAction={onGoSources} />;
+  if (!jf) return <Empty title="Recordings" body="Sign in to your Jellyfin server (with Live TV set up) to see your recordings." action="Open Settings" onAction={onGoSources} />;
   if (error) return <Empty title="Recordings" body={`Could not load recordings: ${error}`} />;
   if (!items) return <Empty title="Recordings" body="Loading…" />;
 

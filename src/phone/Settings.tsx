@@ -5,7 +5,7 @@ import { Editing, SECTIONS, useSourceRows } from '../screens/sourceRows';
 import { colors, fonts } from '../theme';
 import { Chip, PAD, Sheet, Title } from './ui';
 
-/** The same settings as Sources on the TV (the rows come from the same code), as a list: tap a row to change it. */
+/** The same settings as the Settings screen on the TV (the rows come from the same code), as a list: tap a row to change it. */
 export function PhoneSettings() {
   const [section, setSection] = useState('jellyfin');
   const [editing, setEditing] = useState<Editing | null>(null);

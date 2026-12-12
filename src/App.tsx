@@ -88,7 +88,7 @@ function Shell({ onReady }: { onReady: () => void }) {
         else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
         return true;
       }
-      // Sources is where you set things up, so Back always leaves it for Home, even with something playing
+      // Settings is where you set things up, so Back always leaves it for Home, even with something playing
       // (otherwise Back reopened the player, whose Back returned here: a loop).
       if (menu === 'sources') {
         setMenu('home');

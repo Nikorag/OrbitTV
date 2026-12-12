@@ -114,7 +114,7 @@ export function DetailScreen({ id, onPlay, onSoon }: Props) {
     return [...m.keys()].sort((a, b) => a - b).map((k) => ({ n: k, label: k === 0 ? 'Other' : `Series ${k}`, eps: m.get(k)! }));
   }, [soonEps]);
 
-  if (!jf) return <Empty title="Not signed in" body="Sign in to Jellyfin in Sources." />;
+  if (!jf) return <Empty title="Not signed in" body="Sign in to Jellyfin in Settings." />;
   if (error) return <Empty title="Could not load" body={error} />;
   if (!item) return <Empty title="Loading…" body="" />;
 

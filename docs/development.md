@@ -17,7 +17,7 @@ npx expo start --web  # the app in a browser; keyboard stands in for the remote
 | Path | |
 |---|---|
 | `src/App.tsx` | Shell: stage scaling, navigation, focus hand-off, Back handling |
-| `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Sources |
+| `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Settings |
 | `src/components/` | Shared UI organised as Atomic Design (`atoms/`, `molecules/`, `organisms/`), each with Storybook stories and tests; see [CONTRIBUTING]({{ site.baseurl }}/contributing/#ui-guidelines-atomic-design) |
 | `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin/Emby and Plex clients, artwork lookup, picks scoring, storage, blurhash |
 | `src/state/` | App-wide state |

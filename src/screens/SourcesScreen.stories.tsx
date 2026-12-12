@@ -5,7 +5,7 @@ import { AppFake } from '../testing/fakeApp';
 import { DEFAULT_SETTINGS } from '../lib/storage';
 
 const meta: Meta<typeof SourcesScreen> = {
-  title: 'Pages/Sources',
+  title: 'Pages/Settings',
   component: SourcesScreen,
   decorators: [(Story) => <div style={{ position: 'relative', width: 1280, height: 720 }}><Story /></div>],
 };

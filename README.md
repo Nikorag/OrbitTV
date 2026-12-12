@@ -70,11 +70,11 @@ Screenshots are from a Fire TV Stick 4K Max.
 - **Channel overlay.** Glass-style overlay over live TV with the channel number, programme art and description, plus the previous and next programmes. Selecting a future programme opens the recording options.
 - **Record from the guide.** Single recordings and series recordings are created on Jellyfin or Emby (Live TV must be set up there; not available with Plex). Recorded and scheduled programmes carry a red dot, series two.
 - **Recordings screen.** Everything Jellyfin or Emby recorded, grouped by show, with a tile for scheduled recordings.
-- **Media server: Jellyfin, Emby or Plex.** Choose which in Sources > Media server. Jellyfin and Emby give you everything (library, recordings, Live TV scheduling). Plex gives you the library: movies and shows, Continue watching, search, track selection and watched state, but no recording or Live TV scheduling. Plex signs in with the server address and an X-Plex-Token.
+- **Media server: Jellyfin, Emby or Plex.** Choose which in Settings > Media server. Jellyfin and Emby give you everything (library, recordings, Live TV scheduling). Plex gives you the library: movies and shows, Continue watching, search, track selection and watched state, but no recording or Live TV scheduling. Plex signs in with the server address and an X-Plex-Token.
 - **Library.** Movies and TV shows, with detail pages, season tabs, resume, direct play with transcode fallback, play, pause and seek with a progress bar, audio and subtitle track selection (remembered per series), and mark as watched or unwatched.
 - **Coming soon (Radarr and Sonarr).** Optional. Upcoming films and episodes show in a *Coming soon* row on Home, with the release date on each tile. Opening one shows its details page with Play greyed out and when it will be available. For a series you already have, the page gains an *Available now | Coming soon* switch above the season tabs, so you can browse its upcoming episodes by season.
 - **Programme artwork.** The guide's thumbnails are looked up by title on [TMDB](https://www.themoviedb.org) (optional API key) and then [TVMaze](https://www.tvmaze.com), with a category placeholder (entertainment, sport, news, kids) when nothing is found. Results are cached.
-- **Requests (Seerr).** Optional. Add your Seerr, Jellyseerr or Overseerr address and API key in Sources > Coming soon. Search then shows a *Not in your library* section with a request dialog (films, or tick the seasons of a show you want; seasons already requested or available are skipped), and Home gets a *Your requests* row with their status. Requests are made as the account the API key belongs to.
+- **Requests (Seerr).** Optional. Add your Seerr, Jellyseerr or Overseerr address and API key in Settings > Coming soon. Search then shows a *Not in your library* section with a request dialog (films, or tick the seasons of a show you want; seasons already requested or available are skipped), and Home gets a *Your requests* row with their status. Requests are made as the account the API key belongs to.
 - **Recording about to start.** While you watch live TV (full screen or in the preview) and a recording on another channel is due to start within two minutes (or already has) and would need your stream, a notice offers *Switch to that channel*, *Cancel this recording* or *Stop watching*. Back or *Keep watching* dismisses it for that recording. It follows the Recording guard setting.
 - **Recording clashes.** Scheduling a recording that overlaps others (more channels than you have streams, padding included) warns you straight away with *Keep both* or *Cancel this recording*, and the Scheduled page flags clashing recordings. The limit is the Recording guard setting, or the server's tuner count (Jellyfin or Emby).
 - **Next up.** A Home row with the next unwatched episode of each show you're following (Next Up on Jellyfin and Emby, On Deck on Plex), under Continue watching.
@@ -98,7 +98,7 @@ Screenshots are from a Fire TV Stick 4K Max.
 
 ## Recommended: use Dispatcharr alongside Orbit
 
-For live TV we suggest running [Dispatcharr](https://github.com/dispatcharr/dispatcharr) in tandem with Orbit. Dispatcharr is a self-hosted IPTV manager: it sits between your provider and your apps, lets you tidy channels, groups and guide data in one place, and serves a clean M3U playlist and XMLTV guide. Point Orbit's **Playlist URL** and **Guide URL** (Sources, IPTV playlist) at Dispatcharr, and use the same playlist and guide in Jellyfin Live TV so recording matches by channel name.
+For live TV we suggest running [Dispatcharr](https://github.com/dispatcharr/dispatcharr) in tandem with Orbit. Dispatcharr is a self-hosted IPTV manager: it sits between your provider and your apps, lets you tidy channels, groups and guide data in one place, and serves a clean M3U playlist and XMLTV guide. Point Orbit's **Playlist URL** and **Guide URL** (Settings, IPTV playlist) at Dispatcharr, and use the same playlist and guide in Jellyfin Live TV so recording matches by channel name.
 
 ## Install
 
@@ -129,7 +129,7 @@ EXPO_TV=1 ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64
 
 ## First run
 
-Open **Sources** at the bottom of the menu.
+Open **Settings** at the bottom of the menu.
 
 1. **Media server:** choose **Jellyfin**, **Emby** or **Plex** on the *Media server* row (Jellyfin is the default).
    - *Jellyfin / Emby:* enter the server address (for example `http://192.168.1.10:8096`), your username, then **Password**. Only the access token is stored, never the password.
@@ -208,7 +208,7 @@ Then go to **Home**. Text entry uses the TV's on-screen keyboard.
 
 ## Configuration
 
-Everything is under **Sources**.
+Everything is under **Settings**.
 
 | Section | Setting | Default | |
 |---|---|---|---|
@@ -265,7 +265,7 @@ Orbit only talks to the servers you configure (your media server and your playli
 | Symptom | Try |
 |---|---|
 | Live channel won't play | On a TV, Orbit retries a failed or dropped stream three times (after 1, 3 and 6 seconds) before showing an error (the browser build does not retry yet). If it still fails, check the stream URL plays in VLC; some providers limit simultaneous connections |
-| Guide is empty or out of date | Add the XMLTV URL in Sources and press **Refresh now** (the status line under it says why a download failed; downloads give up after ten minutes); channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
+| Guide is empty or out of date | Add the XMLTV URL in Settings and press **Refresh now** (the status line under it says why a download failed; downloads give up after ten minutes); channel `tvg-id`s must match the guide's channel ids (names are used as a fallback) |
 | "Jellyfin doesn't have a channel called..." when recording | Set up Live TV in Jellyfin or Emby with the same playlist and guide so names match |
 | Tile or icon looks wrong on Fire TV | Uninstall and reinstall the APK, then restart the stick |
 | Remote does nothing during video | Update to the latest release; older builds had no focus target on the player |
@@ -283,7 +283,7 @@ npx expo start --web  # the app in a browser; keyboard stands in for the remote
 | Path | |
 |---|---|
 | `src/App.tsx` | Shell: stage scaling, navigation, focus hand-off, Back handling |
-| `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Sources |
+| `src/screens/` | Home, Guide, Library, Detail, Player, Recordings, Search, Settings |
 | `src/components/` | Shared UI organised as Atomic Design (`atoms/`, `molecules/`, `organisms/`), each with Storybook stories and tests; see [CONTRIBUTING](CONTRIBUTING.md#ui-guidelines-atomic-design) |
 | `src/lib/` | UI-free logic: M3U and XMLTV parsers, Jellyfin/Emby and Plex clients, artwork lookup, picks scoring, storage, blurhash |
 | `src/state/` | App-wide state |
