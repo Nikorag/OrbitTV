@@ -10,6 +10,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.ByteArrayOutputStream
 
 /**
@@ -104,6 +105,33 @@ class LauncherModule(private val ctx: ReactApplicationContext) : ReactContextBas
       }
     }.start()
   }
+
+  private var setup: SetupServer? = null
+
+  /** Starts the phone-setup web server serving `page` and resolves with the address to open (it includes a secret token). Each saved form is sent to JS as an OrbitSetupSaved event. */
+  @ReactMethod
+  fun startSetupServer(page: String, promise: Promise) {
+    try {
+      setup?.stop()
+      val server = SetupServer(page) { json ->
+        ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("OrbitSetupSaved", json)
+      }
+      setup = server
+      promise.resolve(server.start())
+    } catch (e: Exception) {
+      promise.reject("E_SETUP", e)
+    }
+  }
+
+  @ReactMethod
+  fun stopSetupServer() {
+    setup?.stop()
+    setup = null
+  }
+
+  // Required by NativeEventEmitter.
+  @ReactMethod fun addListener(eventName: String) {}
+  @ReactMethod fun removeListeners(count: Double) {}
 
   companion object {
     const val NAME = "OrbitLauncher"
