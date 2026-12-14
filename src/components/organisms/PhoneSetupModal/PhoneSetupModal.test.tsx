@@ -23,6 +23,17 @@ describe('PhoneSetupModal', () => {
     unmount();
     expect(stop).toHaveBeenCalled();
   });
+  it('adds the sources the phone saves', async () => {
+    let saved: (json: string) => void = () => {};
+    (native.startPhoneSetup as jest.Mock).mockImplementation(async (_p: string, cb: (j: string) => void) => { saved = cb; return { url: 'http://192.168.1.20:4000/?t=abc', stop: jest.fn() }; });
+    const onChange = jest.fn(), onAddSource = jest.fn();
+    render(<PhoneSetupModal settings={DEFAULT_SETTINGS} onChange={onChange} onAddSource={onAddSource} onClose={() => {}} />);
+    await waitFor(() => expect(screen.getByText('http://192.168.1.20:4000/')).toBeTruthy());
+    act(() => saved(JSON.stringify({ settings: {}, sources: [{ kind: 'm3u', name: 'UK', m3uUrl: 'https://e.invalid/uk.m3u', epgUrl: '' }] })));
+    expect(onAddSource).toHaveBeenCalledWith({ kind: 'm3u', name: 'UK', m3uUrl: 'https://e.invalid/uk.m3u', epgUrl: '' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/Saved from your phone/)).toBeTruthy();
+  });
   it('says so when the server cannot start', async () => {
     (native.startPhoneSetup as jest.Mock).mockRejectedValue(new Error('No network'));
     render(<PhoneSetupModal settings={DEFAULT_SETTINGS} onChange={() => {}} onClose={() => {}} />);

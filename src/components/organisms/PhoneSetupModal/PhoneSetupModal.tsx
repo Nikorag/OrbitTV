@@ -6,11 +6,12 @@ import { T } from '../../atoms/T/T';
 import { Button } from '../../atoms/Button/Button';
 import { ModalScrim } from '../../atoms/ModalScrim/ModalScrim';
 import { colors } from '../../../theme';
-import { buildSetupPage, parseSetup } from '../../../lib/phoneSetup';
+import { buildSetupPage, parseSetupChanges, SetupSource } from '../../../lib/phoneSetup';
 import { startPhoneSetup } from '../../../lib/phoneSetupNative';
 import type { Settings } from '../../../lib/storage';
+import type { IptvSource } from '../../../lib/sources';
 
-type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void; onClose: () => void };
+type Props = { settings: Settings; sources?: IptvSource[]; onChange: (patch: Partial<Settings>) => void; onAddSource?: (s: SetupSource) => void; onClose: () => void };
 
 const QUIET = 4;
 
@@ -35,7 +36,7 @@ export function QrCode({ text, size = 300 }: { text: string; size?: number }) {
 }
 
 /** Shows a QR code that opens a settings form on the phone. The form is served by the TV itself over the home network, so no outside server is involved. */
-export function PhoneSetupModal({ settings, onChange, onClose }: Props) {
+export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource, onClose }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saves, setSaves] = useState(0);
@@ -48,9 +49,11 @@ export function PhoneSetupModal({ settings, onChange, onClose }: Props) {
   useEffect(() => {
     let stop: (() => void) | undefined;
     let dead = false;
-    startPhoneSetup(buildSetupPage(settings), (json) => {
-      const patch = parseSetup(json);
-      if (Object.keys(patch).length) { onChange(patch); setSaves((n) => n + 1); }
+    startPhoneSetup(buildSetupPage(settings, sources), (json) => {
+      const { settings: patch, sources: added } = parseSetupChanges(json);
+      if (Object.keys(patch).length) onChange(patch);
+      added.forEach((x) => onAddSource?.(x));
+      if (Object.keys(patch).length || added.length) setSaves((n) => n + 1);
     }).then((s) => { if (dead) s.stop(); else { stop = s.stop; setUrl(s.url); } }, (e) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => { dead = true; stop?.(); };
     // The page is built once from the settings as they are when this opens; later saves must not restart the server.
