@@ -5,10 +5,11 @@ import { DEFAULT_PORT, SERVER_KINDS, SERVER_NAMES } from '../lib/mediaServer';
 import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
 import { checkSeerr, seerrReady } from '../lib/seerr';
+import { Navigate, useIptvRows } from './iptvRows';
 
 export const SECTIONS = [
   { key: 'jellyfin', label: 'Media server' },
-  { key: 'iptv', label: 'IPTV playlist' },
+  { key: 'iptv', label: 'IPTV sources' },
   { key: 'upcoming', label: 'Coming soon' },
   { key: 'playback', label: 'Playback' },
   { key: 'display', label: 'Display' },
@@ -23,6 +24,8 @@ export type Row = {
   tone?: 'ok' | 'error';
   /** Not focusable, just shows information. */
   info?: boolean;
+  /** Takes focus when the row appears (the first row of a sub-page, or the one just returned from). */
+  preferred?: boolean;
   onPress?: () => void;
 };
 
@@ -30,7 +33,7 @@ export type Editing = { title: string; initial: string; secret?: boolean; placeh
 
 
 /** The settings rows for one Settings section: shared by the TV screen and the phone layout, so both offer exactly the same settings. `setEditing` opens whatever text editor the layout uses. */
-export function useSourceRows(section: string, setEditing: (e: Editing | null) => void): Row[] {
+export function useSourceRows(section: string, setEditing: (e: Editing | null) => void, page = 'status', navigate?: Navigate): Row[] {
   const app = useApp();
   const { settings, update } = app;
   const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; seerr?: string; busy?: boolean }>({});
@@ -41,12 +44,23 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
   const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
     update({ [key]: options[(options.indexOf(settings[key]) + 1) % options.length] } as Partial<Settings>);
 
+  // IPTV sources > Settings.
+  const lineupRows: Row[] = useMemo(() => [
+          {
+            id: 'tmdb', label: 'TMDB API key (optional)', hint: 'Used to find programme artwork (movies and TV) before falling back to TVMaze. Get a free key at themoviedb.org.',
+            value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: () => setEditing({ title: 'TMDB API key (leave empty to use TVMaze only)', initial: settings.tmdbKey, secret: true, placeholder: 'API key or read access token', onSubmit: (v) => { update({ tmdbKey: v }); setEditing(null); } }),
+          },
+          { id: 'refresh', label: 'Refresh playlists', value: settings.refresh, onPress: cycle('refresh', ['Manual', 'Daily', 'Weekly']) },
+          { id: 'group', label: 'Group channels by', hint: 'If set to playlist group, channels use the group-title tag from your M3U file.', value: settings.groupBy, onPress: cycle('groupBy', ['Playlist group', 'Channel number']) },
+          { id: 'hide', label: 'Hide empty channels', hint: 'Hide channels with no guide data once a guide is loaded.', value: settings.hideEmpty, onPress: cycle('hideEmpty', ['On', 'Off']) },
+  ], [settings]);
+  const iptvRows = useIptvRows(section === 'iptv', page, setEditing, lineupRows, navigate);
+
   const rows: Row[] = useMemo(() => {
     const jfConnected = app.jfStatus.kind === 'ok' && !!app.jf;
     const kind = settings.serverKind;
     const name = SERVER_NAMES[kind];
     const plex = kind === 'plex';
-    const live = app.liveStatus;
     switch (section) {
       case 'jellyfin':
         return [
@@ -66,27 +80,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
           ...(jfConnected ? [{ id: 'jf-out', label: 'Sign out', value: '', onPress: app.disconnectJellyfin } as Row] : []),
         ];
       case 'iptv':
-        return [
-          { id: 'src', label: 'Provider type', hint: 'M3U: a playlist URL and optional XMLTV guide. Xtream: server, username and password.', value: settings.iptvSource, onPress: cycle('iptvSource', ['M3U', 'Xtream']) },
-          ...(settings.iptvSource === 'Xtream' ? [
-          { id: 'xt-url', label: 'Xtream server', hint: 'For Xtream Codes providers: enter server, username and password and Orbit builds the playlist and guide for you.', value: settings.xtreamUrl || 'Not set', onPress: text('xtreamUrl', 'Xtream server address', 'http://provider.example.com:8080') },
-          { id: 'xt-user', label: 'Xtream username', value: settings.xtreamUser || 'Not set', onPress: text('xtreamUser', 'Xtream username', 'Username') },
-          { id: 'xt-pass', label: 'Xtream password', value: settings.xtreamPass ? '••••••••' : 'Not set', onPress: () => setEditing({ title: 'Xtream password', initial: settings.xtreamPass, secret: true, onSubmit: (v) => { update({ xtreamPass: v }); setEditing(null); } }) },
-          ] as Row[] : [
-          { id: 'm3u', label: 'Playlist URL (M3U)', value: settings.m3uUrl || 'Not set', onPress: text('m3uUrl', 'M3U playlist URL', 'https://example.com/playlist.m3u') },
-          { id: 'epg', label: 'Guide URL (XMLTV)', value: settings.epgUrl || 'Not set', onPress: text('epgUrl', 'XMLTV guide URL (optional)', 'https://example.com/guide.xml') },
-          ] as Row[]),
-          {
-            id: 'tmdb', label: 'TMDB API key (optional)', hint: 'Used to find programme artwork (movies and TV) before falling back to TVMaze. Get a free key at themoviedb.org.',
-            value: settings.tmdbKey ? `••••${settings.tmdbKey.slice(-4)}` : 'Not set', onPress: () => setEditing({ title: 'TMDB API key (leave empty to use TVMaze only)', initial: settings.tmdbKey, secret: true, placeholder: 'API key or read access token', onSubmit: (v) => { update({ tmdbKey: v }); setEditing(null); } }),
-          },
-          { id: 'reload', label: 'Refresh now', hint: 'Download the playlist and guide again.', value: live.kind === 'busy' ? live.message ?? 'Working…' : 'Press OK', onPress: () => { app.refreshLive(); } },
-          { id: 'live-status', label: 'Status', value: live.message ?? 'Nothing loaded', tone: live.kind === 'ok' ? 'ok' : live.kind === 'error' ? 'error' : undefined, info: true },
-          { id: 'refresh', label: 'Refresh playlist', value: settings.refresh, onPress: cycle('refresh', ['Manual', 'Daily', 'Weekly']) },
-          { id: 'group', label: 'Group channels by', hint: 'If set to playlist group, channels use the group-title tag from your M3U file.', value: settings.groupBy, onPress: cycle('groupBy', ['Playlist group', 'Channel number']) },
-          { id: 'resume', label: 'Resume last channel', hint: 'On startup, play the last channel you watched in the preview window. Press Back to make it full screen.', value: settings.resumeLast, onPress: cycle('resumeLast', ['On', 'Off']) },
-          { id: 'hide', label: 'Hide empty channels', hint: 'Hide channels with no guide data once a guide is loaded.', value: settings.hideEmpty, onPress: cycle('hideEmpty', ['On', 'Off']) },
-        ];
+        return [];
       case 'upcoming': {
         const mask = (k: string) => (k ? `••••${k.slice(-4)}` : 'Not set');
         const check = async () => {
@@ -126,6 +120,7 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
       }
       case 'playback':
         return [
+          { id: 'resume', label: 'Resume last channel', hint: 'On startup, play the last channel you watched in the preview window. Press Back to make it full screen.', value: settings.resumeLast, onPress: cycle('resumeLast', ['On', 'Off']) },
           { id: 'direct', label: 'Prefer direct play', hint: 'Play the original file when the device can decode it. Falls back to server transcoding automatically.', value: settings.directPlay, onPress: cycle('directPlay', ['On', 'Off']) },
           { id: 'next', label: 'Autoplay next episode', hint: 'In the last 30 seconds of an episode an Up next card appears: press OK to play it now, Back to cancel, or do nothing and it starts after 10 seconds.', value: settings.autoplayNext, onPress: cycle('autoplayNext', ['On', 'Off']) },
           { id: 'guard', label: 'Recording guard', hint: 'Ask before tuning a channel that would take a stream from a recording in progress. Auto uses the tuner count from Jellyfin (admin accounts) or 1; or set how many streams you can run at once.', value: settings.recordingGuard, onPress: cycle('recordingGuard', ['Auto', '1', '2', '3', '4', 'Off']) },
@@ -144,6 +139,6 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
         ];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, settings, app.jfStatus, app.jf, app.liveStatus, arrCheck]);
-  return rows;
+  }, [section, settings, app.jfStatus, app.jf, arrCheck]);
+  return section === 'iptv' ? iptvRows : rows;
 }

@@ -4,6 +4,9 @@ import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
 import { LiveVideoSlot } from '../components/organisms/LiveVideoSlot/LiveVideoSlot';
 import { liveStream, useLiveStatus } from '../lib/liveStream';
+import { playPlan, streamPrefs } from '../lib/streamChoice';
+import { streamsOf } from '../lib/mux';
+import { ChoiceDialog } from '../components/organisms/ChoiceDialog/ChoiceDialog';
 import { WebVodVideo } from '../components/organisms/WebVodVideo/WebVodVideo';
 import { useTVEventHandler } from '../lib/tv';
 import { VideoView } from 'expo-video';
@@ -30,7 +33,8 @@ export type PlaySource = { kind: 'live'; channel: LiveChannel } | { kind: 'vod';
 const BITRATE = { Auto: 40_000_000, '1080p': 8_000_000, '720p': 4_000_000 } as const;
 
 export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWatchFromStart }: { source: PlaySource; onExit: () => void; onChannelChange: (c: LiveChannel) => void; onPlayNext?: (item: JfItem) => void; onWatchFromStart?: (item: JfItem) => void }) {
-  const { jf, store, programmesFor, settings, favourites, toggleFavourite } = useApp();
+  const { jf, store, programmesFor, settings, favourites, toggleFavourite, sources } = useApp();
+  const [streamMenu, setStreamMenu] = useState(false); // pick one of a channel's other streams
   const guard = useRecordingGuard();
   const [actions, setActions] = useState<{ c: LiveChannel; p: EpgProgramme } | null>(null); // recording options for a programme that isn't on now
   const player = vodSession.player; // shared, so Back can park it paused instead of tearing it down
@@ -70,6 +74,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const [seekDir, setSeekDir] = useState<'back' | 'fwd' | null>(null);
   const seekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const sourceName = (id: string) => sources.find((x) => x.id === id)?.name ?? 'Source';
+
   const showOverlay = useCallback(() => {
     setOverlay(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -104,7 +110,8 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     resumed.current = false;
     if (source.kind === 'live') {
       const ch = channel ?? source.channel;
-      liveStream.play(ch.url); // shared with the sidebar preview: no-op if it is already playing
+      const plan = playPlan(ch); // first choice + fallbacks if it fails
+      liveStream.play(plan.url, plan.alternates); // shared with the sidebar preview: no-op if it is already playing
     } else {
       liveStream.stop();
       const parked = Platform.OS !== 'web' ? vodSession.take(source.item.Id) : null;
@@ -374,7 +381,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   };
 
   useTVEventHandler((e) => {
-    if (actions || menu) return; // a dialog or menu has focus
+    if (actions || menu || streamMenu) return; // a dialog or menu has focus
     if (live) {
       if (offer) {
         if (e.eventType === 'select') { const it = offer.item; setOffer(null); onWatchFromStart?.(it); return; } // accept
@@ -382,6 +389,10 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         setOffer(null); // anything else (channel up/down...) dismisses it and carries on
       }
       if (!channel || !store.count || !browseCh) return;
+      if (e.eventType === 'longSelect') { // hold OK: choose between this channel's streams
+        if (streamsOf(channel).length > 1) { setStreamMenu(true); if (hideTimer.current) clearTimeout(hideTimer.current); }
+        return;
+      }
       // The screen isn't redrawn while the overlay is hidden, so read the clock here rather than use the last draw's.
       const now = Date.now();
       const browseT = browse?.t ?? now;
@@ -473,7 +484,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       {!live && Platform.OS !== 'web' && <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
 
       {/* Invisible focus target: without a focused view Android never delivers remote keys to the app. */}
-      {!actions && !menu && <Focusable hasTVPreferredFocus trap={['left', 'right', 'up', 'down']} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720 }} />}
+      {!actions && !menu && !streamMenu && <Focusable hasTVPreferredFocus trap={['left', 'right', 'up', 'down']} style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 720 }} />}
 
       {(buffering || error) && !overlay && (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 330, alignItems: 'center' }}>
@@ -518,6 +529,41 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
           <T size={20} color="#ffd9d9">{error}</T>
         </View>
       )}
+
+      {live && channel && !streamMenu && (() => {
+        const all = streamsOf(channel);
+        if (all.length < 2) return null;
+        const at = liveStatus.url ? all.findIndex((x) => x.url === liveStatus.url) : 0;
+        const fellBack = (liveStatus.index ?? 0) > 0 && at >= 0;
+        return (
+          <View style={{ position: 'absolute', right: 40, top: 28, alignItems: 'flex-end', gap: 6 }}>
+            {fellBack && <T size={18} color="#ffe9a8" style={{ backgroundColor: 'rgba(0,0,12,0.7)', paddingHorizontal: 12, paddingVertical: 6 }}>{`Switched to ${sourceName(all[at].sourceId)} (stream ${at + 1} of ${all.length})`}</T>}
+            {overlay && <T size={16} color="#cfd8ff" style={{ backgroundColor: 'rgba(0,0,12,0.6)', paddingHorizontal: 12, paddingVertical: 4 }}>{`Hold OK for other streams (${all.length})`}</T>}
+          </View>
+        );
+      })()}
+
+      {streamMenu && channel && (() => {
+        const all = streamsOf(channel);
+        const active = liveStatus.url ?? all[0].url;
+        const pinned = streamPrefs.get(channel);
+        const close = () => { setStreamMenu(false); showOverlay(); };
+        return (
+          <ChoiceDialog
+            eyebrow="Streams"
+            title={channel.name}
+            lines={['Choose which source to watch this channel from. If it stops working, the others are tried automatically.']}
+            onBack={close}
+            choices={[
+              ...all.map((x, i) => ({
+                label: `${i + 1}. ${sourceName(x.sourceId)}${x.name !== channel.name ? ` · ${x.name}` : ''}${x.url === active ? ' (playing)' : ''}${pinned === x.id ? ' (your choice)' : ''}`,
+                run: () => { streamPrefs.set(channel, x.id); liveStream.switchTo(x.url); close(); },
+              })),
+              ...(pinned ? [{ label: 'Choose automatically', run: () => { streamPrefs.set(channel, null); close(); } }] : []),
+            ]}
+          />
+        );
+      })()}
 
       {guard.dialog}
 

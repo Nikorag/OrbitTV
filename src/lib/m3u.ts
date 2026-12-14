@@ -9,6 +9,30 @@ export type LiveChannel = {
   group: string;
   logo?: string;
   url: string;
+  /** Source (see sources.ts) this entry came from. Stamped after parsing; the primary stream's source in a muxed channel. */
+  src?: string;
+  /** `tvg-country` / `tvg-language` from the playlist, used only to keep look-alike channels apart when muxing. */
+  country?: string;
+  lang?: string;
+  /**
+   * Muxed channels only: every playback stream of this logical channel, preferred first (`streams[0]` is `url`).
+   * Left undefined for the usual one-stream channel, so a 60,000-channel playlist carries no extra objects.
+   */
+  streams?: StreamRef[];
+  /** Muxed channels only: the ids this channel used to have, so favourites saved under any of them still find it. */
+  aliases?: string[];
+};
+
+/** One way to play a channel: a playlist entry from one source. Identity (the channel) is separate from this. */
+export type StreamRef = {
+  sourceId: string;
+  /** The entry's own id in its playlist (what favourites used to be saved under). */
+  id: string;
+  url: string;
+  /** The entry's name in that playlist (often shows quality: "BBC One HD"). */
+  name: string;
+  /** The entry's tvg-id, so the guide can be looked up for any of a channel's streams. */
+  tvgId?: string;
 };
 
 function attrs(s: string): Record<string, string> {
@@ -54,6 +78,8 @@ export function parseM3U(text: string): LiveChannel[] {
         group: a['group-title'] || pending.group || 'Other',
         logo: a['tvg-logo'] ? proxied(a['tvg-logo']) : undefined,
         url: proxied(line),
+        ...(a['tvg-country'] ? { country: a['tvg-country'].toLowerCase() } : {}),
+        ...(a['tvg-language'] ? { lang: a['tvg-language'].toLowerCase() } : {}),
       });
       pending = null;
     }
@@ -70,4 +96,19 @@ function findNameComma(line: string): number {
     else if (c === ',' && !inQuote) return i;
   }
   return -1;
+}
+
+/** The guide address(es) a playlist advertises on its `#EXTM3U x-tvg-url="..."` header line (comma separated), or []. */
+export function m3uGuideUrls(text: string): string[] {
+  const end = text.indexOf('\n');
+  const head = (end < 0 ? text : text.slice(0, end)).trim();
+  if (!head.startsWith('#EXTM3U')) return [];
+  const a = attrs(head);
+  return (a['x-tvg-url'] ?? a['url-tvg'] ?? '').split(',').map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
+}
+
+/** Stamp every channel with the source it came from (they are freshly parsed, so this mutates them). */
+export function tagSource(channels: LiveChannel[], sourceId: string): LiveChannel[] {
+  for (const c of channels) c.src = sourceId;
+  return channels;
 }

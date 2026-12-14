@@ -100,7 +100,7 @@ function ChannelPreview({ preview }: { preview: Preview }) {
 function PreviewArt({ preview, uri, placeholder }: { preview: Preview; uri?: string; placeholder?: number }) {
   return (
     <Art uri={placeholder ? uri : preview.image} placeholder={placeholder} colors={preview.colors} style={{ position: 'absolute', left: 22, top: 107, width: 276, height: 168 }}>
-      {preview.liveUrl ? <LivePreview key={preview.liveUrl} url={preview.liveUrl} /> : null}
+      {preview.liveUrl ? <LivePreview key={preview.liveUrl} url={preview.liveUrl} alternates={preview.liveAlternates} /> : null}
       {preview.vodParked ? <VodVideoSlot /> : null}
       <View style={{ position: 'absolute', left: 8, bottom: 8, right: 8, flexDirection: 'row' }}>
         <View style={{ backgroundColor: colors.shade, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>

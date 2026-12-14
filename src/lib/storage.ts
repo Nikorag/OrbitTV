@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { readLiveCacheText, writeLiveCacheText } from './liveCacheFile';
+import { deleteLiveCacheFile, readLiveCacheText, writeLiveCacheText } from './liveCacheFile';
 import type { JfSession, MediaServerKind } from './jellyfin';
 import type { EpgData } from './xmltv';
 import type { LiveChannel } from './m3u';
 import { packChannels, unpackChannels } from './channelStore';
 import type { TrackPref } from './tracks';
 import { AppsChoice, NO_CHOICE } from './apps';
+import { IptvSource, LEGACY_SOURCE_ID, migrateLegacySettings } from './sources';
 
 export type Settings = {
   /** Which media server the address below is: Jellyfin, Emby or Plex. */
@@ -120,13 +121,17 @@ export async function deviceId(): Promise<string> {
   return id;
 }
 
-// Parsed playlist + guide are too big for AsyncStorage; keep them as a file in the cache dir.
+// Parsed playlists + guides are too big for AsyncStorage; each source keeps its own file in the cache dir, so
+// refreshing (or removing) one never rewrites another.
 export type LiveCache = { channels: LiveChannel[]; epg: EpgData | null; m3uUrl: string; epgUrl: string; fetchedAt: number };
 
-export async function loadLiveCache(): Promise<LiveCache | null> {
+/** The legacy single-playlist file belongs to the source migrated from it. */
+export const cacheName = (sourceId: string) => (sourceId === LEGACY_SOURCE_ID ? 'orbit-live.json' : `orbit-live-${sourceId}.json`);
+
+export async function loadLiveCache(sourceId: string = LEGACY_SOURCE_ID): Promise<LiveCache | null> {
   try {
-    const text = await readLiveCacheText();
-    if (text == null) return null;
+    const text = await readLiveCacheText(cacheName(sourceId));
+    if (!text) return null;
     const raw = JSON.parse(text) as Omit<LiveCache, 'channels'> & { channels: unknown };
     return { ...raw, channels: unpackChannels(raw.channels) };
   } catch {
@@ -134,13 +139,32 @@ export async function loadLiveCache(): Promise<LiveCache | null> {
   }
 }
 
-export async function saveLiveCache(c: LiveCache) {
+export async function saveLiveCache(sourceId: string, c: LiveCache) {
   try {
-    await writeLiveCacheText(JSON.stringify({ ...c, channels: packChannels(c.channels) }));
+    await writeLiveCacheText(JSON.stringify({ ...c, channels: packChannels(c.channels) }), cacheName(sourceId));
   } catch {
     /* cache is best-effort */
   }
 }
+
+export const deleteLiveCache = (sourceId: string) => deleteLiveCacheFile(cacheName(sourceId)).catch(() => {});
+
+/** The sources list (order = priority). `null` when the user has never had one saved: the caller migrates. */
+export async function loadSources(settings: Settings): Promise<{ sources: IptvSource[]; migrated: boolean }> {
+  const saved = await getJson<{ v: 1; sources: IptvSource[] }>('orbit.sources');
+  if (saved && Array.isArray(saved.sources)) return { sources: saved.sources, migrated: false };
+  return { sources: migrateLegacySettings(settings), migrated: true };
+}
+export const saveSources = (sources: IptvSource[]) => AsyncStorage.setItem('orbit.sources', JSON.stringify({ v: 1, sources }));
+
+/** Last failure per source, so "last error" survives a restart (the last success is the cache's own timestamp). */
+export type SourceMeta = Record<string, { lastError?: string; lastAttemptAt?: number }>;
+export const loadSourceMeta = async () => (await getJson<SourceMeta>('orbit.sourceMeta')) ?? {};
+export const saveSourceMeta = (m: SourceMeta) => AsyncStorage.setItem('orbit.sourceMeta', JSON.stringify(m)).catch(() => {});
+
+/** The stream a viewer picked per channel (channel id -> the stream entry's id). */
+export const loadStreamPrefs = async () => (await getJson<Record<string, string>>('orbit.streamPrefs')) ?? {};
+export const saveStreamPrefs = (p: Record<string, string>) => AsyncStorage.setItem('orbit.streamPrefs', JSON.stringify(p)).catch(() => {});
 
 /** Which apps the Apps screen shows beyond the automatic ones, and which automatic ones were removed. */
 export const loadApps = async (): Promise<AppsChoice> => ({ ...NO_CHOICE, ...(await getJson<Partial<AppsChoice>>('orbit.apps')) });

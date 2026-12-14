@@ -12,13 +12,14 @@ jest.mock('expo-video', () => ({
 jest.mock('react', () => ({ useSyncExternalStore: (_sub: unknown, get: () => unknown) => get() }));
 
 import { liveStream, RETRY_DELAYS_MS, useLiveStatus } from '../liveStream';
+import { FAIL_COOLDOWN_MS, streamHealth } from '../streamHealth';
 
 const emit = (status: string, message?: string) => mockPlayer.listener!({ status, error: message ? { message } : undefined });
 const state = () => useLiveStatus().state;
 const URL_A = 'http://tv.invalid/a.m3u8';
 const URL_B = 'http://tv.invalid/b.ts';
 
-beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); mockPlayer.pause.mockClear(); });
+beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); streamHealth.reset(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); mockPlayer.pause.mockClear(); });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('liveStream', () => {
@@ -132,5 +133,67 @@ describe('liveStream', () => {
     expect(state()).toBe('loading');
     emit('error');
     expect(state()).toBe('loading'); // retries are available again
+  });
+
+  describe('channels with several streams', () => {
+    const FAIL = (n: number) => { for (let i = 0; i < n; i++) { emit('error', 'HTTP 404'); jest.advanceTimersByTime(10_000); } };
+
+    it('falls back to the next stream by itself when the first keeps failing, with one quick retry', () => {
+      liveStream.play(URL_A, [URL_B]);
+      emit('error', 'HTTP 404');
+      jest.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+      expect(mockPlayer.replace).toHaveBeenLastCalledWith({ uri: URL_A, contentType: 'hls' }); // retried once
+      emit('error', 'HTTP 404');
+      expect(mockPlayer.replace).toHaveBeenLastCalledWith({ uri: URL_B, contentType: 'auto' }); // then on to the next
+      expect(useLiveStatus()).toMatchObject({ state: 'loading', index: 1, total: 2, url: URL_B });
+      emit('readyToPlay');
+      expect(useLiveStatus()).toMatchObject({ state: 'ready', index: 1, url: URL_B });
+      expect(liveStream.url).toBe(URL_A); // still tuned to the first choice
+      expect(liveStream.activeUrl).toBe(URL_B);
+    });
+    it('reports an error only after every stream has failed', () => {
+      liveStream.play(URL_A, [URL_B]);
+      FAIL(2); // A: one retry, then B
+      expect(useLiveStatus().state).toBe('loading');
+      FAIL(1 + RETRY_DELAYS_MS.length); // B is the last resort, so it gets the full back-off
+      expect(useLiveStatus()).toMatchObject({ state: 'error', message: 'HTTP 404', index: 1, total: 2 });
+      mockPlayer.replace.mockClear();
+      jest.advanceTimersByTime(60_000);
+      expect(mockPlayer.replace).not.toHaveBeenCalled(); // and then stops
+    });
+    it('a lone stream still gets the full back-off and reports no stream numbers', () => {
+      liveStream.play(URL_A);
+      expect(useLiveStatus()).toEqual({ state: 'loading' });
+    });
+    it('a repeat play() of the tuned stream is a no-op, even while a fallback is playing, but may add alternatives', () => {
+      liveStream.play(URL_A); // the sidebar preview knows no alternatives
+      liveStream.play(URL_A, [URL_B]); // the full-screen player does
+      expect(mockPlayer.replace).toHaveBeenCalledTimes(1);
+      FAIL(2); // A fails: B takes over
+      expect(liveStream.activeUrl).toBe(URL_B);
+      mockPlayer.replace.mockClear();
+      liveStream.play(URL_A, [URL_B]);
+      expect(mockPlayer.replace).not.toHaveBeenCalled(); // does not jump back to the broken stream
+    });
+    it('switchTo() moves to the stream the viewer picked and keeps the others as fallbacks', () => {
+      liveStream.play(URL_A, [URL_B]);
+      liveStream.switchTo(URL_B);
+      expect(mockPlayer.replace).toHaveBeenLastCalledWith({ uri: URL_B, contentType: 'auto' });
+      expect(liveStream.url).toBe(URL_B);
+      liveStream.switchTo('http://not.in/the/list');
+      expect(liveStream.activeUrl).toBe(URL_B);
+      FAIL(2); // B fails: back to A
+      expect(liveStream.activeUrl).toBe(URL_A);
+    });
+    it('remembers which stream failed, then tries it normally again after the cool-down or a success', () => {
+      liveStream.play(URL_A, [URL_B]);
+      FAIL(2);
+      expect(streamHealth.isFailing(URL_A)).toBe(true);
+      expect(streamHealth.isFailing(URL_B)).toBe(false);
+      expect(streamHealth.isFailing(URL_A, Date.now() + FAIL_COOLDOWN_MS + 1)).toBe(false);
+      emit('readyToPlay'); // B works
+      streamHealth.ok(URL_A);
+      expect(streamHealth.isFailing(URL_A)).toBe(false);
+    });
   });
 });

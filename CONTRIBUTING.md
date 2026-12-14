@@ -50,6 +50,7 @@ The `android/` folder is committed because it holds TV-specific changes (hold-Ba
 | `src/components/` | Shared UI in Atomic Design levels: `atoms/`, `molecules/`, `organisms/` (see [UI guidelines](#ui-guidelines-atomic-design)) |
 | `src/hooks/` | UI hooks that render dialogs (recording guard and recording notice) |
 | `src/lib/` | Logic with no UI: M3U and XMLTV parsers, Jellyfin/Emby client (`jellyfin.ts`), Plex client (`plex.ts`, behind the `MediaClient` interface), artwork lookup, picks scoring, storage, blurhash |
+| `src/lib/sources.ts`, `mux.ts`, `epgMerge.ts`, `iptvOrg.ts` | IPTV sources (config, migration, status), the channel muxing/matching rules, cross-source guide merging, and IPTV-org preset discovery. Source, channel identity, streams and guide are separate concepts; `src/screens/iptvRows.ts` is the Settings UI for them |
 | `src/lib/channelStore.ts` | The playlist and its indexes (id lookup, groups, number order, search, filtered *views*). Built for 60,000 channels: screens read channels through `useApp().store` and never `map`/`filter` the whole playlist per render |
 | `src/phone/` | The phone / PWA layout (browser, width under 820): its own screens built on the same app state and media-server clients, used by `App.tsx` instead of the 1280x720 stage. `public/` holds the manifest, service worker and icons |
 | `src/state/AppState.tsx` | App-wide state: settings, channels, guide, media server session |
