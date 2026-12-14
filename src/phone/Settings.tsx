@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { T } from '../components/atoms/T/T';
 import { Editing, SECTIONS, useSourceRows } from '../screens/sourceRows';
+import { childrenAt, pageFor } from '../screens/iptvRows';
 import { colors, fonts } from '../theme';
 import { Chip, PAD, Sheet, Title } from './ui';
 
@@ -9,14 +10,23 @@ import { Chip, PAD, Sheet, Title } from './ui';
 export function PhoneSettings() {
   const [section, setSection] = useState('jellyfin');
   const [editing, setEditing] = useState<Editing | null>(null);
-  const rows = useSourceRows(section, setEditing);
+  const [trail, setTrail] = useState<string[]>([]); // IPTV sources menu: branches entered
+  const [cur, setCur] = useState('status');
+  const goTo = (rel: string[], key: string) => { setTrail(rel); setCur(key); };
+  const rows = useSourceRows(section, setEditing, pageFor(trail, cur), goTo);
 
   return (
     <View style={{ flex: 1 }}>
       <Title>Settings</Title>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 8, paddingBottom: 12 }}>
-        {SECTIONS.map((s) => <Chip key={s.key} label={s.label} active={s.key === section} onPress={() => setSection(s.key)} />)}
+        {SECTIONS.map((s) => <Chip key={s.key} label={s.label} active={s.key === section} onPress={() => { setSection(s.key); setTrail([]); setCur('status'); }} />)}
       </ScrollView>
+      {section === 'iptv' && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 8, paddingBottom: 12 }}>
+          {trail.length > 0 && <Chip label="‹ Back" active={false} onPress={() => { setCur(trail[trail.length - 1]); setTrail(trail.slice(0, -1)); }} />}
+          {childrenAt(trail).map((n) => <Chip key={n.key} label={n.label + (n.children ? ' ›' : '')} active={n.key === cur} onPress={() => { if (n.children) { setTrail([...trail, n.key]); setCur(n.children[0].key); } else setCur(n.key); }} />)}
+        </ScrollView>
+      )}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
           {rows.map((r) => {

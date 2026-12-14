@@ -30,12 +30,18 @@ import { vodSession } from './lib/vodSession';
 import { dbg } from './lib/dbg';
 import { gradFor, MenuKey, Preview } from './data';
 import type { LiveChannel } from './lib/m3u';
+import { playPlan } from './lib/streamChoice';
+import { settingsNav } from './lib/settingsNav';
+import { IPTV_TREE, nodeAt, pageFor } from './screens/iptvRows';
 import type { JfItem } from './lib/jellyfin';
 import { colors, H, W } from './theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ContentFocus, ContentFocusContext } from './lib/contentFocus';
 
 type Route = { name: 'detail'; id: string } | { name: 'soon'; item: ComingItem } | { name: 'player'; source: PlaySource };
+
+/** What the sidebar preview plays for a channel: its first-choice stream, with the others as fallbacks. */
+const liveTarget = (c: LiveChannel) => { const p = playPlan(c); return { liveUrl: p.url, liveAlternates: p.alternates }; };
 
 export default function App() {
   const onReady = useAppStartup();
@@ -63,6 +69,9 @@ function Shell({ onReady }: { onReady: () => void }) {
   const [stack, setStack] = useState<Route[]>([]);
   const [lastPlayed, setLastPlayed] = useState<Preview | null>(null);
   const [section, setSection] = useState('jellyfin');
+  // Settings > IPTV sources is a menu tree: `trail` = branches entered (['iptv', 'sources', ...]; [] = the sections list), `cur` = the highlighted item.
+  const [trail, setTrail] = useState<string[]>([]);
+  const [cur, setCur] = useState('status');
   const [guideGroup, setGuideGroup] = useState('All');
   const [guideNav, setGuideNav] = useState(false); // sidebar shows the guide's filter menu instead of the main menu
   const [navTick, setNavTick] = useState(0); // bump to remount the filter menu so it takes focus
@@ -91,6 +100,14 @@ function Shell({ onReady }: { onReady: () => void }) {
       // Settings is where you set things up, so Back always leaves it for Home, even with something playing
       // (otherwise Back reopened the player, whose Back returned here: a loop).
       if (menu === 'sources') {
+        if (settingsNav.back()) return true; // out of a source's own page first
+        if (trail.length) { // then up one menu level, highlighting the branch we came out of
+          setCur(trail[trail.length - 1]);
+          setTrail(trail.slice(0, -1));
+          setZone('menu');
+          setNavTick((t) => t + 1);
+          return true;
+        }
         setMenu('home');
         return true;
       }
@@ -111,13 +128,13 @@ function Shell({ onReady }: { onReady: () => void }) {
       return false;
     });
     return () => sub.remove();
-  }, [stack.length, menu, guideNav, pop, push, lastPlayed]);
+  }, [stack.length, menu, guideNav, pop, push, lastPlayed, trail]);
 
   const playChannel = useCallback((c: LiveChannel) => {
     // Tuning a channel can take a stream from a recording that is running: ask first.
     guard.ask(c, () => {
       vodSession.release(app.jf); // a parked film gives way to live TV
-      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, ...liveTarget(c), channel: c });
       push({ name: 'player', source: { kind: 'live', channel: c } });
     });
   }, [push, app.jf, guard.ask]);
@@ -148,7 +165,7 @@ function Shell({ onReady }: { onReady: () => void }) {
   const notice = useRecordingNotice({
     channel: lastPlayed?.channel,
     onSwitch: (c) => {
-      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+      setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, ...liveTarget(c), channel: c });
       if (route?.name === 'player' && route.source.kind === 'live') setStack((s) => [...s.slice(0, -1), { name: 'player', source: { kind: 'live', channel: c } }]);
       else push({ name: 'player', source: { kind: 'live', channel: c } });
     },
@@ -174,6 +191,15 @@ function Shell({ onReady }: { onReady: () => void }) {
 
   const open = useCallback((id: string) => push({ name: 'detail', id }), [push]);
   const openSoon = useCallback((item: ComingItem) => push({ name: 'soon', item }), [push]);
+  /** OK on a branch of the Settings menu: go into it and show its first page. */
+  const enterBranch = useCallback((key: string) => {
+    const rel = trail.slice(1);
+    const node = trail.length ? nodeAt(rel, key) : undefined;
+    setTrail([...trail, key]);
+    setCur(trail.length ? node?.children?.[0]?.key ?? key : IPTV_TREE[0].key);
+  }, [trail]);
+  /** Jump the Settings menu (e.g. to the list after adding a source). */
+  const goIptv = useCallback((rel: string[], key: string) => { setTrail(['iptv', ...rel]); setCur(key); setNavTick((t) => t + 1); }, []);
   const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
   const select = useCallback((k: MenuKey) => {
     if (k === 'quit') { BackHandler.exitApp(); return; }
@@ -212,7 +238,7 @@ function Shell({ onReady }: { onReady: () => void }) {
       const c = id ? app.store.get(id) : undefined;
       // Restoring starts the preview stream, so it must not take one from a recording either.
       if (c) checkRecordingGuard(app.jf, app.settings.recordingGuard, c).then((r) => {
-        if (!r.block) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c });
+        if (!r.block) setLastPlayed((p) => p ?? { label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, ...liveTarget(c), channel: c });
       });
     });
   }, [app.ready, app.store, app.settings.resumeLast]);
@@ -259,7 +285,7 @@ function Shell({ onReady }: { onReady: () => void }) {
   else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
   else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
   else if (menu === 'apps') content = <AppsScreen />;
-  else if (menu === 'sources') content = <SourcesScreen section={section} />;
+  else if (menu === 'sources') content = <SourcesScreen section={section} page={section === 'iptv' ? pageFor(trail.slice(1), trail.length ? cur : 'status') : undefined} navigate={goIptv} />;
   else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
   else content = <HomeScreen onOpen={open} onOpenSoon={openSoon} onPlayChannel={playChannel} onGoSources={goSources} />;
 
@@ -290,7 +316,7 @@ function Shell({ onReady }: { onReady: () => void }) {
             onExit={route.source.kind === 'vod' ? exitVod : pop}
             onPlayNext={playNext}
             onWatchFromStart={playFromStart}
-            onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, liveUrl: c.url, channel: c })}
+            onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, ...liveTarget(c), channel: c })}
           />
         ) : (
           <>
@@ -299,7 +325,7 @@ function Shell({ onReady }: { onReady: () => void }) {
               <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} onSoon={openSoon} /> : route?.name === 'soon' ? <ComingSoonScreen item={route.item} /> : content}</React.Fragment>
             </ContentFocusContext.Provider>
             <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
-              {menu === 'sources' && !route ? <SourcesNav section={section} onSection={setSection} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
+              {menu === 'sources' && !route ? <SourcesNav key={`${navTick}:${trail.join('/')}`} section={section} onSection={setSection} trail={trail} cur={cur} onCur={setCur} onEnter={enterBranch} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
             </Sidebar>
           </>
         )}

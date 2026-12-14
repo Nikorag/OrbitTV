@@ -35,7 +35,7 @@ export function pickLive(opts: {
     if (!p || !p.title || /^(no data|unknown|closedown)/i.test(p.title)) continue;
     let score = 0;
     if (favSet.has(c.id)) score += 4;
-    if (c.id === lastChannelId) score += 1.5;
+    if (lastChannelId && (c.id === lastChannelId || c.aliases?.includes(lastChannelId))) score += 1.5;
     const left = (p.stop - now) / MIN;
     const sinceStart = (now - p.start) / MIN;
     if (left < 8) score -= 3;

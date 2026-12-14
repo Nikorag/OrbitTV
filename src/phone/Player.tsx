@@ -10,6 +10,7 @@ import { liveStream, useLiveStatus } from '../lib/liveStream';
 import { itemTitle, TICKS } from '../lib/jellyfin';
 import type { JfItem } from '../lib/jellyfin';
 import type { LiveChannel } from '../lib/m3u';
+import { playPlan } from '../lib/streamChoice';
 import { audioStreams, choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, resolveChoice, streamLabel, subtitleStreams, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
 import { hasEnded, inNextWindow, NEXT_WINDOW_S, nextEpisode, nextSecsLeft } from '../lib/nextEpisode';
@@ -177,7 +178,7 @@ export function PhonePlayer({ source, onExit, onPlayNext, onWatchFromStart, onSw
   const channel = live?.channel;
   useEffect(() => {
     if (!live) return;
-    liveStream.play(live.channel.url);
+    { const plan = playPlan(live.channel); liveStream.play(plan.url, plan.alternates); }
     return () => liveStream.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live?.channel.id]);

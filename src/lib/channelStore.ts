@@ -20,12 +20,17 @@ export class ChannelStore {
   constructor(channels: readonly LiveChannel[]) {
     this.all = channels;
     for (let i = 0; i < channels.length; i++) if (!this.idIndex.has(channels[i].id)) this.idIndex.set(channels[i].id, i);
+    // A muxed channel is also found under the ids its member streams had (favourites saved before muxing). Own ids win.
+    for (let i = 0; i < channels.length; i++) {
+      const al = channels[i].aliases;
+      if (al) for (const a of al) if (!this.idIndex.has(a)) this.idIndex.set(a, i);
+    }
   }
 
   get count() { return this.all.length; }
   at(i: number): LiveChannel | undefined { return this.all[i]; }
   has(id: string) { return this.idIndex.has(id); }
-  /** Position of a channel in playlist order, or -1. */
+  /** Position of a channel in playlist order, or -1. Also finds a muxed channel by any of its earlier ids. */
   indexOf(id: string): number { return this.idIndex.get(id) ?? -1; }
   get(id: string): LiveChannel | undefined { const i = this.idIndex.get(id); return i === undefined ? undefined : this.all[i]; }
 
@@ -143,17 +148,19 @@ export class ChannelView {
 // A 60,000-channel playlist as a JSON array of objects is ~10 MB of repeated keys, group names and url==id pairs.
 // Columns keep it about a third of that and parse faster.
 
-type Packed = { v: 2; groups: string[]; name: string[]; url: string[]; group: number[]; num: number[]; id: (string | 0)[]; tvg: (string | 0)[]; logo: (string | 0)[] };
+type Packed = { v: 2 | 3; groups: string[]; name: string[]; url: string[]; group: number[]; num: number[]; id: (string | 0)[]; tvg: (string | 0)[]; logo: (string | 0)[]; country?: (string | 0)[]; lang?: (string | 0)[] };
 
+/** Only one source's own entries are ever packed (muxed channels are rebuilt from them), so streams/aliases are not stored. */
 export function packChannels(channels: readonly LiveChannel[]): Packed {
   const groupIdx = new Map<string, number>();
-  const p: Packed = { v: 2, groups: [], name: [], url: [], group: [], num: [], id: [], tvg: [], logo: [] };
+  const p: Packed = { v: 3, groups: [], name: [], url: [], group: [], num: [], id: [], tvg: [], logo: [], country: [], lang: [] };
   for (const c of channels) {
     let g = groupIdx.get(c.group);
     if (g === undefined) { g = p.groups.length; groupIdx.set(c.group, g); p.groups.push(c.group); }
     p.name.push(c.name); p.url.push(c.url); p.group.push(g); p.num.push(c.num);
     p.id.push(c.id === c.url ? 0 : c.id); // the id is the stream url unless the playlist says otherwise
     p.tvg.push(c.tvgId ?? 0); p.logo.push(c.logo ?? 0);
+    p.country!.push(c.country ?? 0); p.lang!.push(c.lang ?? 0);
   }
   return p;
 }
@@ -161,10 +168,14 @@ export function packChannels(channels: readonly LiveChannel[]): Packed {
 export function unpackChannels(data: unknown): LiveChannel[] {
   if (Array.isArray(data)) return data as LiveChannel[]; // the original cache format
   const p = data as Packed;
-  if (!p || p.v !== 2) return [];
+  if (!p || (p.v !== 2 && p.v !== 3)) return [];
   const out: LiveChannel[] = new Array(p.name.length);
   for (let i = 0; i < out.length; i++) {
-    out[i] = { id: p.id[i] || p.url[i], tvgId: p.tvg[i] || undefined, name: p.name[i], num: p.num[i], group: p.groups[p.group[i]], logo: p.logo[i] || undefined, url: p.url[i] };
+    const c: LiveChannel = { id: p.id[i] || p.url[i], tvgId: p.tvg[i] || undefined, name: p.name[i], num: p.num[i], group: p.groups[p.group[i]], logo: p.logo[i] || undefined, url: p.url[i] };
+    const co = p.country?.[i], la = p.lang?.[i];
+    if (co) c.country = co;
+    if (la) c.lang = la;
+    out[i] = c;
   }
   return out;
 }

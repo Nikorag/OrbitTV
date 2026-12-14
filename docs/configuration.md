@@ -12,9 +12,9 @@ Everything is under **Settings**.
 | Section | Setting | Default | |
 |---|---|---|---|
 | Media server | Server type (Jellyfin, Emby or Plex), server address, username (or name), password (or Plex token) | Jellyfin | Sign in; shows connection status |
-| IPTV playlist | Provider type (M3U or Xtream), then Xtream server / username / password, or Playlist URL (M3U) and Guide URL (XMLTV) | | Guide is optional but needed for the guide, artwork and recording |
+| IPTV sources | A list of sources: **Add a playlist (M3U URL)**, **Add an Xtream provider**, or **Browse IPTV-org playlists**. Open a source to rename it, switch it on or off, change its priority, edit its URLs or login, refresh just that source, see its status and last refresh, or remove it | | Each source is independent. A source's guide (XMLTV) is optional but needed for the guide, artwork and recording. See [IPTV sources](#iptv-sources-muxing-and-iptv-org) |
 | | TMDB API key | none | Optional; TVMaze is used without it |
-| | Refresh playlist | Daily | Manual, Daily or Weekly: how often the channel list is downloaded again. The guide is renewed about once a day on Daily and Weekly, because only the next day and a half of it is kept in memory. Orbit checks at launch, every half hour while it is open and when it comes back to the foreground. If a download fails the previous channels and guide stay on screen and it tries again an hour later. **Refresh now** forces both |
+| | Refresh playlists | Daily | Manual, Daily or Weekly: how often each source's channel list is downloaded again. The guide is renewed about once a day on Daily and Weekly, because only the next day and a half of it is kept in memory. Orbit checks at launch, every half hour while it is open and when it comes back to the foreground. If a download fails the previous channels and guide stay on screen and it tries again an hour later. **Refresh all sources** (or **Refresh this source** on a source's page) forces both |
 | | Group channels by | Playlist group | Playlist group (`group-title`) or Channel number. Number mode hides the group filters |
 | | Hide empty channels | On | Hide channels with no guide data once a guide is loaded |
 | | Resume last channel | Off | On startup, play the last channel in the preview window. Back makes it full screen |
@@ -28,3 +28,14 @@ Everything is under **Settings**.
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now ("Jellyfin" means your library, whichever server you use) |
 | About | Version | | |
+
+## IPTV sources, muxing and IPTV-org
+
+Orbit can use any number of IPTV sources at once. Each source has its own settings, cache and refresh, and every enabled source feeds **one** channel lineup.
+
+- **Sources.** Settings, IPTV sources. Add M3U playlists, Xtream providers and IPTV-org playlists, rename them, switch them on and off (an off source keeps its settings but contributes no channels), refresh them one at a time and remove them. The list order is the **priority**: use *Move up* and *Move down* on a source's page.
+- **One channel, several streams.** A channel found on more than one source appears once. Entries are treated as the same channel when they share a `tvg-id` (the IPTV-org `@SD`/`@HD` suffix is ignored) or, with no `tvg-id`, have the same name once quality tags such as `HD`, `1080p` or `[Geo-blocked]` are ignored. Orbit prefers to keep channels apart when unsure: `BBC One` and `BBC One Wales`, `ITV1` and `ITV1 +1`, `UK: CNN` and `US: CNN`, and entries with different `tvg-country` or `tvg-language` are never merged. Logos are not used to match.
+- **Fallback.** A merged channel plays from the highest priority source. If that stream fails it is retried once and then the next source's stream is tried automatically, with a "Switched to ..." notice. **Hold OK** on a channel in the player to pick a stream yourself (your choice is remembered per channel). A stream that failed recently is tried last next time, and comes back into use by itself.
+- **Guide.** Each source's guide is kept separately and merged per channel by `tvg-id` and then name: the highest priority guide that knows the channel wins, and lower priority guides only fill gaps, so a channel never shows overlapping or duplicate programmes.
+- **IPTV-org.** *Browse IPTV-org playlists* lists the playlists published by [iptv-org/iptv](https://github.com/iptv-org/iptv): countries, regions, languages, categories and states or provinces. The list is read from the repository's own [PLAYLISTS.md](https://github.com/iptv-org/iptv/blob/master/PLAYLISTS.md) (so it follows upstream), saved for a week and reused offline. Pick as many as you like: each becomes its own source and downloads only that small playlist. IPTV-org streams are community-maintained and often go offline; a playlist that upstream has dropped shows an error you can clear by removing it.
+- **Upgrading.** Your existing playlist or Xtream login becomes the first source automatically, with its guide, cache, favourites and every other setting untouched.
