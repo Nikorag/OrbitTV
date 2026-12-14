@@ -6,5 +6,8 @@ export type Native = {
   getApps(): Promise<InstalledApp[]>;
   getIcon(id: string): Promise<string | null>;
   launch(id: string): Promise<boolean>;
+  /** Starts the phone-setup web server (see SetupServer.kt); resolves with the address to show as a QR code. */
+  startSetupServer(page: string): Promise<string>;
+  stopSetupServer(): void;
 };
 export const native: Native | undefined = Platform.OS === 'android' ? NativeModules.OrbitLauncher : undefined;
