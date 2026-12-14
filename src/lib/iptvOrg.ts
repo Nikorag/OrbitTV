@@ -43,7 +43,7 @@ export type Catalogue = { fetchedAt: number; presets: Preset[] };
 
 const DIR_KIND: Record<string, PresetKind> = { categories: 'category', languages: 'language', countries: 'country', regions: 'region', subdivisions: 'subdivision' };
 const FLAG = /^[\u{1F1E6}-\u{1F1FF}]{2}$/u;
-const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const decode = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const URL_RE = /<code>(https:\/\/iptv-org\.github\.io\/iptv\/(categories|languages|countries|regions|subdivisions)\/([\w-]+)\.m3u)<\/code>/;
 const ROW_RE = /<tr><td[^>]*>([^<]+)<\/td><td[^>]*>(\d+)<\/td>/;
 
