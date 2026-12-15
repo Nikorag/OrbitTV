@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../state/AppState';
+import { tmdbState } from './tmdb';
 import type { LiveChannel } from './m3u';
 import type { EpgProgramme } from './xmltv';
 
@@ -44,13 +45,11 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const inflight = new Map<string, Promise<string | null>>();
 let chain: Promise<unknown> = Promise.resolve();
 
-let tmdbKey = '';
-let tmdbRejected = false; // the key was refused: stop asking until it changes
 export function setTmdbKey(k: string) {
   k = k.trim();
-  if (k !== tmdbKey) {
-    tmdbKey = k;
-    tmdbRejected = false;
+  if (k !== tmdbState.key) {
+    tmdbState.key = k;
+    tmdbState.rejected = false;
     inflight.clear();
   }
 }
@@ -105,10 +104,10 @@ type Found = string | null | undefined;
 
 async function lookupTmdb(q: string, wide = true): Promise<Found> {
   try {
-    const bearer = tmdbKey.length > 40; // v4 read-access tokens are long JWTs; v3 keys are 32 hex chars
-    const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&include_adult=false${bearer ? '' : `&api_key=${encodeURIComponent(tmdbKey)}`}`;
-    const res = await fetchJson(url, bearer ? { headers: { Authorization: `Bearer ${tmdbKey}` } } : undefined);
-    if (res.status === 401) { tmdbRejected = true; return undefined; }
+    const bearer = tmdbState.key.length > 40; // v4 read-access tokens are long JWTs; v3 keys are 32 hex chars
+    const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&include_adult=false${bearer ? '' : `&api_key=${encodeURIComponent(tmdbState.key)}`}`;
+    const res = await fetchJson(url, bearer ? { headers: { Authorization: `Bearer ${tmdbState.key}` } } : undefined);
+    if (res.status === 401) { tmdbState.rejected = true; return undefined; }
     if (!res.ok) return undefined;
     const data = res.data as { results?: { media_type: string; name?: string; title?: string; backdrop_path?: string | null; poster_path?: string | null }[] };
     const hit = data.results?.find((r) => (r.media_type === 'tv' || r.media_type === 'movie') && (r.backdrop_path || r.poster_path) && closeMatch(r.name ?? r.title ?? '', q));
@@ -144,7 +143,7 @@ async function ask(source: 'tmdb' | 'tv', q: string, fn: (q: string) => Promise<
 
 /** The answer if every source that would be asked has already answered (undefined = a lookup is still needed). */
 function cached(q: string, wide: boolean): string | null | undefined {
-  if (tmdbKey && !tmdbRejected) {
+  if (tmdbState.key && !tmdbState.rejected) {
     const t = cache.get(`tmdb${wide ? '' : ':p'}:${q}`);
     if (t === undefined) return undefined;
     if (t) return t;
@@ -156,7 +155,7 @@ function cached(q: string, wide: boolean): string | null | undefined {
 export function findArtwork(title: string, wide = true): Promise<string | null> {
   const q = normaliseTitle(title);
   if (q.length < 3) return Promise.resolve(null);
-  const id = `${tmdbKey ? 1 : 0}|${wide ? 'w' : 'p'}|${q}`;
+  const id = `${tmdbState.key ? 1 : 0}|${wide ? 'w' : 'p'}|${q}`;
   return (
     inflight.get(id) ??
     (() => {
@@ -167,7 +166,7 @@ export function findArtwork(title: string, wide = true): Promise<string | null> 
         if (known !== undefined) return known;
         const run = chain.then(async () => {
           let r: string | null = null;
-          if (tmdbKey && !tmdbRejected) r = await ask('tmdb', q, (x) => lookupTmdb(x, wide), wide ? '' : ':p');
+          if (tmdbState.key && !tmdbState.rejected) r = await ask('tmdb', q, (x) => lookupTmdb(x, wide), wide ? '' : ':p');
           if (!r) r = await ask('tv', q, lookupTvmaze);
           await new Promise((res) => setTimeout(res, 500));
           return r;

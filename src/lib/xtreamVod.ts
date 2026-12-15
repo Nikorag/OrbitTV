@@ -1,6 +1,8 @@
 import { JfError } from './jellyfin';
 import type { JfSession } from './jellyfin';
 import { xtreamBase } from './xtream';
+import { cacheName, clearVodCache, indexLibrary } from './vodCache';
+import { cleanTitle, idFrom, isJunkCategory, isJunkTitle, titleKey, yearFrom } from './vodNames';
 import { VodClient } from './vodClient';
 import type { Entry, Library, Show } from './vodClient';
 
@@ -13,9 +15,7 @@ type Raw = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const num = (v: unknown) => { const n = parseInt(text(v), 10); return Number.isFinite(n) ? n : undefined; };
 const img = (v: unknown) => { const t = Array.isArray(v) ? text(v[0]) : text(v); return /^https?:\/\//i.test(t) ? t : undefined; };
-const year = (v: unknown) => { const m = /(19|20)\d\d/.exec(text(v)); return m ? Number(m[0]) : undefined; };
 const genres = (v: unknown) => { const g = text(v).split(/[,/]/).map((x) => x.trim()).filter(Boolean); return g.length ? g : undefined; };
-const YEAR_SUFFIX = /\s*[([]((?:19|20)\d\d)[)\]]\s*$/;
 const q = encodeURIComponent;
 
 async function api(s: JfSession, action?: string, extra = ''): Promise<unknown> {
@@ -38,42 +38,61 @@ const list = (v: unknown): Raw[] => (Array.isArray(v) ? (v as Raw[]) : []);
 
 export class XtreamVodClient extends VodClient {
   readonly kind = 'xtream' as const;
-  private lastLoad: Promise<Library> | null = null;
   constructor(s: JfSession) { super(s); this.warm(); }
+  protected cacheName() { return cacheName('xtream', this.s.baseUrl, this.s.userId); }
 
   private path(kind: 'movie' | 'series', id: string, ext: string) {
     return `${this.s.baseUrl}/${kind}/${q(this.s.userId)}/${q(this.s.token)}/${id}.${ext || 'mp4'}`;
   }
 
-  protected load(): Promise<Library> {
-    if (!this.lastLoad) {
-      this.lastLoad = (async () => {
-        const [cats, vods, series, scats] = await Promise.all([
-          api(this.s, 'get_vod_categories'), api(this.s, 'get_vod_streams'), api(this.s, 'get_series'), api(this.s, 'get_series_categories'),
-        ]);
-        const name = (cs: unknown) => new Map(list(cs).map((c) => [text(c.category_id), text(c.category_name)]));
-        const vcat = name(cats), scat = name(scats);
-        const byId: Library['byId'] = new Map();
-        const movies: Entry[] = list(vods).map((v) => {
-          const raw = text(v.name);
-          const y = YEAR_SUFFIX.exec(raw);
-          const e: Entry = {
-            id: `m${text(v.stream_id)}`, name: (y ? raw.replace(YEAR_SUFFIX, '') : raw) || `Movie ${text(v.stream_id)}`, year: y ? Number(y[1]) : year(v.year ?? v.releasedate),
-            group: vcat.get(text(v.category_id)) ?? '', logo: img(v.stream_icon), url: this.path('movie', text(v.stream_id), text(v.container_extension)),
-          };
-          byId.set(e.id, e);
-          return e;
-        }).filter((e) => e.id !== 'm');
-        const shows: Show[] = list(series).map((v) => {
-          const sh: Show = { id: `s${text(v.series_id)}`, name: text(v.name) || `Series ${text(v.series_id)}`, logo: img(v.cover), backdrop: img(v.backdrop_path), overview: text(v.plot) || undefined, year: year(v.releaseDate ?? v.release_date ?? v.year), genres: genres(v.genre) ?? genres(scat.get(text(v.category_id))), episodes: [] };
-          byId.set(sh.id, { id: sh.id });
-          return sh;
-        }).filter((x) => x.id !== 's');
-        return { movies, shows, byId };
-      })();
-      this.lastLoad.catch(() => { this.lastLoad = null; });
+  /**
+   * Films and series come straight from the provider's lists, so there is no guessing which is which. As in Dispatcharr:
+   * the provider's own TMDB / IMDB ids are kept, the year is taken from the year field, the release date or the title, and
+   * the same film listed several times (different qualities, languages or categories) is one entry, matched on TMDB id,
+   * then IMDB id, then name and year. Divider rows and 24/7 loops, and categories that are only dividers, are left out.
+   */
+  protected async fetchLibrary(): Promise<Library> {
+    const [cats, vods, series, scats] = await Promise.all([
+      api(this.s, 'get_vod_categories'), api(this.s, 'get_vod_streams'), api(this.s, 'get_series'), api(this.s, 'get_series_categories'),
+    ]);
+    const names = (cs: unknown) => new Map(list(cs).map((c) => [text(c.category_id), text(c.category_name)]));
+    const vcat = names(cats), scat = names(scats);
+
+    const movies: Entry[] = [];
+    const seen = new Set<string>();
+    for (const v of list(vods)) {
+      const id = text(v.stream_id), group = vcat.get(text(v.category_id)) ?? '';
+      if (!id || isJunkTitle(text(v.name)) || (group && isJunkCategory(group))) continue;
+      const t = cleanTitle(text(v.name));
+      const year = yearFrom(v.year, v.releaseDate, v.release_date, v.releasedate) ?? t.year;
+      const ids = { tmdb: idFrom(v.tmdb_id ?? v.tmdb), imdb: idFrom(v.imdb_id ?? v.imdb) };
+      const key = ids.tmdb ? `t${ids.tmdb}` : ids.imdb ? `i${ids.imdb}` : `n${titleKey(t.title)}${year ?? ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      movies.push({
+        id: `m${id}`, name: t.title, year, group, logo: img(v.stream_icon), url: this.path('movie', id, text(v.container_extension)),
+        ...(ids.tmdb || ids.imdb ? { ids: { ...(ids.tmdb ? { tmdb: ids.tmdb } : {}), ...(ids.imdb ? { imdb: ids.imdb } : {}) } } : {}),
+      });
     }
-    return this.lastLoad;
+
+    const shows: Show[] = [];
+    const seenShows = new Set<string>();
+    for (const v of list(series)) {
+      const id = text(v.series_id), group = scat.get(text(v.category_id)) ?? '';
+      if (!id || isJunkTitle(text(v.name)) || (group && isJunkCategory(group))) continue;
+      const t = cleanTitle(text(v.name));
+      const year = yearFrom(v.year, v.releaseDate, v.release_date) ?? t.year;
+      const ids = { tmdb: idFrom(v.tmdb_id ?? v.tmdb), tvdb: idFrom(v.tvdb_id ?? v.tvdb), imdb: idFrom(v.imdb_id ?? v.imdb) };
+      const key = ids.tmdb ? `t${ids.tmdb}` : ids.tvdb ? `v${ids.tvdb}` : ids.imdb ? `i${ids.imdb}` : `n${titleKey(t.title)}${year ?? ''}`;
+      if (seenShows.has(key)) continue;
+      seenShows.add(key);
+      shows.push({
+        id: `s${id}`, name: t.title, year, logo: img(v.cover), backdrop: img(v.backdrop_path), overview: text(v.plot) || undefined,
+        genres: genres(v.genre) ?? genres(group), episodes: [],
+        ...(ids.tmdb || ids.tvdb || ids.imdb ? { ids: { ...(ids.tmdb ? { tmdb: ids.tmdb } : {}), ...(ids.tvdb ? { tvdb: ids.tvdb } : {}), ...(ids.imdb ? { imdb: ids.imdb } : {}) } } : {}),
+      });
+    }
+    return indexLibrary(movies, shows);
   }
 
   protected async fetchDetail(id: string) {
@@ -89,7 +108,8 @@ export class XtreamVodClient extends VodClient {
         e.genres = genres(info.genre) ?? e.genres;
         e.backdrop = img(info.backdrop_path) ?? e.backdrop;
         e.logo = img(info.movie_image) ?? e.logo;
-        e.year = year(info.releasedate ?? info.release_date) ?? e.year;
+        e.year = yearFrom(info.releasedate, info.release_date) ?? e.year;
+        e.ids = { ...e.ids, ...(idFrom(info.tmdb_id) ? { tmdb: idFrom(info.tmdb_id) } : {}) };
       } catch { /* the listing is enough to play */ }
     }
   }
@@ -124,6 +144,7 @@ export class XtreamVodClient extends VodClient {
 export async function xtreamSignIn(address: string, user: string, pass: string, deviceId: string): Promise<JfSession> {
   const base = xtreamBase(address);
   if (!base) throw new JfError('Enter the provider address first.');
+  await clearVodCache(cacheName('xtream', base, user)); // signing in again means "reload the catalogue"
   const session: JfSession = { baseUrl: base, token: pass, userId: user, userName: user, deviceId, kind: 'xtream' };
   const r = (await api(session)) as { user_info?: { auth?: number | string; status?: string; message?: string } };
   const u = r?.user_info;
