@@ -90,7 +90,7 @@ export function buildSetupPage(current: Partial<Settings>, sources: Pick<IptvSou
     const rows = t.fields.map((f) => f.key === 'serverKind' ? kindSelect(String(current.serverKind ?? 'jellyfin')) : field(f.key, f.label, {
       value: f.secret ? '' : String(current[f.key] ?? ''), placeholder: f.placeholder, secret: f.secret,
       note: f.secret ? (current[f.key] ? 'Set. Leave empty to keep it.' : 'Not set.') : '',
-    })).join('') + (t.id === 'server' ? field('password', 'Password (Plex: token)', { secret: true, note: 'Signs the TV in to the media server. Leave empty to stay as you are; only the access token is kept, never the password.' }) : '');
+    })).join('') + (t.id === 'server' ? field('password', 'Password (Plex: token)', { secret: true, note: 'Signs the TV in to the media server. Leave empty to stay as you are. Jellyfin, Emby and Plex keep only an access token; an Xtream password has to be kept on the TV.' }) : '');
     return `<section role="tabpanel" id="p-${t.id}" data-s>${rows}</section>`;
   }).join('');
   const bar = SETUP_TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="false">${esc(t.label)}</button>`).join('');

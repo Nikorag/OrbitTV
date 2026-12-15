@@ -215,7 +215,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const connectJellyfin = useCallback(async (password: string) => {
     const { jfUrl, jfUser, serverKind } = settingsRef.current;
-    const needsUser = serverKind === 'jellyfin' || serverKind === 'emby';
+    const needsUser = serverKind !== 'plex' && serverKind !== 'm3u';
     if (!jfUrl || (!jfUser && needsUser)) {
       setJfStatus({ kind: 'error', message: needsUser ? 'Enter the server address and username first.' : serverKind === 'm3u' ? 'Enter the playlist address first.' : 'Enter the server address first.' });
       return;

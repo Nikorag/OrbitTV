@@ -58,3 +58,43 @@ describe('M3uVodClient', () => {
     await expect(m3uSignIn('http://q.example/live.m3u', 'dev')).rejects.toThrow('No movies or series');
   });
 });
+
+describe('XtreamVodClient', () => {
+  const realFetch = global.fetch;
+  const reply = (body: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
+  beforeEach(() => {
+    global.fetch = jest.fn(async (url: string) => {
+      const a = /action=(\w+)/.exec(url)?.[1];
+      switch (a) {
+        case undefined: return reply({ user_info: { auth: 1, status: 'Active' } });
+        case 'get_vod_categories': return reply([{ category_id: '1', category_name: 'Action' }]);
+        case 'get_series_categories': return reply([{ category_id: '2', category_name: 'Drama' }]);
+        case 'get_vod_streams': return reply([{ stream_id: 7, name: 'Heat (1995)', stream_icon: 'http://i/heat.jpg', category_id: '1', container_extension: 'mkv' }]);
+        case 'get_series': return reply([{ series_id: 3, name: 'Show A', cover: 'http://i/a.jpg', plot: 'Plot', category_id: '2' }]);
+        case 'get_vod_info': return reply({ info: { plot: 'Cops and robbers', genre: 'Crime, Thriller' } });
+        case 'get_series_info': return reply({ episodes: { '2': [{ id: '22', episode_num: 1, title: 'Two', container_extension: 'mp4' }], '1': [{ id: '11', episode_num: 1, season: 1, title: 'One', container_extension: 'mkv' }] } });
+        default: return reply([]);
+      }
+    }) as unknown as typeof fetch;
+  });
+  afterEach(() => { global.fetch = realFetch; });
+
+  it('lists films and series and builds stream addresses', async () => {
+    const s = await signInTo('xtream', 'provider.example:8080/c', 'u', 'p w', 'dev');
+    expect(s).toMatchObject({ kind: 'xtream', baseUrl: 'http://provider.example:8080' });
+    const c = createClient(s);
+    const films = await c.library({ types: 'Movie' });
+    expect(films.map((f) => [f.Name, f.ProductionYear])).toEqual([['Heat', 1995]]);
+    expect(c.directUrl('m7')).toBe('http://provider.example:8080/movie/u/p%20w/7.mkv');
+    expect((await c.item('m7')).Overview).toBe('Cops and robbers');
+    const [show] = await c.library({ types: 'Series' });
+    expect(show.Genres).toEqual(['Drama']);
+    const eps = await c.episodes(show.Id);
+    expect(eps.map((e) => `${e.ParentIndexNumber}x${e.IndexNumber} ${e.Name}`)).toEqual(['1x1 One', '2x1 Two']);
+    expect(c.directUrl(eps[1].Id)).toBe('http://provider.example:8080/series/u/p%20w/22.mp4');
+  });
+  it('rejects a login the provider refuses', async () => {
+    global.fetch = jest.fn(async () => reply({ user_info: { auth: 0 } })) as unknown as typeof fetch;
+    await expect(signInTo('xtream', 'http://x.example', 'u', 'bad', 'dev')).rejects.toThrow('not accepted');
+  });
+});
