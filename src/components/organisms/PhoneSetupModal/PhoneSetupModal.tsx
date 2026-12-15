@@ -53,10 +53,13 @@ export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource,
     startPhoneSetup(buildSetupPage(settings, sources), (json) => {
       const { settings: patch, sources: added, password } = parseSetupChanges(json);
       // Switching server type drops the old session, as the Media server row on the TV does.
-      if (patch.serverKind && patch.serverKind !== kindRef.current) { onDisconnect?.(); kindRef.current = patch.serverKind; }
+      const switched = !!patch.serverKind && patch.serverKind !== kindRef.current;
+      if (patch.serverKind && switched) { onDisconnect?.(); kindRef.current = patch.serverKind; }
       if (Object.keys(patch).length) onChange(patch);
       added.forEach((x) => onAddSource?.(x));
-      if (password) onSignIn?.(password);
+      // A playlist has no account: it "signs in" by loading, whenever its address or the server type was just set.
+      const loadPlaylist = kindRef.current === 'm3u' && (switched || !!patch.jfUrl);
+      if (password || loadPlaylist) onSignIn?.(password ?? '');
       if (Object.keys(patch).length || added.length || password) setSaves((n) => n + 1);
     }).then((s) => { if (dead) s.stop(); else { stop = s.stop; setUrl(s.url); } }, (e) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => { dead = true; stop?.(); };

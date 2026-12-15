@@ -10,7 +10,7 @@ export const SETUP_TABS: { id: string; label: string; fields: SetupField[] }[] =
   {
     id: 'server', label: 'Media server', fields: [
       { key: 'serverKind', label: 'Media server type' },
-      { key: 'jfUrl', label: 'Media server address', placeholder: 'http://192.168.1.10:8096' },
+      { key: 'jfUrl', label: 'Server address (or M3U playlist URL)', placeholder: 'http://192.168.1.10:8096' },
       { key: 'jfUser', label: 'Media server username' },
     ],
   },

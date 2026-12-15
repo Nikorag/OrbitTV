@@ -215,11 +215,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const connectJellyfin = useCallback(async (password: string) => {
     const { jfUrl, jfUser, serverKind } = settingsRef.current;
-    if (!jfUrl || (!jfUser && serverKind !== 'plex')) {
-      setJfStatus({ kind: 'error', message: serverKind === 'plex' ? 'Enter the server address first.' : 'Enter the server address and username first.' });
+    const needsUser = serverKind === 'jellyfin' || serverKind === 'emby';
+    if (!jfUrl || (!jfUser && needsUser)) {
+      setJfStatus({ kind: 'error', message: needsUser ? 'Enter the server address and username first.' : serverKind === 'm3u' ? 'Enter the playlist address first.' : 'Enter the server address first.' });
       return;
     }
-    setJfStatus({ kind: 'busy', message: 'Signing in…' });
+    setJfStatus({ kind: 'busy', message: serverKind === 'm3u' ? 'Loading playlist…' : 'Signing in…' });
     try {
       const sess = await signInTo(serverKind, jfUrl, jfUser, password, await deviceId());
       await saveSession(sess);

@@ -9,6 +9,7 @@ import { colors } from '../theme';
 import type { LiveChannel } from '../lib/m3u';
 import type { EpgProgramme } from '../lib/xmltv';
 import { Chip, Hint, PAD, Title } from './ui';
+import { canRecord } from '../lib/mediaServer';
 
 export type Airing = { channel: LiveChannel; prog?: EpgProgramme };
 
@@ -26,7 +27,7 @@ export function WatchNow({ onOpen }: { onOpen: (a: Airing) => void }) {
   const [only, setOnly] = useState<'all' | 'favs'>('all');
   const [group, setGroup] = useState('All');
   const [timers, setTimers] = useState<JfTimer[]>([]);
-  useEffect(() => { if (jf && jf.kind !== 'plex') jf.timers().then(setTimers, () => {}); }, [jf]);
+  useEffect(() => { if (jf && canRecord(jf.kind)) jf.timers().then(setTimers, () => {}); }, [jf]);
   const byGroup = settings.groupBy === 'Playlist group';
   const groups = useMemo(() => (byGroup ? ['All', ...store.groups()] : ['All']), [store, byGroup]);
   const activeGroup = groups.includes(group) ? group : 'All';

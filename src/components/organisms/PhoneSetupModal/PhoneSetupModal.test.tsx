@@ -50,4 +50,13 @@ describe('PhoneSetupModal', () => {
     expect(onChange).toHaveBeenCalledWith({ serverKind: 'plex' });
     expect(onSignIn).toHaveBeenCalledWith('tok');
   });
+  it('loads the playlist when the server type is M3U', async () => {
+    let saved: (json: string) => void = () => {};
+    (native.startPhoneSetup as jest.Mock).mockImplementation(async (_p: string, cb: (j: string) => void) => { saved = cb; return { url: 'http://192.168.1.20:4000/?t=abc', stop: jest.fn() }; });
+    const onSignIn = jest.fn();
+    render(<PhoneSetupModal settings={DEFAULT_SETTINGS} onChange={() => {}} onSignIn={onSignIn} onDisconnect={() => {}} onClose={() => {}} />);
+    await waitFor(() => expect(screen.getByText('http://192.168.1.20:4000/')).toBeTruthy());
+    act(() => saved(JSON.stringify({ settings: { serverKind: 'm3u', jfUrl: 'http://p/vod.m3u' } })));
+    expect(onSignIn).toHaveBeenCalledWith('');
+  });
 });

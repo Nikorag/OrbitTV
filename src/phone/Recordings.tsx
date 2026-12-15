@@ -12,6 +12,7 @@ import { dayLabel, Group, groupRecordings, lengthLabel, latestFirst, timeOf, whe
 import { prefetchPosters } from '../lib/library';
 import { colors } from '../theme';
 import { Back, Hint, PAD, Title } from './ui';
+import { canRecord, SERVER_NAMES } from '../lib/mediaServer';
 
 type View_ = { kind: 'show'; key: string } | { kind: 'rec'; id: string } | { kind: 'scheduled' } | null;
 
@@ -35,7 +36,7 @@ export function PhoneRecordings({ onPlay, onSettings }: { onPlay: (item: JfItem,
   const [view, setView] = useState<View_>(null);
 
   const load = useCallback(async () => {
-    if (!jf || jf.kind === 'plex') return;
+    if (!jf || !canRecord(jf.kind)) return;
     try {
       const [rec, t, st] = await Promise.all([jf.recordings(), jf.timers().catch(() => []), jf.seriesTimers().catch(() => [])]);
       setItems(rec); setTimers(t); setSeriesTimers(st); setError(null);
@@ -63,7 +64,7 @@ export function PhoneRecordings({ onPlay, onSettings }: { onPlay: (item: JfItem,
   }, [load]);
 
   if (!jf) return <><Title>Recordings</Title><Hint>Sign in to your Jellyfin or Emby server (with Live TV set up) to see your recordings.</Hint>{onSettings ? <Pressable onPress={onSettings} style={{ marginHorizontal: PAD, height: 46, borderRadius: 23, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}><T size={16} weight={600} color={colors.bgB}>Open Settings</T></Pressable> : null}</>;
-  if (jf.kind === 'plex') return <><Title>Recordings</Title><Hint>Recording isn't available with Plex.</Hint></>;
+  if (!canRecord(jf.kind)) return <><Title>Recordings</Title><Hint>{`Recording isn't available with ${SERVER_NAMES[jf.kind]}.`}</Hint></>;
   if (error) return <><Title>Recordings</Title><Hint>{`Could not load recordings: ${error}`}</Hint></>;
   if (!items) return <><Title>Recordings</Title><Hint>Loading…</Hint></>;
 

@@ -3,7 +3,7 @@ import { proxied } from './proxy';
 import type { JfStream } from './tracks';
 
 /** Which kind of media server a session is for. Emby shares Jellyfin's API (with an /emby prefix); Plex has its own (see plex.ts). */
-export type MediaServerKind = 'jellyfin' | 'emby' | 'plex';
+export type MediaServerKind = 'jellyfin' | 'emby' | 'plex' | 'm3u';
 
 export type JfSession = { baseUrl: string; token: string; userId: string; userName: string; deviceId: string; kind?: MediaServerKind };
 

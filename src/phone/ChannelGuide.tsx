@@ -10,12 +10,13 @@ import type { LiveChannel } from '../lib/m3u';
 import { colors } from '../theme';
 import { Back, PAD, safeTop } from './ui';
 import type { Airing } from './WatchNow';
+import { canRecord } from '../lib/mediaServer';
 
 /** One channel's programmes over the next couple of days: the phone's version of a guide row. Tap a programme to watch or record it. */
 export function ChannelGuide({ channel, onBack, onOpen }: { channel: LiveChannel; onBack: () => void; onOpen: (a: Airing) => void }) {
   const { jf, programmesFor } = useApp();
   const [timers, setTimers] = useState<JfTimer[]>([]);
-  useEffect(() => { if (jf && jf.kind !== 'plex') jf.timers().then(setTimers, () => {}); }, [jf]);
+  useEffect(() => { if (jf && canRecord(jf.kind)) jf.timers().then(setTimers, () => {}); }, [jf]);
   const now = Date.now();
   const days = useMemo(() => {
     const out: { label: string; rows: ReturnType<typeof programmesFor> }[] = [];

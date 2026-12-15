@@ -10,6 +10,7 @@ import { colors } from '../theme';
 import { ChoiceDialog } from '../components/organisms/ChoiceDialog/ChoiceDialog';
 import { PAD, Sheet, SheetRow } from './ui';
 import type { Airing } from './WatchNow';
+import { canRecord } from '../lib/mediaServer';
 
 /** Options for a programme: watch, record once, record the series, favourite the channel. */
 export function ProgrammeSheet({ airing, onWatch, onGuide, onClose }: { airing: Airing; onWatch: () => void; onGuide?: () => void; onClose: () => void }) {
@@ -18,7 +19,7 @@ export function ProgrammeSheet({ airing, onWatch, onGuide, onClose }: { airing: 
   const [jfProg, setJfProg] = useState<JfProgram | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
-  const canRecordHere = !!jf && jf.kind !== 'plex';
+  const canRecordHere = !!jf && canRecord(jf.kind);
   const [clash, setClash] = useState<{ timer: JfTimer; text: string } | null>(null);
 
   const look = useCallback(async () => {
