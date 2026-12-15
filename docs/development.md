@@ -11,7 +11,7 @@ nav_order: 11
 npm install
 npm run typecheck     # strict TypeScript
 npm test              # Jest unit tests
-npx expo start --web  # the app in a browser; keyboard stands in for the remote
+npm run web  # the app in a browser; keyboard stands in for the remote
 ```
 
 | Path | |

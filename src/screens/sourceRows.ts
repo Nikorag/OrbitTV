@@ -62,22 +62,23 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
     const kind = settings.serverKind;
     const name = SERVER_NAMES[kind];
     const plex = kind === 'plex';
+    const m3u = kind === 'm3u';
     switch (section) {
       case 'jellyfin':
         return [
           ...(onPhoneSetup && phoneSetupAvailable ? [{ id: 'phone-setup', label: 'Set up from your phone', hint: 'Scan a QR code and fill in your server addresses and keys on your phone instead of typing them here. Works over your home Wi-Fi only.', value: 'Show QR code', onPress: onPhoneSetup } as Row] : []),
           {
-            id: 'jf-kind', label: 'Media server', hint: 'Jellyfin, Emby or Plex. Live TV recording needs Jellyfin or Emby; Plex covers your movies and shows.', value: name,
+            id: 'jf-kind', label: 'Media server', hint: 'Jellyfin, Emby, Plex, an M3U playlist of films and series, or the films and series of an Xtream provider (VOD). Live TV recording needs Jellyfin or Emby; Plex covers your movies and shows; M3U and Xtream have no watched state or recording.', value: name,
             onPress: () => { const next = SERVER_KINDS[(SERVER_KINDS.indexOf(kind) + 1) % SERVER_KINDS.length]; if (jfConnected) app.disconnectJellyfin(); update({ serverKind: next }); },
           },
-          { id: 'jf-url', label: 'Server address', value: settings.jfUrl || 'Not set', onPress: text('jfUrl', `${name} server address`, `http://192.168.1.10:${DEFAULT_PORT[kind]}`) },
-          { id: 'jf-user', label: plex ? 'Name (optional)' : 'Username', value: settings.jfUser || (plex ? 'Plex' : 'Not set'), onPress: text('jfUser', plex ? 'Name to show' : `${name} username`, plex ? 'Your name' : `Your ${name} user`) },
-          {
+          { id: 'jf-url', label: m3u ? 'Playlist address' : 'Server address', value: settings.jfUrl || 'Not set', onPress: text('jfUrl', m3u ? 'M3U playlist address' : `${name} server address`, m3u ? 'https://example.com/vod.m3u' : kind === 'xtream' ? 'http://provider.example.com:8080' : `http://192.168.1.10:${DEFAULT_PORT[kind]}`) },
+          ...(m3u ? [] : [{ id: 'jf-user', label: plex ? 'Name (optional)' : 'Username', value: settings.jfUser || (plex ? 'Plex' : 'Not set'), onPress: text('jfUser', plex ? 'Name to show' : `${name} username`, plex ? 'Your name' : `Your ${name} user`) } as Row]),
+          ...(m3u ? [{ id: 'jf-pass', label: jfConnected ? 'Reload playlist' : 'Load playlist', hint: 'Fetches the playlist and lists its films and series. Entries are treated as VOD when they sit in a group such as Movies or Series, have /movie/ or /series/ in the address, or have S01E02 in the name.', value: app.jfStatus.kind === 'busy' ? 'Loading…' : 'Press OK', onPress: () => { app.connectJellyfin(''); } } as Row] : [{
             id: 'jf-pass', label: jfConnected ? 'Sign in again' : plex ? 'Plex token' : 'Password',
-            hint: plex ? 'Your X-Plex-Token (in Plex Web: open any item, ⋯, Get Info, View XML, and copy X-Plex-Token from the address). Stored on this device.' : 'Enter your password to sign in. Only the access token is stored, never the password.',
+            hint: plex ? 'Your X-Plex-Token (in Plex Web: open any item, ⋯, Get Info, View XML, and copy X-Plex-Token from the address). Stored on this device.' : kind === 'xtream' ? 'Your Xtream password. It is stored on this device because the provider needs it in every stream address.' : 'Enter your password to sign in. Only the access token is stored, never the password.',
             value: app.jfStatus.kind === 'busy' ? 'Signing in…' : plex ? 'Enter token' : 'Enter password',
             onPress: () => setEditing({ title: plex ? 'Plex token' : `${name} password`, initial: '', secret: true, onSubmit: (v) => { setEditing(null); app.connectJellyfin(v); } }),
-          },
+          } as Row]),
           { id: 'jf-status', label: 'Status', value: app.jfStatus.message ?? 'Not connected', tone: app.jfStatus.kind === 'ok' ? 'ok' : app.jfStatus.kind === 'error' ? 'error' : undefined, info: true },
           ...(jfConnected ? [{ id: 'jf-out', label: 'Sign out', value: '', onPress: app.disconnectJellyfin } as Row] : []),
         ];

@@ -11,7 +11,7 @@ Everything is under **Settings**.
 
 | Section | Setting | Default | |
 |---|---|---|---|
-| Media server | Server type (Jellyfin, Emby or Plex), server address, username (or name), password (or Plex token) | Jellyfin | Sign in; shows connection status |
+| Media server | Server type (Jellyfin, Emby, Plex, M3U VOD or Xtream VOD), server address (or playlist address), username (or name), password (or Plex token); an M3U playlist needs only its address | Jellyfin | Sign in; shows connection status |
 | IPTV sources | A list of sources: **Add a playlist (M3U URL)**, **Add an Xtream provider**, or **Browse IPTV-org playlists**. Open a source to rename it, switch it on or off, change its priority, edit its URLs or login, refresh just that source, see its status and last refresh, or remove it | | Each source is independent. A source's guide (XMLTV) is optional but needed for the guide, artwork and recording. See [IPTV sources](#iptv-sources-muxing-and-iptv-org) |
 | | TMDB API key | none | Optional; TVMaze is used without it |
 | | Refresh playlists | Daily | Manual, Daily or Weekly: how often each source's channel list is downloaded again. The guide is renewed about once a day on Daily and Weekly, because only the next day and a half of it is kept in memory. Orbit checks at launch, every half hour while it is open and when it comes back to the foreground. If a download fails the previous channels and guide stay on screen and it tries again an hour later. **Refresh all sources** (or **Refresh this source** on a source's page) forces both |

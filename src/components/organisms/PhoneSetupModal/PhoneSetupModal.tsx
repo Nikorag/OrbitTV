@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
@@ -11,7 +11,7 @@ import { startPhoneSetup } from '../../../lib/phoneSetupNative';
 import type { Settings } from '../../../lib/storage';
 import type { IptvSource } from '../../../lib/sources';
 
-type Props = { settings: Settings; sources?: IptvSource[]; onChange: (patch: Partial<Settings>) => void; onAddSource?: (s: SetupSource) => void; onClose: () => void };
+type Props = { settings: Settings; sources?: IptvSource[]; onChange: (patch: Partial<Settings>) => void; onAddSource?: (s: SetupSource) => void; onSignIn?: (password: string) => void; onDisconnect?: () => void; onClose: () => void };
 
 const QUIET = 4;
 
@@ -36,10 +36,11 @@ export function QrCode({ text, size = 300 }: { text: string; size?: number }) {
 }
 
 /** Shows a QR code that opens a settings form on the phone. The form is served by the TV itself over the home network, so no outside server is involved. */
-export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource, onClose }: Props) {
+export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource, onSignIn, onDisconnect, onClose }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saves, setSaves] = useState(0);
+  const kindRef = useRef(settings.serverKind);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
@@ -50,10 +51,16 @@ export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource,
     let stop: (() => void) | undefined;
     let dead = false;
     startPhoneSetup(buildSetupPage(settings, sources), (json) => {
-      const { settings: patch, sources: added } = parseSetupChanges(json);
+      const { settings: patch, sources: added, password } = parseSetupChanges(json);
+      // Switching server type drops the old session, as the Media server row on the TV does.
+      const switched = !!patch.serverKind && patch.serverKind !== kindRef.current;
+      if (patch.serverKind && switched) { onDisconnect?.(); kindRef.current = patch.serverKind; }
       if (Object.keys(patch).length) onChange(patch);
       added.forEach((x) => onAddSource?.(x));
-      if (Object.keys(patch).length || added.length) setSaves((n) => n + 1);
+      // A playlist has no account: it "signs in" by loading, whenever its address or the server type was just set.
+      const loadPlaylist = kindRef.current === 'm3u' && (switched || !!patch.jfUrl);
+      if (password || loadPlaylist) onSignIn?.(password ?? '');
+      if (Object.keys(patch).length || added.length || password) setSaves((n) => n + 1);
     }).then((s) => { if (dead) s.stop(); else { stop = s.stop; setUrl(s.url); } }, (e) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => { dead = true; stop?.(); };
     // The page is built once from the settings as they are when this opens; later saves must not restart the server.
