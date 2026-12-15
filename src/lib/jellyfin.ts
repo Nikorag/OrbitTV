@@ -332,7 +332,7 @@ export class JellyfinClient implements MediaClient {
 
   /** HLS with server-side transcoding as needed. `maxBitrate` in bits per second. */
   /** `webSafe` limits codecs to what every browser decodes (H.264 / AAC). */
-  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null } = {}): string {
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null; subtitleText?: boolean } = {}): string {
     const q = [
       `MediaSourceId=${id}`,
       `DeviceId=${this.s.deviceId}`,
@@ -346,8 +346,9 @@ export class JellyfinClient implements MediaClient {
       `BreakOnNonKeyFrames=true`,
     ];
     if (tracks.audio !== undefined) q.push(`AudioStreamIndex=${tracks.audio}`);
-    // Burn the chosen subtitles into the picture: works for every format (including image-based PGS).
-    if (tracks.subtitle != null) q.push(`SubtitleStreamIndex=${tracks.subtitle}`, `SubtitleMethod=Encode`);
+    // Text subtitles travel beside the video (a WebVTT track in the HLS playlist) so the picture is not re-encoded; the
+    // player draws them. Picture subtitles (PGS, DVD) can only be burned into the video, which forces a full re-encode.
+    if (tracks.subtitle != null) q.push(`SubtitleStreamIndex=${tracks.subtitle}`, `SubtitleMethod=${tracks.subtitleText ? 'Hls' : 'Encode'}`);
     else if (tracks.subtitle === null) q.push(`SubtitleStreamIndex=-1`);
     return `${this.base}/Videos/${id}/master.m3u8?${q.join('&')}`;
   }
@@ -393,7 +394,7 @@ export interface MediaClient {
   landscape(it: JfItem, width?: number): string | undefined;
   backdrop(it: JfItem, width?: number): string | undefined;
   directUrl(id: string): string;
-  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe?: boolean, tracks?: { audio?: number; subtitle?: number | null }): string;
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe?: boolean, tracks?: { audio?: number; subtitle?: number | null; subtitleText?: boolean }): string;
   reportStart(id: string, sessionId: string, posTicks: number): Promise<void>;
   reportProgress(id: string, sessionId: string, posTicks: number, paused: boolean): Promise<void>;
   reportStopped(id: string, sessionId: string, posTicks: number): Promise<void>;

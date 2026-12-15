@@ -223,7 +223,7 @@ export class PlexClient implements MediaClient {
     return part ? `${this.root}${part}?download=0&X-Plex-Token=${this.s.token}` : this.hlsUrl(id, id, 20000000);
   }
 
-  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null } = {}): string {
+  hlsUrl(id: string, playSessionId: string, maxBitrate: number, webSafe = false, tracks: { audio?: number; subtitle?: number | null; subtitleText?: boolean } = {}): string {
     const q = [
       `path=${encodeURIComponent(`/library/metadata/${id}`)}`,
       'mediaIndex=0', 'partIndex=0', 'protocol=hls', 'fastSeek=1', 'directPlay=0', 'directStream=1',

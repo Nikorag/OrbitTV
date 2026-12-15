@@ -1,4 +1,4 @@
-import { choiceFromPref, defaultAudio, defaultSubtitle, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, resolveChoice, streamLabel } from '../tracks';
+import { choiceFromPref, defaultAudio, defaultSubtitle, hasTrackChoices, isDefaultChoice, isTextSubtitle, JfStream, prefFromChoice, resolveChoice, streamLabel } from '../tracks';
 import { JellyfinClient } from '../jellyfin';
 
 const streams: JfStream[] = [
@@ -81,7 +81,22 @@ describe('stream URL', () => {
     expect(u).toContain('SubtitleStreamIndex=5');
     expect(u).toContain('SubtitleMethod=Encode');
   });
+  it('sends text subtitles beside the video instead of burning them in', () => {
+    const u = jf.hlsUrl('i', 's', 1000, false, { subtitle: 5, subtitleText: true });
+    expect(u).toContain('SubtitleStreamIndex=5');
+    expect(u).toContain('SubtitleMethod=Hls');
+    expect(u).not.toContain('Encode');
+  });
   it('turns subtitles off explicitly', () => {
     expect(jf.hlsUrl('i', 's', 1000, false, { subtitle: null })).toContain('SubtitleStreamIndex=-1');
+  });
+});
+
+describe('isTextSubtitle', () => {
+  const streams = [
+    { Index: 2, Type: 'Subtitle', Codec: 'subrip' }, { Index: 3, Type: 'Subtitle', Codec: 'PGSSUB' }, { Index: 4, Type: 'Subtitle', Codec: 'ass' }, { Index: 5, Type: 'Audio', Codec: 'aac' },
+  ];
+  it('is true for text formats only', () => {
+    expect([2, 3, 4, 5, 9, null, undefined].map((i) => isTextSubtitle(streams, i))).toEqual([true, false, true, false, false, false, false]);
   });
 });

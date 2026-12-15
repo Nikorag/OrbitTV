@@ -14,6 +14,16 @@ export type JfStream = {
   IsExternal?: boolean;
 };
 
+/** Subtitle formats the player can draw itself from a WebVTT track (the rest are pictures, which only the server can put on the video). */
+const TEXT_SUBTITLE = new Set(['subrip', 'srt', 'ass', 'ssa', 'webvtt', 'vtt', 'mov_text', 'text', 'subviewer', 'microdvd']);
+
+/** Is this subtitle stream text? Text can be sent beside the video; picture subtitles (PGS, DVD) have to be burned in, which re-encodes the whole video. */
+export function isTextSubtitle(streams: JfStream[], index: number | null | undefined): boolean {
+  if (index == null) return false;
+  const s = streams.find((x) => x.Type === 'Subtitle' && x.Index === index);
+  return !!s?.Codec && TEXT_SUBTITLE.has(s.Codec.toLowerCase());
+}
+
 /** What the viewer picked. `undefined` = leave it to the server's default; subtitle `null` = off. */
 export type TrackChoice = { audio?: number; subtitle?: number | null };
 
