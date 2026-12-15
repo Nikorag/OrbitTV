@@ -18,7 +18,7 @@ import { useApp } from '../state/AppState';
 import { useRecordingGuard } from '../hooks/useRecordingGuard';
 import { findFromStart, markOffered, OFFER_SECONDS, wasOffered, worthOffering } from '../lib/fromStart';
 import { TrackMenu } from '../components/molecules/TrackMenu/TrackMenu';
-import { choiceFromPref, hasTrackChoices, isDefaultChoice, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
+import { choiceFromPref, hasTrackChoices, isDefaultChoice, isTextSubtitle, JfStream, prefFromChoice, TrackChoice, TrackPref } from '../lib/tracks';
 import { loadTrackPrefs, saveTrackPref } from '../lib/storage';
 import { itemTitle, JfItem, TICKS } from '../lib/jellyfin';
 import { hasEnded, inNextWindow, nextEpisode, nextSecsLeft, playerNeedsClock } from '../lib/nextEpisode';
@@ -65,6 +65,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   const [streams, setStreams] = useState<JfStream[]>([]);
   const [choice, setChoice] = useState<TrackChoice>({});
   const choiceRef = useRef<TrackChoice>({});
+  const streamsRef = useRef<JfStream[]>([]);
+  /** true: the stream carries the chosen text subtitles as a separate track that the player has to switch on; false: none (hide any); undefined: a parked video, leave its track alone. */
+  const textSubs = useRef<boolean | undefined>(undefined);
   const [menu, setMenu] = useState(false);
   const pendingSeek = useRef<number | null>(null);
   const prefs = useRef<Record<string, TrackPref>>({});
@@ -93,7 +96,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       if (source.kind !== 'vod' || !jf) return;
       mode.current = m;
       const id = source.item.Id;
-      const uri = m === 'direct' ? jf.directUrl(id) : jf.hlsUrl(id, sessionId.current, BITRATE[settings.maxQuality], Platform.OS === 'web', choiceRef.current);
+      const subtitleText = isTextSubtitle(streamsRef.current, choiceRef.current.subtitle);
+      textSubs.current = m === 'hls' && subtitleText && Platform.OS !== 'web';
+      const uri = m === 'direct' ? jf.directUrl(id) : jf.hlsUrl(id, sessionId.current, BITRATE[settings.maxQuality], Platform.OS === 'web', { ...choiceRef.current, subtitleText: subtitleText && Platform.OS !== 'web' });
       if (Platform.OS === 'web') {
         setVodSrc({ url: uri, hls: m === 'hls' });
         return;
@@ -144,7 +149,18 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   }, [liveStatus, source.kind]);
 
   // ---- status, resume, fallback ------------------------------------------
+  /** Show the text subtitle track that came with the stream (or hide any), since the player does not pick one on its own. */
+  const syncSubtitleTrack = useCallback(() => {
+    try {
+      if (textSubs.current === undefined) return;
+      if (!textSubs.current) { if (player.subtitleTrack) player.subtitleTrack = null; return; }
+      const t = player.availableSubtitleTracks[0];
+      if (t && player.subtitleTrack?.id !== t.id) player.subtitleTrack = t;
+    } catch { /* the track list is not ready yet; the next event tries again */ }
+  }, [player]);
+
   const onVodReady = useCallback(() => {
+    syncSubtitleTrack();
     setBuffering(false);
     setError(null);
     if (source.kind === 'vod' && !resumed.current) {
@@ -153,7 +169,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       pendingSeek.current = null;
       if (t > 0) ctl.currentTime = t;
     }
-  }, [source, ctl]);
+  }, [source, ctl, syncSubtitleTrack]);
 
   const onMediaError = useCallback(
     (msg?: string) => {
@@ -174,8 +190,9 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       else if (status === 'loading') setBuffering(true);
       else if (status === 'error') onMediaError(err?.message);
     });
-    return () => sub.remove();
-  }, [player, source.kind, onVodReady, onMediaError]);
+    const tracks = player.addListener('availableSubtitleTracksChange', syncSubtitleTrack);
+    return () => { sub.remove(); tracks.remove(); };
+  }, [player, source.kind, onVodReady, onMediaError, syncSubtitleTrack]);
 
   // ---- audio / subtitle tracks ---------------------------------------------
   /** Restart the stream with these tracks, from the current position. */
@@ -200,6 +217,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     Promise.all([jf.mediaStreams(source.item.Id), loadTrackPrefs()]).then(([s, p]) => {
       if (!alive) return;
       prefs.current = p;
+      streamsRef.current = s;
       setStreams(s);
       // Carry the series' remembered languages over, unless we've resumed a parked video that already has its own.
       const fromPref = choiceFromPref(s, source.item.SeriesId ? p[source.item.SeriesId] : undefined);
