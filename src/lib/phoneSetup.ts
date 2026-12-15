@@ -1,13 +1,15 @@
 import type { Settings } from './storage';
 import { IptvSource, nameFromUrl } from './sources';
+import { SERVER_KINDS, SERVER_NAMES } from './mediaServer';
 
-/** The settings a phone can fill in. Passwords stay on the TV (signing in needs the server), so they are not offered. */
+/** The settings a phone can fill in. The media server password (or Plex token) is not a setting: it is sent separately and only used to sign in. */
 export type SetupField = { key: keyof Settings & string; label: string; placeholder?: string; secret?: boolean };
 
 /** The tabs of the phone form. IPTV is not here: playlists are sources, added as cards (see below), not settings. */
 export const SETUP_TABS: { id: string; label: string; fields: SetupField[] }[] = [
   {
     id: 'server', label: 'Media server', fields: [
+      { key: 'serverKind', label: 'Media server type' },
       { key: 'jfUrl', label: 'Media server address', placeholder: 'http://192.168.1.10:8096' },
       { key: 'jfUser', label: 'Media server username' },
     ],
@@ -38,6 +40,8 @@ const KIND_LABEL: Record<string, string> = { m3u: 'M3U playlist', xtream: 'Xtrea
 const field = (name: string, label: string, opts: { value?: string; placeholder?: string; secret?: boolean; note?: string; cls?: string } = {}) =>
   `<label${opts.cls ? ` class="${opts.cls}"` : ''}>${esc(label)}<input name="${esc(name)}" value="${esc(opts.value ?? '')}" placeholder="${esc(opts.placeholder ?? '')}" type="${opts.secret ? 'password' : 'text'}" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</label>`;
 
+const kindSelect = (value: string) => `<label>Media server type<select name="serverKind">${SERVER_KINDS.map((k) => `<option value="${k}"${k === value ? ' selected' : ''}>${SERVER_NAMES[k]}</option>`).join('')}</select></label>`;
+
 /** One blank "add a source" card. The page script clones this template; kind switches which fields show. */
 const SOURCE_CARD = `<div class="card src"><div class="row"><label>Type<select name="kind"><option value="m3u">M3U playlist</option><option value="xtream">Xtream provider</option></select></label><button type="button" class="x" aria-label="Remove this source">✕</button></div>
 ${field('name', 'Name (optional)', { placeholder: 'My playlist' })}
@@ -64,7 +68,7 @@ function kind(c){var k=$('[name=kind]',c).value;all('.m3u',c).forEach(function(e
 function card(){list.insertAdjacentHTML('beforeend',tpl.innerHTML);var c=list.lastElementChild;kind(c);$('[name=kind]',c).addEventListener('change',function(){kind(c)});$('.x',c).addEventListener('click',function(){c.remove()})}
 $('#more').addEventListener('click',card);card();
 function val(c,n){return $('[name='+n+']',c).value.trim()}
-$('#f').addEventListener('submit',function(e){e.preventDefault();var s={};all('[data-s] input').forEach(function(i){s[i.name]=i.value});
+$('#f').addEventListener('submit',function(e){e.preventDefault();var s={};all('[data-s] input,[data-s] select').forEach(function(i){s[i.name]=i.value});
 var srcs=all('.src',list).map(function(c){return{kind:val(c,'kind'),name:val(c,'name'),m3uUrl:val(c,'m3uUrl'),epgUrl:val(c,'epgUrl'),xtreamUrl:val(c,'xtreamUrl'),xtreamUser:val(c,'xtreamUser'),xtreamPass:$('[name=xtreamPass]',c).value.trim()}}).filter(function(x){return x.kind==='xtream'?x.xtreamUrl:x.m3uUrl});
 var m=$('#msg');m.textContent='Saving…';
 fetch('/save'+location.search,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:s,sources:srcs})}).then(function(r){if(!r.ok)throw 0;m.textContent='Saved. You can close this page.';
@@ -83,10 +87,10 @@ export function buildSetupPage(current: Partial<Settings>, sources: Pick<IptvSou
       const have = sources.map((s) => `<li>${esc(s.name)}<span>${esc(KIND_LABEL[s.kind] ?? s.kind)}</span></li>`).join('');
       return `<section role="tabpanel" id="p-iptv"><p>Each playlist becomes its own source on the TV. Add as many as you like.</p><ul class="have" id="have">${have}</ul><div id="cards"></div><button type="button" class="add" id="more">+ Add another source</button></section>`;
     }
-    const rows = t.fields.map((f) => field(f.key, f.label, {
+    const rows = t.fields.map((f) => f.key === 'serverKind' ? kindSelect(String(current.serverKind ?? 'jellyfin')) : field(f.key, f.label, {
       value: f.secret ? '' : String(current[f.key] ?? ''), placeholder: f.placeholder, secret: f.secret,
       note: f.secret ? (current[f.key] ? 'Set. Leave empty to keep it.' : 'Not set.') : '',
-    })).join('');
+    })).join('') + (t.id === 'server' ? field('password', 'Password (Plex: token)', { secret: true, note: 'Signs the TV in to the media server. Leave empty to stay as you are; only the access token is kept, never the password.' }) : '');
     return `<section role="tabpanel" id="p-${t.id}" data-s>${rows}</section>`;
   }).join('');
   const bar = SETUP_TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="false">${esc(t.label)}</button>`).join('');
@@ -98,7 +102,7 @@ export function buildSetupPage(current: Partial<Settings>, sources: Pick<IptvSou
 }
 
 export type SetupSource = { kind: 'm3u' | 'xtream'; name: string; m3uUrl: string; epgUrl: string; xtreamUrl?: string; xtreamUser?: string; xtreamPass?: string };
-export type SetupChanges = { settings: Partial<Settings>; sources: SetupSource[] };
+export type SetupChanges = { settings: Partial<Settings>; sources: SetupSource[]; password?: string };
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim().length <= MAX_VALUE ? v.trim() : '');
 const web = (v: string) => /^https?:\/\/\S+$/i.test(v);
@@ -116,9 +120,14 @@ export function parseSetupChanges(json: string): SetupChanges {
   const flat = (r.settings && typeof r.settings === 'object' ? r.settings : r) as Record<string, unknown>; // a bare object is the older, settings-only form
   const settings: Record<string, string> = {};
   for (const f of SETUP_FIELDS) {
+    if (f.key === 'serverKind') continue; // validated below
     const t = str(flat[f.key]);
     if (t) settings[f.key] = t;
   }
+  if (typeof flat.serverKind === 'string' && (SERVER_KINDS as string[]).includes(flat.serverKind)) settings.serverKind = flat.serverKind;
+  // Left exactly as typed (a password may start or end with a space); empty means "do not sign in".
+  const pw = flat.password;
+  const password = typeof pw === 'string' && pw.length > 0 && pw.length <= MAX_VALUE ? pw : undefined;
   const sources: SetupSource[] = [];
   for (const x of Array.isArray(r.sources) ? r.sources.slice(0, MAX_SOURCES) : []) {
     if (!x || typeof x !== 'object') continue;
@@ -132,7 +141,7 @@ export function parseSetupChanges(json: string): SetupChanges {
       if (web(url)) sources.push({ kind: 'm3u', name: name || nameFromUrl(url), m3uUrl: url, epgUrl: web(epg) ? epg : '' });
     }
   }
-  return { settings: settings as Partial<Settings>, sources };
+  return { settings: settings as Partial<Settings>, sources, ...(password ? { password } : {}) };
 }
 
 /** Just the settings part of what the phone posted. */

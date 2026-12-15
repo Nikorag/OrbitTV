@@ -39,4 +39,15 @@ describe('PhoneSetupModal', () => {
     render(<PhoneSetupModal settings={DEFAULT_SETTINGS} onChange={() => {}} onClose={() => {}} />);
     await waitFor(() => expect(screen.getByText('No network')).toBeTruthy());
   });
+  it('switches server type (dropping the old session) and signs in with the password', async () => {
+    let saved: (json: string) => void = () => {};
+    (native.startPhoneSetup as jest.Mock).mockImplementation(async (_p: string, cb: (j: string) => void) => { saved = cb; return { url: 'http://192.168.1.20:4000/?t=abc', stop: jest.fn() }; });
+    const onChange = jest.fn(), onSignIn = jest.fn(), onDisconnect = jest.fn();
+    render(<PhoneSetupModal settings={DEFAULT_SETTINGS} onChange={onChange} onSignIn={onSignIn} onDisconnect={onDisconnect} onClose={() => {}} />);
+    await waitFor(() => expect(screen.getByText('http://192.168.1.20:4000/')).toBeTruthy());
+    act(() => saved(JSON.stringify({ settings: { serverKind: 'plex', password: 'tok' } })));
+    expect(onDisconnect).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ serverKind: 'plex' });
+    expect(onSignIn).toHaveBeenCalledWith('tok');
+  });
 });

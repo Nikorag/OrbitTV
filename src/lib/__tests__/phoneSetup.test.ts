@@ -65,4 +65,13 @@ describe('buildSetupPage', () => {
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&quot;&gt;&lt;script&gt;');
   });
+  it('takes a valid server type and a password, and ignores an unknown server type', () => {
+    expect(parseSetupChanges(JSON.stringify({ settings: { serverKind: 'plex', jfUrl: 'http://tv:32400', password: ' tok en ' } }))).toEqual({ settings: { serverKind: 'plex', jfUrl: 'http://tv:32400' }, sources: [], password: ' tok en ' });
+    expect(parseSetupChanges(JSON.stringify({ settings: { serverKind: 'kodi', password: '' } }))).toEqual({ settings: {}, sources: [] });
+  });
+  it('offers a server type picker and a password box on the Media server tab', () => {
+    const page = buildSetupPage({ serverKind: 'emby' });
+    expect(page).toContain('<option value="emby" selected>Emby</option>');
+    expect(page).toContain('name="password"');
+  });
 });
