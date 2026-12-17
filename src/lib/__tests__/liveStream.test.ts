@@ -1,11 +1,11 @@
 /** The native live player: retries a dropped stream before reporting an error. expo-video is replaced by a mockPlayer player. */
 type Listener = (e: { status: string; error?: { message: string } }) => void;
-const mockPlayer = { replace: jest.fn(), play: jest.fn(), pause: jest.fn(), listener: undefined as Listener | undefined, loop: true, muted: true };
+const mockPlayer = { replace: jest.fn(), play: jest.fn(), pause: jest.fn(), release: jest.fn(), listener: undefined as Listener | undefined, loop: true, muted: true };
 jest.mock('expo-video', () => ({
   createVideoPlayer: () => ({
     get loop() { return mockPlayer.loop; }, set loop(v: boolean) { mockPlayer.loop = v; },
     get muted() { return mockPlayer.muted; }, set muted(v: boolean) { mockPlayer.muted = v; },
-    replace: (...a: unknown[]) => mockPlayer.replace(...a), play: () => mockPlayer.play(), pause: () => mockPlayer.pause(),
+    replace: (...a: unknown[]) => mockPlayer.replace(...a), play: () => mockPlayer.play(), pause: () => mockPlayer.pause(), release: () => mockPlayer.release(),
     addListener: (_: string, l: Listener) => { mockPlayer.listener = l; return { remove() {} }; },
   }),
 }));
@@ -19,7 +19,7 @@ const state = () => useLiveStatus().state;
 const URL_A = 'http://tv.invalid/a.m3u8';
 const URL_B = 'http://tv.invalid/b.ts';
 
-beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); streamHealth.reset(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); mockPlayer.pause.mockClear(); });
+beforeEach(() => { jest.useFakeTimers(); liveStream.stop(); liveStream.resume(); /* back in front */ streamHealth.reset(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); mockPlayer.pause.mockClear(); });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('liveStream', () => {
@@ -48,8 +48,6 @@ describe('liveStream', () => {
   });
 
   it('pause() silences the player and drops the stream, and resume() rejoins the same channel', () => {
-    liveStream.pause(); // idle: nothing happens
-    expect(mockPlayer.pause).not.toHaveBeenCalled();
     liveStream.play(URL_A);
     emit('readyToPlay');
     mockPlayer.pause.mockClear(); mockPlayer.replace.mockClear();
@@ -60,6 +58,73 @@ describe('liveStream', () => {
     expect(state()).toBe('idle');
     mockPlayer.replace.mockClear();
     liveStream.resume();
+    expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_A, contentType: 'hls' });
+  });
+
+  describe('while the app is in the background', () => {
+    const background = () => { liveStream.pause(); mockPlayer.replace.mockClear(); mockPlayer.play.mockClear(); };
+    const started = () => mockPlayer.replace.mock.calls.filter(([src]) => src !== null).length + mockPlayer.play.mock.calls.length;
+
+    it('a late error from the emptied player does not schedule a retry that would start it again', () => {
+      liveStream.play(URL_A);
+      emit('readyToPlay');
+      background();
+      emit('error', 'connection closed'); // the socket being torn down
+      jest.advanceTimersByTime(60_000);
+      expect(started()).toBe(0);
+      expect(state()).toBe('idle');
+    });
+
+    it('a retry that was already waiting is cancelled', () => {
+      liveStream.play(URL_A);
+      emit('error', 'dropped'); // retry scheduled
+      background();
+      jest.advanceTimersByTime(60_000);
+      expect(started()).toBe(0);
+    });
+
+    it('tuning a channel only records it: nothing loads until the app is back, then that channel plays', () => {
+      liveStream.play(URL_A);
+      emit('readyToPlay');
+      background();
+      liveStream.play(URL_B); // e.g. a recording notice or a restore finishing after Home was pressed
+      expect(started()).toBe(0);
+      expect(liveStream.url).toBe(URL_B);
+      liveStream.resume();
+      expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_B, contentType: 'auto' });
+      expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('going to the background twice, or with nothing tuned, is harmless, and so is coming back twice', () => {
+      liveStream.pause();
+      liveStream.pause();
+      liveStream.resume();
+      liveStream.resume();
+      expect(mockPlayer.replace.mock.calls.every(([src]) => src === null)).toBe(true);
+      expect(state()).toBe('idle');
+    });
+
+    it('stop while away means nothing plays on return', () => {
+      liveStream.play(URL_A);
+      background();
+      liveStream.stop();
+      liveStream.resume();
+      expect(started()).toBe(0);
+    });
+  });
+
+  it('shutdown() stops the stream and releases the player, and a later play() gets a new one', () => {
+    liveStream.play(URL_A);
+    emit('readyToPlay');
+    mockPlayer.release.mockClear();
+    liveStream.shutdown();
+    liveStream.shutdown(); // safe to repeat
+    expect(liveStream.url).toBeNull();
+    expect(state()).toBe('idle');
+    jest.runOnlyPendingTimers();
+    expect(mockPlayer.release).toHaveBeenCalledTimes(1);
+    mockPlayer.replace.mockClear();
+    liveStream.play(URL_A);
     expect(mockPlayer.replace).toHaveBeenCalledWith({ uri: URL_A, contentType: 'hls' });
   });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
 import { T } from '../../atoms/T/T';
 import { Button } from '../../atoms/Button/Button';
 import { DialogPanel } from '../../molecules/DialogPanel/DialogPanel';
@@ -9,10 +9,7 @@ import { colors } from '../../../theme';
 export function ConfirmDialog({ eyebrow, title, lines, confirmLabel, keepLabel = 'Keep it', onConfirm, onKeep }: { eyebrow: string; title: string; lines: string[]; confirmLabel: string; keepLabel?: string; onConfirm: () => Promise<void>; onKeep: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onKeep(); return true; });
-    return () => sub.remove();
-  }, [onKeep, busy]);
+  useBack(BACK.overlay, () => { if (!busy) onKeep(); });
   const go = async () => {
     setBusy(true);
     setError(null);

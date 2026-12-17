@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { createVideoPlayer, VideoPlayer } from 'expo-video';
 import { streamHealth } from './streamHealth';
+import { playbackLifecycle } from './playbackLifecycle';
 
 /**
  * One shared live-TV player for the whole app. The full-screen player and the sidebar preview
@@ -37,7 +38,14 @@ let attempts = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 const cancelRetry = () => { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } };
 
+/**
+ * The app is not in front (see playbackLifecycle). While this is set nothing is loaded or played: what the viewer (or a
+ * retry, or a fallback) asks for is still recorded in `current`, and resume() plays it when the app comes back.
+ */
+let suspended = false;
+
 function load(url: string) {
+  if (suspended) return;
   const p = getPlayer();
   p.replace({ uri: url, contentType: /\.m3u8(\?|$)/i.test(url) ? 'hls' : 'auto' });
   p.play();
@@ -49,7 +57,7 @@ function getPlayer(): VideoPlayer {
     player.loop = false;
     player.muted = false;
     player.addListener('statusChange', ({ status: st, error }) => {
-      if (!current) return;
+      if (!current || suspended) return; // a player we emptied on purpose still reports; that must not start a retry
       if (st === 'readyToPlay') { attempts = 0; streamHealth.ok(current); set({ state: 'ready', ...info() }); }
       else if (st === 'loading') set({ state: 'loading', ...info() });
       else if (st === 'error') {
@@ -122,6 +130,7 @@ export const liveStream = {
    * frozen on the last frame; loading the stream again joins it at the live edge.
    */
   resume() {
+    suspended = false;
     const url = current;
     if (!url) return;
     cancelRetry();
@@ -131,13 +140,15 @@ export const liveStream = {
   },
   /**
    * The app went to the background (or was closed): stop the picture and the sound and let go of the stream, but keep
-   * the channel so resume() can rejoin it. Without this the audio carried on after leaving the app.
+   * the channel so resume() can rejoin it. Until resume(), nothing can start the player again: not a retry, not a
+   * fallback, not play() for another channel (those only change what resume() will tune).
    */
   pause() {
+    suspended = true;
     cancelRetry();
-    if (!current) return;
+    // Emptied even when nothing is tuned: an idle player must not be left holding a stream either.
     try { player?.pause(); player?.replace(null); } catch {}
-    set({ state: 'idle' });
+    if (current) set({ state: 'idle' });
   },
   stop() {
     cancelRetry();
@@ -149,7 +160,18 @@ export const liveStream = {
     try { player?.pause(); player?.replace(null); } catch {}
     set({ state: 'idle' });
   },
+  /** The screens are gone for good: stop, and release the player so it holds no decoder, connection or audio focus. A later play() makes a new one. */
+  shutdown() {
+    this.stop();
+    const p = player;
+    player = null;
+    try { p?.pause(); p?.replace(null); } catch {}
+    // Released a moment later: a video view that is still unmounting must not find its player gone underneath it.
+    if (p) setTimeout(() => { try { p.release(); } catch {} }, 0);
+  },
 };
+
+playbackLifecycle.register({ suspend: () => liveStream.pause(), resume: () => liveStream.resume(), shutdown: () => liveStream.shutdown() });
 
 export function useLiveStatus(): LiveStatus {
   return useSyncExternalStore(

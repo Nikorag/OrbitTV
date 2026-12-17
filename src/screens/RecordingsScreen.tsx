@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList } from 'react-native';
+import { BACK, useBack } from '../lib/back';
+import { FlatList } from 'react-native';
 import { Tile } from '../components/molecules/Tile/Tile';
 import { GRID_H, GRID_W, HeroGridLayout } from '../components/templates/HeroGridLayout/HeroGridLayout';
 import { HeroBanner as RecHero, HeroInfo, RED } from '../components/organisms/HeroBanner/HeroBanner';
@@ -104,14 +105,13 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
   const recGroup = view?.kind === 'rec' ? groups.find((g) => g.items.some((i) => i.Id === view.id)) : undefined;
 
   // Back steps out one level: recording -> its show -> the list.
-  useEffect(() => {
-    if (!view) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setView(view.kind === 'rec' && recGroup?.series ? { kind: 'show', key: recGroup.key } : null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [view, recGroup]);
+  // What to put focus on when stepping back out of a sub-page: the tile it was opened from (a recording's id on its
+  // show page; a group's key, or 'scheduled', on the list). Without it the page came back with nothing focused.
+  const [returned, setReturned] = useState<string | null>(null);
+  useBack(BACK.screen, () => {
+    if (view?.kind === 'rec' && recGroup?.series) { setReturned(view.id); setView({ kind: 'show', key: recGroup.key }); }
+    else { setReturned(view?.kind === 'show' ? view.key : view?.kind === 'scheduled' ? 'scheduled' : recGroup?.key ?? null); setView(null); }
+  }, !!view);
 
   // After a delete: drop it locally straight away, refresh in the background, and step back.
   const removed = useCallback((gone: JfItem[], from: Group | undefined) => {
@@ -143,7 +143,7 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
   if (view?.kind === 'show') {
     const g = groups.find((x) => x.key === view.key);
     if (g) {
-      return <ShowPage key={g.key} jf={jf} group={g} onPlay={onPlay} onOpen={(it) => setView({ kind: 'rec', id: it.Id })} onDeletedAll={(x) => removed(x.items, x)} />;
+      return <ShowPage key={g.key} jf={jf} group={g} focusId={returned ?? undefined} onPlay={onPlay} onOpen={(it) => setView({ kind: 'rec', id: it.Id })} onDeletedAll={(x) => removed(x.items, x)} />;
     }
   }
 
@@ -169,7 +169,7 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
       hero={(c) => (c.kind === 'scheduled' ? scheduledHero() : heroForGroup(c.g, jf))}
       renderTile={(c, onFocus) => {
         if (c.kind === 'scheduled') {
-          return <Tile width={TILE_W} height={TILE_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} placeholder={SCHEDULED_ART} badge={{ label: 'timers', color: RED }} onFocusChange={(f) => f && onFocus()} onPress={() => setView({ kind: 'scheduled' })} />;
+          return <Tile width={TILE_W} height={TILE_H} title="Scheduled" subtitle={`${scheduledCount} upcoming`} colors={['#8a1f2b', '#2a0a10']} placeholder={SCHEDULED_ART} badge={{ label: 'timers', color: RED }} preferred={returned === 'scheduled'} onFocusChange={(f) => f && onFocus()} onPress={() => setView({ kind: 'scheduled' })} />;
         }
         const g = c.g;
         const first = [...g.items].sort(latestFirst)[0];
@@ -183,6 +183,7 @@ export function RecordingsScreen({ onPlay, onGoSources }: { onOpen?: (id: string
             subtitle={g.series ? `${g.items.length} recording${g.items.length === 1 ? '' : 's'}` : first.ProductionYear ? String(first.ProductionYear) : 'Film'}
             jfUri={jf.landscape(first)}
             badge={g.items.some((i) => i.Status === 'InProgress') ? { label: 'recording', color: RED } : undefined}
+            preferred={returned === g.key}
             onFocusChange={(f) => f && onFocus()}
             onPress={() => setView(g.series ? { kind: 'show', key: g.key } : { kind: 'rec', id: first.Id })}
           />

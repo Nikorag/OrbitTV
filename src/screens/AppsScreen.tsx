@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, ScrollView, View } from 'react-native';
+import { BACK, useBack } from '../lib/back';
+import { ScrollView, View } from 'react-native';
 import { AppTile } from '../components/molecules/AppTile/AppTile';
 import { FocusStrip } from '../components/molecules/FocusStrip/FocusStrip';
 import { SectionTitle } from '../components/molecules/SectionTitle/SectionTitle';
@@ -18,11 +19,7 @@ export function AppsScreen() {
   const [note, setNote] = useState('');
 
   // Back from All Apps returns to the carousel rather than leaving the Apps screen.
-  useEffect(() => {
-    if (!all) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setAll(false); setCameBack(true); return true; });
-    return () => sub.remove();
-  }, [all]);
+  useBack(BACK.screen, () => { setAll(false); setCameBack(true); }, all);
 
   const open = async (id: string, label: string) => {
     setNote('');

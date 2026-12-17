@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState, BackHandler, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
+import { BACK, useBack } from './lib/back';
+import { FocusLayer } from './lib/focusLayer';
+import { playbackLifecycle } from './lib/playbackLifecycle';
 import { useAppFonts } from './lib/useAppFonts';
 import { useAppStartup } from './lib/useAppStartup';
 import { Backdrop } from './components/atoms/Backdrop/Backdrop';
@@ -17,7 +20,7 @@ import { SearchScreen } from './screens/SearchScreen';
 import { AppsScreen } from './screens/AppsScreen';
 import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import type { ComingItem } from './lib/arr';
-import { GuideNav } from './components/molecules/GuideNav/GuideNav';
+import { FAVOURITES_FILTER, GuideNav, guideFilters } from './components/molecules/GuideNav/GuideNav';
 import { RecordingsScreen } from './screens/RecordingsScreen';
 import { loadLastChannel, saveLastChannel } from './lib/storage';
 import { warmLibraries } from './lib/library';
@@ -85,50 +88,59 @@ function Shell({ onReady }: { onReady: () => void }) {
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
 
-  // Back: pop detail/player; from a menu screen go Home; on Home exit the app.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length) {
-        pop();
+  // What the guide can be narrowed to. With only "All channels" there is no filter menu to show: the guide opens on the grid.
+  const filters = guideFilters(app.store.groups(), app.settings.groupBy === 'Playlist group', app.favourites.length > 0);
+  const hasFilters = filters.length > 1;
+  const activeFilter = filters.includes(guideGroup) ? guideGroup : 'All';
+
+  // Back, once nothing inside the current screen wants it (dialogs, the player and a screen's own sub-pages are asked
+  // first: see lib/back). One step at a time: close the page on top; leave a submenu; then return to what is playing;
+  // then Home; and on Home, leave the app.
+  useBack(BACK.app, () => {
+    if (stack.length) {
+      pop();
+      return true;
+    }
+    if (menu === 'guide' && guideNav) {
+      if (navFocus.current > 0) { setGuideNav(false); setZone('menu'); } // filter menu -> main menu
+      else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
+      return true;
+    }
+    // Settings is where you set things up, so Back always leaves it for Home, even with something playing
+    // (otherwise Back reopened the player, whose Back returned here: a loop).
+    if (menu === 'sources') {
+      if (settingsNav.back()) return true; // out of a source's own page first
+      if (zone === 'content') { // from a page's rows back to the menu beside them
+        setZone('menu');
+        setNavTick((t) => t + 1);
         return true;
       }
-      if (menu === 'guide' && guideNav) {
-        if (navFocus.current > 0) { setGuideNav(false); setZone('menu'); } // filter menu -> main menu
-        else { setZone('menu'); setNavTick((t) => t + 1); setGridTick((t) => t + 1); } // guide -> filter menu (remounting the grid releases its focus)
+      if (trail.length) { // then up one menu level, highlighting the branch we came out of
+        setCur(trail[trail.length - 1]);
+        setTrail(trail.slice(0, -1));
+        setZone('menu');
+        setNavTick((t) => t + 1);
         return true;
       }
-      // Settings is where you set things up, so Back always leaves it for Home, even with something playing
-      // (otherwise Back reopened the player, whose Back returned here: a loop).
-      if (menu === 'sources') {
-        if (settingsNav.back()) return true; // out of a source's own page first
-        if (trail.length) { // then up one menu level, highlighting the branch we came out of
-          setCur(trail[trail.length - 1]);
-          setTrail(trail.slice(0, -1));
-          setZone('menu');
-          setNavTick((t) => t + 1);
-          return true;
-        }
-        setMenu('home');
-        return true;
-      }
-      // A Jellyfin video is parked (paused, still shown in the preview): Back brings it back full screen.
-      if (lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id) {
-        push({ name: 'player', source: { kind: 'vod', item: lastPlayed.vodItem, resumeTicks: 0 } });
-        return true;
-      }
-      // Something is playing in the preview window: Back from the menu returns to it full screen.
-      if (lastPlayed?.channel && liveStream.url) {
-        push({ name: 'player', source: { kind: 'live', channel: lastPlayed.channel } });
-        return true;
-      }
-      if (menu !== 'home') {
-        setMenu('home');
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [stack.length, menu, guideNav, pop, push, lastPlayed, trail]);
+      setMenu('home');
+      return true;
+    }
+    // A Jellyfin video is parked (paused, still shown in the preview): Back brings it back full screen.
+    if (lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id) {
+      push({ name: 'player', source: { kind: 'vod', item: lastPlayed.vodItem, resumeTicks: 0 } });
+      return true;
+    }
+    // Something is playing in the preview window: Back from the menu returns to it full screen.
+    if (lastPlayed?.channel && liveStream.url) {
+      push({ name: 'player', source: { kind: 'live', channel: lastPlayed.channel } });
+      return true;
+    }
+    if (menu !== 'home') {
+      setMenu('home');
+      return true;
+    }
+    return false;
+  });
 
   const playChannel = useCallback((c: LiveChannel) => {
     // Tuning a channel can take a stream from a recording that is running: ask first.
@@ -148,18 +160,14 @@ function Shell({ onReady }: { onReady: () => void }) {
   const reloadHomeRef = useRef(app.reloadHome);
   reloadHomeRef.current = app.reloadHome;
 
-  // Leaving a Jellyfin video always lands on Home with the main menu focused on Home (the video stays
-  // parked, paused, in the preview), not back through the detail page and list it was started from.
+  // Leaving a video returns to wherever it was started from (the film's page, the recording, the search results),
+  // exactly as it was left; the video stays parked, paused, in the preview. Home is refreshed underneath, since
+  // playback has moved Continue watching and Next up.
+  const leavePlayer = useCallback(() => setStack((s) => s.filter((r) => r.name !== 'player')), []);
   const exitVod = useCallback(() => {
     reloadHomeRef.current();
-    contentFocus.current = { active: false, taken: false };
-    setStack([]);
-    setMenu('home');
-    setZone('menu');
-    setGuideNav(false);
-    navFocus.current = 0;
-    setGridTick((t) => t + 1);
-  }, []);
+    leavePlayer();
+  }, [leavePlayer]);
 
   // A recording is about to start and needs the stream we are watching: switch to it, or stop watching.
   const notice = useRecordingNotice({
@@ -172,7 +180,7 @@ function Shell({ onReady }: { onReady: () => void }) {
     onStop: () => {
       liveStream.stop();
       setLastPlayed(null);
-      exitVod();
+      leavePlayer();
     },
   });
 
@@ -203,31 +211,47 @@ function Shell({ onReady }: { onReady: () => void }) {
   const goSources = useCallback(() => { setStack([]); setMenu('sources'); }, []);
   const select = useCallback((k: MenuKey) => {
     if (k === 'quit') { BackHandler.exitApp(); return; }
-    // The guide opens its filter menu first; every other screen hands focus straight to its content.
-    contentFocus.current = { active: k !== 'guide', taken: false };
-    setZone(k === 'guide' ? 'menu' : 'content');
-    if (k === 'guide') { navFocus.current = 0; setNavTick((t) => t + 1); }
+    // Two screens have a menu of their own beside them, and open on it: the guide's channel filters (when there is more
+    // than one to choose from) and Settings' sections. Every other screen hands focus straight to its content.
+    const submenu = (k === 'guide' && hasFilters) || k === 'sources';
+    contentFocus.current = { active: !submenu && k !== 'guide', taken: false };
+    setZone(submenu ? 'menu' : 'content');
+    if (submenu) { navFocus.current = 0; setNavTick((t) => t + 1); }
     setStack([]);
     setMenu(k);
     setGridTick((t) => t + 1); // remount so the screen's first focusable takes focus, even when re-selecting the current page
-    setGuideNav(k === 'guide');
+    setGuideNav(k === 'guide' && hasFilters);
+  }, [hasFilters]);
+  /** OK on a Settings section or page in the left-hand menu: move into its rows. */
+  const enterPage = useCallback(() => {
+    contentFocus.current = { active: true, taken: false };
+    setZone('content');
+    setGridTick((t) => t + 1);
   }, []);
 
   // Remember the last live channel; optionally restore it (in the preview) on startup.
   const lastId = lastPlayed?.channel?.id;
   useEffect(() => { if (lastId) saveLastChannel(lastId); }, [lastId]);
 
-  // Coming back after the app was in the background (Home pressed, another input selected): the live picture is
-  // frozen on an old buffer, so rejoin the channel at the live edge, and redraw a parked film's frame. 'inactive' alone (a system overlay) is ignored.
+  // Nothing plays while the app is not in front, and nothing is left loaded once its screens are gone. Both players
+  // are driven from here through playbackLifecycle, so it holds whichever screen is showing (or none): going to the
+  // background silences them and keeps them silent; coming back rejoins the channel at the live edge and redraws a
+  // film's frame. 'inactive' alone (a system overlay) is ignored.
+  const jfRef = useRef(app.jf);
+  jfRef.current = app.jf;
   useEffect(() => {
-    let was = RNAppState.currentState;
+    playbackLifecycle.sync(RNAppState.currentState !== 'background');
     const sub = RNAppState.addEventListener('change', (next) => {
-      if (next === 'background') liveStream.pause(); // otherwise the audio keeps playing after the app is closed
-      if (next === 'active' && was === 'background') liveStream.resume();
-      if (next === 'active' && was === 'background') vodSession.refresh();
-      was = next;
+      if (next === 'background') playbackLifecycle.background();
+      else if (next === 'active') playbackLifecycle.foregrounded();
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      // The screen tree is being torn down (Android destroyed the activity: held Back, swiped away, or reclaimed).
+      // The JavaScript runtime can outlive it, and with it the players, so they are emptied and released here.
+      vodSession.release(jfRef.current);
+      playbackLifecycle.shutdown();
+    };
   }, []);
   const restored = useRef(false);
   useEffect(() => {
@@ -256,7 +280,9 @@ function Shell({ onReady }: { onReady: () => void }) {
   if (phone) return <PhoneApp />;
 
   const first = app.channels[0];
-  const vodParked = !route && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
+  // The parked film shows in the preview on every page beside the menu (leaving the player returns to the page it was
+  // started from, not always Home); the player itself has no menu.
+  const vodParked = route?.name !== 'player' && !!lastPlayed?.vodItem && vodSession.parked?.id === lastPlayed.vodItem.Id;
   const preview: Preview = lastPlayed ? { ...lastPlayed, vodParked } : (first ? { label: `${first.num} ${first.name}`, colors: gradFor(first.name), image: first.logo, channel: first } : { label: 'orbit', colors: [colors.focusBg, '#061a6e'] });
 
   // Layout is authored at 1280x720; scale it to the actual screen.
@@ -280,18 +306,18 @@ function Shell({ onReady }: { onReady: () => void }) {
   };
 
   let content: React.ReactNode;
-  if (menu === 'guide') content = <GuideScreen group={guideGroup} focusGrid={zone === 'content'} onPlay={playChannel} onGoSources={goSources} />;
-  else if (menu === 'favourites') content = <GuideScreen favouritesOnly onPlay={playChannel} onGoSources={goSources} />;
+  if (menu === 'guide') content = <GuideScreen group={activeFilter === FAVOURITES_FILTER ? 'All' : activeFilter} favouritesOnly={activeFilter === FAVOURITES_FILTER} focusGrid={zone === 'content'} onPlay={playChannel} onGoSources={goSources} />;
   else if (menu === 'recordings') content = <RecordingsScreen onOpen={open} onPlay={playItem} onGoSources={goSources} />;
   else if (menu === 'search') content = <SearchScreen onOpen={open} onPlay={playChannel} />;
   else if (menu === 'apps') content = <AppsScreen />;
-  else if (menu === 'sources') content = <SourcesScreen section={section} page={section === 'iptv' ? pageFor(trail.slice(1), trail.length ? cur : 'status') : undefined} navigate={goIptv} />;
+  else if (menu === 'sources') content = <SourcesScreen section={section} page={section === 'iptv' ? pageFor(trail.slice(1), trail.length ? cur : 'status') : undefined} navigate={goIptv} onRowFocus={() => setZone('content')} />;
   else if (menu === 'movies' || menu === 'shows') content = <LibraryScreen kind={menu} onOpen={open} onGoSources={goSources} />;
   else content = <HomeScreen onOpen={open} onOpenSoon={openSoon} onPlayChannel={playChannel} onGoSources={goSources} />;
 
   // The 16:9 stage is letterboxed in other window shapes: paint the gutters to continue the page
   // (gradient + sidebar column) instead of leaving flat bars. The player's gutters are plain black.
   const inPlayer = route?.name === 'player';
+  const pages = stack.filter((r): r is Exclude<Route, { name: 'player' }> => r.name !== 'player');
   const offX = (width - W * scaleX) / 2;
   const offY = (height - H * scaleY) / 2;
   return (
@@ -309,25 +335,30 @@ function Shell({ onReady }: { onReady: () => void }) {
         </>
       )}
       <View style={stage}>
+        {/* The browsing stack: the menu screen, then any pages opened on top of it. Only the top one shows; the ones
+            beneath stay mounted but hidden, so Back finds them as they were (see FocusLayer). The player covers them all. */}
+        {!inPlayer && <Backdrop disc2Top={menu === 'home' ? 150 : 120} />}
+        <ContentFocusContext.Provider value={contentFocus}>
+          <FocusLayer key={`${menu}:${gridTick}`} visible={!inPlayer && pages.length === 0}>{content}</FocusLayer>
+          {pages.map((r, i) => (
+            <FocusLayer key={`${menu}:${gridTick}:${i}:${r.name === 'detail' ? r.id : r.item.id}`} visible={!inPlayer && i === pages.length - 1}>
+              {r.name === 'detail' ? <DetailScreen id={r.id} onPlay={playItem} onSoon={openSoon} /> : <ComingSoonScreen item={r.item} />}
+            </FocusLayer>
+          ))}
+        </ContentFocusContext.Provider>
         {route?.name === 'player' ? (
           <PlayerScreen
             key={route.source.kind === 'vod' ? route.source.item.Id : `live:${route.source.channel.id}`}
             source={route.source}
-            onExit={route.source.kind === 'vod' ? exitVod : pop}
+            onExit={route.source.kind === 'vod' ? exitVod : leavePlayer}
             onPlayNext={playNext}
             onWatchFromStart={playFromStart}
             onChannelChange={(c) => setLastPlayed({ label: `${c.num} ${c.name}`, colors: gradFor(c.name), image: c.logo, ...liveTarget(c), channel: c })}
           />
         ) : (
-          <>
-            <Backdrop disc2Top={menu === 'home' ? 150 : 120} />
-            <ContentFocusContext.Provider value={contentFocus}>
-              <React.Fragment key={`${menu}:${gridTick}`}>{route?.name === 'detail' ? <DetailScreen id={route.id} onPlay={playItem} onSoon={openSoon} /> : route?.name === 'soon' ? <ComingSoonScreen item={route.item} /> : content}</React.Fragment>
-            </ContentFocusContext.Provider>
-            <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
-              {menu === 'sources' && !route ? <SourcesNav key={`${navTick}:${trail.join('/')}`} section={section} onSection={setSection} trail={trail} cur={cur} onCur={setCur} onEnter={enterBranch} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={guideGroup} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
-            </Sidebar>
-          </>
+          <Sidebar active={menu} onSelect={select} preview={preview} preferMenu={zone === 'menu'} showClock={app.settings.showClock === 'On'}>
+            {menu === 'sources' && !route ? <SourcesNav key={`${navTick}:${trail.join('/')}`} section={section} onSection={(k) => { setSection(k); setZone('menu'); }} trail={trail} cur={cur} onCur={(k) => { setCur(k); setZone('menu'); }} onEnter={enterBranch} onOpenPage={enterPage} preferNav={zone === 'menu'} /> : menu === 'guide' && guideNav && !route ? <GuideNav key={navTick} hidden={navHidden} preferNav={zone === 'menu'} group={activeFilter} onGroup={(g) => { setGuideGroup(g); setZone('content'); setGridTick((t) => t + 1); navFocus.current = 0; setNavHidden(true); setTimeout(() => setNavHidden(false), 250); }} onFocusIn={(f) => { navFocus.current = Math.max(0, navFocus.current + (f ? 1 : -1)); }} /> : undefined}
+          </Sidebar>
         )}
         {guard.dialog}
         {notice.dialog}

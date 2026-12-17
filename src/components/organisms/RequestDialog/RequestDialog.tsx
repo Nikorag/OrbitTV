@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Image, ScrollView, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { Image, ScrollView, View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { canRequest, requestMedia, SeerrConfig, SeerrResult, SeerrSeason, seerrSeasons, statusLabel } from '../../../lib/seerr';
@@ -16,10 +17,7 @@ export function RequestDialog({ item, cfg, onClose, onRequested }: { item: Seerr
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
-    return () => sub.remove();
-  }, [onClose]);
+  useBack(BACK.overlay, () => { onClose(); });
 
   useEffect(() => {
     if (item.kind !== 'tv') return;

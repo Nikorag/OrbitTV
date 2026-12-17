@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, View } from 'react-native';
+import { BACK, useBack } from '../lib/back';
+import { Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { OrbitMark } from '../components/atoms/OrbitMark/OrbitMark';
 import { colors } from '../theme';
@@ -63,16 +64,13 @@ export function PhoneApp({ initialTab = 'watch' }: { initialTab?: PhoneTab }) {
   const go = (t: PhoneTab) => { setTab(t); setStack([]); setDrawer(false); setAiring(null); };
 
   // Back (Android browsers, installed apps): close what is on top, then go to Watch Now.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (airing) { setAiring(null); return true; }
-      if (drawer) { setDrawer(false); return true; }
-      if (stack.length) { pop(); return true; }
-      if (tab !== 'watch') { setTab('watch'); return true; }
-      return false;
-    });
-    return () => sub.remove();
-  }, [airing, drawer, stack.length, tab, pop]);
+  useBack(BACK.app, () => {
+    if (airing) { setAiring(null); return true; }
+    if (drawer) { setDrawer(false); return true; }
+    if (stack.length) { pop(); return true; }
+    if (tab !== 'watch') { setTab('watch'); return true; }
+    return false;
+  });
 
   let body: React.ReactNode;
   if (route?.name === 'detail') body = <PhoneDetail id={route.id} onBack={pop} onPlay={playItem} />;

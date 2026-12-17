@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
 import { T } from '../../atoms/T/T';
@@ -42,10 +43,7 @@ export function PhoneSetupModal({ settings, sources = [], onChange, onAddSource,
   const [saves, setSaves] = useState(0);
   const kindRef = useRef(settings.serverKind);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
-    return () => sub.remove();
-  }, [onClose]);
+  useBack(BACK.overlay, () => { onClose(); });
 
   useEffect(() => {
     let stop: (() => void) | undefined;

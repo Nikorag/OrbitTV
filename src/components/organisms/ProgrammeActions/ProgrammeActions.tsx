@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { useApp } from '../../../state/AppState';
 import { fmtTime } from '../../../data';
@@ -33,13 +34,7 @@ export function ProgrammeActions({ channel, prog, isFavourite, onToggleFavourite
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const [checked, setChecked] = useState(false);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onClose]);
+  useBack(BACK.overlay, () => { onClose(); });
 
   const refresh = useCallback(async () => {
     if (!jf || !prog) { setChecked(true); return; }

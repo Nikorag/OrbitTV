@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Button } from '../../atoms/Button/Button';
 import { colors } from '../../../theme';
@@ -10,10 +11,7 @@ export type WatchAction = { label: string; onPress: () => void };
 
 /** Small modal list of actions for one item (mark watched, clear resume point, ...). Back or Cancel closes it. */
 export function WatchMenu({ eyebrow = 'WATCHED', title, subtitle, actions, onClose }: { eyebrow?: string; title: string; subtitle?: string; actions: WatchAction[]; onClose: () => void }) {
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
-    return () => sub.remove();
-  }, [onClose]);
+  useBack(BACK.overlay, () => { onClose(); });
   return (
     <ModalScrim>
       <View style={{ width: 620, gap: 10 }}>

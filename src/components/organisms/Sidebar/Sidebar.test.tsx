@@ -14,7 +14,7 @@ const setup = (props = {}) => {
 describe('Sidebar', () => {
   it('lists every menu entry in order', () => {
     setup();
-    expect(MENU.map((m) => m.label)).toEqual(['Home', 'TV guide', 'Recordings', 'Favourites', 'Movies', 'TV shows', 'Search', 'Apps', 'Settings', 'Quit']);
+    expect(MENU.map((m) => m.label)).toEqual(['Home', 'TV guide', 'Recordings', 'Movies', 'TV shows', 'Search', 'Apps', 'Settings', 'Quit']);
     // Apps needs the Android launcher module, so it isn't offered in the browser
     for (const m of MENU.filter((x) => x.key !== 'apps')) expect(screen.getByText(m.label)).toBeInTheDocument();
     expect(screen.queryByText('Apps')).toBeNull();

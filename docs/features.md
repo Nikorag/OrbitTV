@@ -26,6 +26,6 @@ nav_order: 2
 - **Apps launcher.** An *Apps* menu (Android TV and Fire TV only) with your apps as squares in a carousel. The streaming apps it finds installed (BBC iPlayer, Netflix, Disney+, Prime Video, ITVX, Channel 4, Channel 5, NOW, Jellyfin and Plex) are added automatically. Everything else is added from *All Apps*: select an app there to add or remove it. Hold OK on an app in the carousel to remove it. Select an app to launch it.
 - **Search.** A letter strip down the side; searches your movies and shows and your live channels.
 - **Resume last channel.** Optionally start the last channel you watched in the preview window when the app opens.
-- **Favourites.** Mark channels from the guide and get a favourites-only guide.
+- **Favourites.** Mark channels from the guide, then pick *Favourites* in the guide's filter list for a favourites-only guide.
 - **Fast on small hardware.** Tuned for a Fire TV Stick with under 2 GB of RAM: a 12 MB XMLTV guide parses in about two seconds, guides and libraries are cached, and poster prefetching is limited.
 - **Runs in a browser too.** `npx expo start --web` gives you the whole app with the keyboard standing in for the remote, which makes development quick.

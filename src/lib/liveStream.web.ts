@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 import { streamHealth } from './streamHealth';
+import { playbackLifecycle } from './playbackLifecycle';
 
 /**
  * One shared <video> element for live TV. The full-screen player and the sidebar preview both
@@ -148,7 +149,11 @@ export const liveStream = {
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     set({ state: 'idle' });
   },
+  /** The page's screens are gone: stop the stream. */
+  shutdown() { this.stop(); },
 };
+
+playbackLifecycle.register({ suspend: () => liveStream.pause(), resume: () => liveStream.resume(), shutdown: () => liveStream.shutdown() });
 
 export function useLiveStatus(): LiveStatus {
   return useSyncExternalStore(
