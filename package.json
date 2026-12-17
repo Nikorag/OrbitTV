@@ -58,7 +58,7 @@
     "pngjs": "^7.0.0",
     "storybook": "^11.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "jest": {
     "projects": [
