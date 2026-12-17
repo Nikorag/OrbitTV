@@ -15,9 +15,10 @@ export { SECTIONS };
 /**
  * Left-hand menu on the Settings screen. Level one is the sections; "IPTV sources" opens a tree of its own
  * (IPTV_TREE). `trail` is the branches entered (starting with 'iptv'; [] = the sections), `cur` the highlighted item.
- * OK on a branch enters it; Back goes up one level (see App).
+ * OK on a branch enters it; OK on anything else moves into that page's rows (`onOpenPage`), like OK on the main menu
+ * does. Back goes up one level (see App).
  */
-export function SourcesNav({ section, onSection, trail = [], cur = '', onCur = () => {}, onEnter = () => {}, preferNav = true }: { section: string; onSection: (k: string) => void; trail?: string[]; cur?: string; onCur?: (k: string) => void; onEnter?: (key: string) => void; preferNav?: boolean }) {
+export function SourcesNav({ section, onSection, trail = [], cur = '', onCur = () => {}, onEnter = () => {}, onOpenPage, preferNav = true }: { section: string; onSection: (k: string) => void; trail?: string[]; cur?: string; onCur?: (k: string) => void; onEnter?: (key: string) => void; onOpenPage?: () => void; preferNav?: boolean }) {
   const inTree = trail.length > 0;
   const rel = trail.slice(1);
   const nodes = inTree ? childrenAt(rel) : [];
@@ -30,13 +31,13 @@ export function SourcesNav({ section, onSection, trail = [], cur = '', onCur = (
           ? nodes.map((n) => {
               const on = (f: boolean) => f || n.key === cur;
               return (
-                <Focusable key={n.key} hasTVPreferredFocus={preferNav && n.key === cur} onFocusChange={(f) => f && onCur(n.key)} onPress={n.children ? () => onEnter(n.key) : undefined} style={{ height: 34, justifyContent: 'center' }}>
+                <Focusable key={n.key} hasTVPreferredFocus={preferNav && n.key === cur} onFocusChange={(f) => f && onCur(n.key)} onPress={n.children ? () => onEnter(n.key) : onOpenPage} style={{ height: 34, justifyContent: 'center' }}>
                   {(f) => <T size={on(f) ? 21 : 18} weight={on(f) ? 600 : 400} color={on(f) ? colors.white : colors.textSoft}>{n.label}{n.children ? '  ›' : ''}</T>}
                 </Focusable>
               );
             })
           : SECTIONS.map((s) => (
-              <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} onPress={s.key === 'iptv' ? () => onEnter('iptv') : undefined} style={{ height: 36, justifyContent: 'center' }}>
+              <Focusable key={s.key} hasTVPreferredFocus={preferNav && s.key === section} onFocusChange={(f) => f && onSection(s.key)} onPress={s.key === 'iptv' ? () => onEnter('iptv') : onOpenPage} style={{ height: 36, justifyContent: 'center' }}>
                 {(f) => <T size={f || s.key === section ? 22 : 18} weight={f || s.key === section ? 600 : 400} color={f || s.key === section ? colors.white : colors.textSoft}>{s.label}{s.key === 'iptv' ? '  ›' : ''}</T>}
               </Focusable>
             ))}
@@ -45,7 +46,7 @@ export function SourcesNav({ section, onSection, trail = [], cur = '', onCur = (
   );
 }
 
-export function SourcesScreen({ section, page = 'status', navigate }: { section: string; page?: string; navigate?: Navigate }) {
+export function SourcesScreen({ section, page = 'status', navigate, onRowFocus }: { section: string; page?: string; navigate?: Navigate; /** A row took focus: the viewer is in the page, not the menu beside it. */ onRowFocus?: () => void }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const { settings, update, sources, addSource, connectJellyfin, disconnectJellyfin } = useApp();
   const [phoneSetup, setPhoneSetup] = useState(false);
@@ -86,7 +87,7 @@ export function SourcesScreen({ section, page = 'status', navigate }: { section:
           return r.info ? (
             <View key={r.id} style={base}>{body(false)}</View>
           ) : (
-            <Focusable key={r.id} onPress={r.onPress} hasTVPreferredFocus={r.preferred} style={base} focusedStyle={{ backgroundColor: 'rgba(8,36,160,0.55)', borderColor: '#8fb0ff' }}>
+            <Focusable key={r.id} onPress={r.onPress} onFocusChange={(f) => { if (f) onRowFocus?.(); }} hasTVPreferredFocus={r.preferred} style={base} focusedStyle={{ backgroundColor: 'rgba(8,36,160,0.55)', borderColor: '#8fb0ff' }}>
               {body}
             </Focusable>
           );

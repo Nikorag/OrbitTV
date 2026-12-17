@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { BackHandler, ScrollView, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { ScrollView, View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Focusable } from '../../atoms/Focusable/Focusable';
 import { audioStreams, defaultAudio, JfStream, resolveChoice, streamLabel, subtitleStreams, TrackChoice } from '../../../lib/tracks';
@@ -26,10 +27,7 @@ function Row({ label, on, preferred, onPress }: { label: string; on: boolean; pr
  * the choice and closes the menu; Back closes it without changing anything.
  */
 export function TrackMenu({ streams, choice, onChoose, onClose }: { streams: JfStream[]; choice: TrackChoice; onChoose: (c: TrackChoice) => void; onClose: () => void }) {
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
-    return () => sub.remove();
-  }, [onClose]);
+  useBack(BACK.overlay, () => { onClose(); });
 
   const audio = audioStreams(streams);
   const subs = subtitleStreams(streams);

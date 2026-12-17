@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { useClaimContentFocus } from '../../../lib/contentFocus';
+import { useFocusMemory } from '../../../lib/focusLayer';
 import { findNodeHandle, Platform, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 
 type Props = Omit<PressableProps, 'style' | 'children'> & {
@@ -24,6 +25,7 @@ export function Focusable({ style, focusedStyle, children, onFocus, onBlur, onFo
   const claimed = useClaimContentFocus(!noAutoFocus && !trap);
   const hasTVPreferredFocus = preferredProp || claimed;
   const ref = useRef<any>(null);
+  const remember = useFocusMemory(); // so focus can come back here when this screen is uncovered (see FocusLayer)
   const [self, setSelf] = useState<number | undefined>();
   useEffect(() => {
     if (Platform.OS !== 'web' && trap) setSelf(findNodeHandle(ref.current) ?? undefined);
@@ -52,6 +54,7 @@ export function Focusable({ style, focusedStyle, children, onFocus, onBlur, onFo
       focusable
       onFocus={(e) => {
         setFocused(true);
+        remember?.(ref);
         onFocusChange?.(true);
         onFocus?.(e);
       }}

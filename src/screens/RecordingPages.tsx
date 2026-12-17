@@ -86,7 +86,7 @@ export function RecordingPage({ jf, item, show, onPlay, onDeleted }: { jf: Media
 // ---- a show with several recordings -------------------------------------------------
 
 /** Detail page for a series: play the next unwatched recording, browse every recording, delete them all. */
-export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: MediaClient; group: Group; onPlay: (item: JfItem, resumeTicks: number) => void; onOpen: (item: JfItem) => void; onDeletedAll: (group: Group) => void }) {
+export function ShowPage({ jf, group, focusId, onPlay, onOpen, onDeletedAll }: { jf: MediaClient; group: Group; /** The recording to focus (the one just stepped back from) instead of the play button. */ focusId?: string; onPlay: (item: JfItem, resumeTicks: number) => void; onOpen: (item: JfItem) => void; onDeletedAll: (group: Group) => void }) {
   const [confirm, setConfirm] = useState(false);
   const scroller = useRef<any>(null);
   const stripY = useRef(0);
@@ -108,7 +108,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Medi
         </Banner>
         <View style={{ paddingHorizontal: 36, paddingTop: 16, gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Button preferred onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
+            <Button preferred={!focusId || !eps.some((e) => e.Id === focusId)} onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label={resumable ? `Resume ${nextName}` : `Play ${nextName}`} onPress={() => onPlay(next, resumable ? pos : 0)} />
             <Button danger onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: 0, animated: true })} label="Delete all" onPress={() => setConfirm(true)} />
           </View>
           {latest.Overview ? <T size={19} weight={300} color="#eef3ff" style={{ lineHeight: 27, maxWidth: 860 }} numberOfLines={4}>{latest.Overview}</T> : null}
@@ -131,6 +131,7 @@ export function ShowPage({ jf, group, onPlay, onOpen, onDeletedAll }: { jf: Medi
                   jfUri={jf.landscape(e)}
                   badge={e.Status === 'InProgress' ? { label: 'recording', color: RED } : undefined}
                   progress={e.RunTimeTicks && p ? p / e.RunTimeTicks : undefined}
+                  preferred={e.Id === focusId}
                   onFocusChange={(f) => f && Platform.OS !== 'web' && scroller.current?.scrollTo({ y: Math.max(0, stripY.current - 70), animated: true })}
                   onPress={() => onOpen(e)}
                 />

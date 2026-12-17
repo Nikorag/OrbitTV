@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { BACK, useBack } from '../lib/back';
+import { Pressable, ScrollView, View } from 'react-native';
 import { T } from '../components/atoms/T/T';
 import { Art } from '../components/atoms/Art/Art';
 import { ConfirmDialog } from '../components/organisms/ConfirmDialog/ConfirmDialog';
@@ -49,11 +50,7 @@ export function PhoneRecordings({ onPlay, onSettings }: { onPlay: (item: JfItem,
   const recGroup = view?.kind === 'rec' ? groups.find((g) => g.items.some((i) => i.Id === view.id)) : undefined;
 
   // Back steps out one level: recording -> its show -> the list.
-  useEffect(() => {
-    if (!view) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setView(view.kind === 'rec' && recGroup?.series ? { kind: 'show', key: recGroup.key } : null); return true; });
-    return () => sub.remove();
-  }, [view, recGroup]);
+  useBack(BACK.screen, () => { setView(view?.kind === 'rec' && recGroup?.series ? { kind: 'show', key: recGroup.key } : null); }, !!view);
 
   const removed = useCallback((gone: JfItem[], from: Group | undefined) => {
     const ids = new Set(gone.map((g) => g.Id));

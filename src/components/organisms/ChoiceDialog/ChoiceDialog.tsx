@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
 import { T } from '../../atoms/T/T';
 import { Button } from '../../atoms/Button/Button';
 import { colors } from '../../../theme';
@@ -11,10 +11,7 @@ export type DialogChoice = { label: string; danger?: boolean; run: () => void | 
 export function ChoiceDialog({ eyebrow, title, lines, choices, onBack }: { eyebrow: string; title: string; lines: string[]; choices: DialogChoice[]; onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onBack(); return true; });
-    return () => sub.remove();
-  }, [onBack, busy]);
+  useBack(BACK.overlay, () => { if (!busy) onBack(); });
   return (
     <DialogPanel eyebrow={eyebrow} title={title} lines={lines}>
       {choices.map((c, i) => (

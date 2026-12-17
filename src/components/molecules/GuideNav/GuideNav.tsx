@@ -5,12 +5,24 @@ import { Focusable } from '../../atoms/Focusable/Focusable';
 import { useApp } from '../../../state/AppState';
 import { colors } from '../../../theme';
 
-/** Channel groups for the guide filter (All first). Empty list when channels aren't grouped. */
+/** The filter that shows only favourite channels. Not a playlist group, so it can't clash with one called "Favourites". */
+export const FAVOURITES_FILTER = '\u2605favourites';
+const LABELS: Record<string, string> = { All: 'All channels', [FAVOURITES_FILTER]: 'Favourites' };
+export const guideFilterLabel = (g: string) => LABELS[g] ?? g;
+
+/**
+ * What the TV guide can be narrowed to, in menu order: all channels, favourites (once there are some), then each
+ * playlist group. With a single entry there is nothing to choose, and the guide opens straight on the grid.
+ */
+export function guideFilters(groups: readonly string[], grouped: boolean, hasFavourites: boolean): string[] {
+  return ['All', ...(hasFavourites ? [FAVOURITES_FILTER] : []), ...(grouped ? groups : [])];
+}
+
 export function useGuideGroups(): string[] {
-  const { store, settings } = useApp();
+  const { store, settings, favourites } = useApp();
   return useMemo(
-    () => (settings.groupBy === 'Playlist group' ? ['All', ...store.groups()] : ['All']),
-    [store, settings.groupBy],
+    () => guideFilters(store.groups(), settings.groupBy === 'Playlist group', favourites.length > 0),
+    [store, settings.groupBy, favourites.length],
   );
 }
 
@@ -34,7 +46,7 @@ export function GuideNav({ group, onGroup, onFocusIn, preferNav, hidden }: { gro
             focusedStyle={{ backgroundColor: colors.focusBg, borderColor: colors.focusBorder }}
           >
             <T size={g === active ? 21 : 19} weight={g === active ? 600 : 400} color={g === active ? colors.white : colors.textSoft} numberOfLines={1}>
-              {g}
+              {guideFilterLabel(g)}
             </T>
           </Focusable>
         ))}

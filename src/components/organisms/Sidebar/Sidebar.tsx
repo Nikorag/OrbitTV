@@ -18,7 +18,6 @@ export const MENU: { key: MenuKey; label: string }[] = [
   { key: 'home', label: 'Home' },
   { key: 'guide', label: 'TV guide' },
   { key: 'recordings', label: 'Recordings' },
-  { key: 'favourites', label: 'Favourites' },
   { key: 'movies', label: 'Movies' },
   { key: 'shows', label: 'TV shows' },
   { key: 'search', label: 'Search' },
@@ -76,7 +75,7 @@ export function Sidebar({ active, onSelect, preview, showClock = true, preferMen
       {children ?? (
         <View style={{ position: 'absolute', left: 22, top: 292, width: 276, gap: 2 }}>
           {items.map((m) => (
-            <MenuItem key={m.key} label={m.label} height={items.length > 9 ? 37 : 40} selected={m.key === active} onPress={() => onSelect(m.key)} preferred={preferMenu && m.key === active} />
+            <MenuItem key={m.key} label={m.label} height={40} selected={m.key === active} onPress={() => onSelect(m.key)} preferred={preferMenu && m.key === active} />
           ))}
         </View>
       )}

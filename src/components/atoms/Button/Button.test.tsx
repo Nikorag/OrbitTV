@@ -34,6 +34,20 @@ describe('Button', () => {
     fireEvent.focus(b);
     expect(b.style.backgroundColor.replace(/\s/g, '')).toContain('163,29,29');
   });
+  it('draws a heavy white frame when focused, without changing size', () => {
+    render(<Button label="Play S1 E1" />);
+    const b = screen.getByRole('button');
+    const css = () => b.getAttribute('style') ?? '';
+    expect(css()).toContain('border-top-width: 1px');
+    expect(css()).toContain('padding-left: 28px');
+    fireEvent.focus(b);
+    expect(css()).toContain('border-top-width: 3px'); // 2px more border...
+    expect(css()).toContain('padding-left: 26px'); // ...2px less padding: same overall width
+    expect(css()).toContain('border-top-color: rgba(255,255,255,1.00)');
+    fireEvent.blur(b);
+    expect(css()).toContain('border-top-width: 1px');
+    expect(css()).toContain('padding-left: 28px');
+  });
   it('reports focus changes', () => {
     const onFocusChange = jest.fn();
     render(<Button label="A" onFocusChange={onFocusChange} />);

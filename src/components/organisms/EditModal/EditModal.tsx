@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BackHandler, TextInput, View } from 'react-native';
+import { BACK, useBack } from '../../../lib/back';
+import { TextInput, View } from 'react-native';
 import { T } from '../../atoms/T/T';
 import { Button } from '../../atoms/Button/Button';
 import { colors } from '../../../theme';
@@ -11,13 +12,7 @@ type Props = { title: string; initial: string; secret?: boolean; placeholder?: s
 export function EditModal({ title, initial, secret, placeholder, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial);
 
-  React.useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onCancel();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onCancel]);
+  useBack(BACK.overlay, () => { onCancel(); });
 
   return (
     <ModalScrim tint={colors.scrimSoft}>

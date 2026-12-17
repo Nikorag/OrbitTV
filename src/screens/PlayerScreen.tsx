@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState as RNAppState, BackHandler, Platform, View } from 'react-native';
+import { AppState as RNAppState, Platform, View } from 'react-native';
+import { BACK, useBack } from '../lib/back';
+import { playbackLifecycle } from '../lib/playbackLifecycle';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
 import { ProgrammeActions } from '../components/organisms/ProgrammeActions/ProgrammeActions';
 import { LiveVideoSlot } from '../components/organisms/LiveVideoSlot/LiveVideoSlot';
@@ -51,7 +53,18 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     seekBy(n: number) { const v = vodEl.current; if (v) v.currentTime = Math.max(0, v.currentTime + n); },
   }), []);
   const webVod = Platform.OS === 'web' && source.kind === 'vod';
-  const ctl = (webVod ? webCtl : player) as typeof player;
+  // On the TV, play and pause go through vodSession (not the player directly): it knows whether the video is meant to be
+  // playing even before it has loaded, and holds it while the app is in the background.
+  const nativeCtl = useMemo(() => ({
+    get playing() { return player.playing; },
+    get currentTime() { return player.currentTime; },
+    set currentTime(x: number) { player.currentTime = x; },
+    get duration() { return player.duration; },
+    play() { vodSession.play(); },
+    pause() { vodSession.pause(); },
+    seekBy(n: number) { player.seekBy(n); },
+  }), [player]);
+  const ctl = webVod ? webCtl : nativeCtl;
   const [channel, setChannel] = useState<LiveChannel | null>(source.kind === 'live' ? source.channel : null);
   const [overlay, setOverlay] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +117,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         return;
       }
       player.replace({ uri, contentType: m === 'hls' ? 'hls' : 'auto' });
-      player.play();
+      vodSession.play();
     },
     [source, jf, player, settings.maxQuality],
   );
@@ -128,7 +141,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
         setChoice(choiceRef.current);
         resumed.current = true;
         setBuffering(false);
-        player.play();
+        vodSession.play();
       } else {
         vodSession.release(jf); // a different video may have been parked
         loadVod(settings.directPlay === 'On' ? 'direct' : 'hls');
@@ -260,9 +273,17 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     return () => clearInterval(id);
   }, [ctl, jf, source]);
 
-  // Home pressed and back again: without this the film came back frozen. See backgroundResume.
+  // Home pressed and back again. On the TV the shared player is held and brought back by playbackLifecycle (it has to
+  // work with no player screen mounted too); here we only save where the viewer got to while that can still be read.
+  // In the browser this screen owns the <video>, so it pauses and restores it itself (see backgroundResume).
   useEffect(() => {
     if (source.kind !== 'vod') return;
+    if (!webVod) {
+      return playbackLifecycle.onBackground(() => {
+        if (!resumed.current) return; // not started: its resume point is still the one the server has
+        try { jf?.reportProgress(source.item.Id, sessionId.current, Math.floor(ctl.currentTime * TICKS), true); } catch {}
+      });
+    }
     const bg = backgroundResume(ctl, {
       started: () => resumed.current,
       onLeave: (at, playing) => { try { jf?.reportProgress(source.item.Id, sessionId.current, Math.floor(at * TICKS), !playing); } catch {} },
@@ -272,7 +293,7 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
       else if (next === 'active') bg.back();
     });
     return () => sub.remove();
-  }, [ctl, jf, source]);
+  }, [ctl, jf, source, webVod]);
 
   /** Where the video is, or where it is about to resume from if it hasn't started yet (see playbackPosition). */
   const position = useCallback(
@@ -343,8 +364,11 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
     stopped.current = true;
     try { ctl.pause(); } catch {}
     jf?.reportStopped(source.item.Id, sessionId.current, Math.floor(position() * TICKS));
-    if (toNext && nextEp && onPlayNext) onPlayNext(nextEp);
-    else onExit();
+    if (toNext && nextEp && onPlayNext) onPlayNext(nextEp); // the next episode's screen loads over this one
+    else {
+      if (Platform.OS !== 'web') vodSession.stop(); // finished: nothing to park, so don't leave it loaded
+      onExit();
+    }
   }, [source, jf, ctl, nextEp, onPlayNext, onExit]);
 
   const autoNext = settings.autoplayNext === 'On' && !!nextEp && !!onPlayNext;
@@ -356,26 +380,26 @@ export function PlayerScreen({ source, onExit, onChannelChange, onPlayNext, onWa
   endRef.current = () => finish(autoNext && !dismissed); // played to the end: next episode, or Home
   const secsLeft = nextSecsLeft(curT, durT);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (offer) { // dismiss the Watch from start card; live TV carries on
-        setOffer(null);
-        return true;
-      }
-      if (cardOn) { // cancel the Up next card; the episode carries on
-        setDismissed(true);
-        return true;
-      }
-      if (source.kind === 'live' && overlay && !error) {
-        setOverlay(false);
-        setBrowse(null);
-        return true;
-      }
-      exit();
-      return true;
-    });
-    return () => sub.remove();
-  }, [exit, source.kind, overlay, error, cardOn, offer]);
+  // Back belongs to the player while it is on screen: the app shell never sees it (see lib/back), so the only way out
+  // is exit(), which parks or stops the video.
+  useBack(BACK.player, () => {
+    if (offer) setOffer(null); // dismiss the Watch from start card; live TV carries on
+    else if (cardOn) setDismissed(true); // cancel the Up next card; the episode carries on
+    else if (source.kind === 'live' && overlay && !error) { setOverlay(false); setBrowse(null); }
+    else exit();
+  });
+
+  // The video belongs to this screen while it is mounted. If the screen is taken away without going through exit() or
+  // finish() (the route was replaced or cleared, or the whole app is unmounting), the video must not be left loaded
+  // and playing with nothing showing it: stop it and tell the server where it got to.
+  const abandon = useRef(() => {});
+  abandon.current = () => {
+    if (source.kind !== 'vod' || stopped.current) return;
+    stopped.current = true;
+    try { jf?.reportStopped(source.item.Id, sessionId.current, Math.floor(position() * TICKS)); } catch {}
+    if (Platform.OS !== 'web') vodSession.stop();
+  };
+  useEffect(() => () => abandon.current(), []);
 
   useEffect(() => () => {
     if (hideTimer.current) clearTimeout(hideTimer.current);

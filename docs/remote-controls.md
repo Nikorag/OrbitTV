@@ -13,7 +13,7 @@ nav_order: 5
 |---|---|
 | Up / Down / Left / Right | Move focus |
 | OK / Select | Open or press |
-| Back | Go back one step. From a menu screen, returns to what is playing (full screen) or Home. On Home, exits |
+| Back | Go back one step, to the page you came from with the same item focused. From a menu screen, returns to what is playing (full screen) or Home. On Home, exits |
 | Hold Back | Quit the app from any screen |
 
 ### Home
@@ -29,7 +29,7 @@ nav_order: 5
 
 | Button | Does |
 |---|---|
-| OK on **TV guide** in the menu | The menu becomes the channel filters (All plus each group) |
+| OK on **TV guide** in the menu | The menu becomes the channel filters (All channels, Favourites once you have some, then each group). With nothing to filter by, focus goes straight to the guide |
 | OK on a filter | Apply it and focus the guide |
 | Up / Down | Previous / next channel |
 | Left / Right | Move through time (past the edge to move the window) |
@@ -59,8 +59,8 @@ nav_order: 5
 | Up | Open the audio and subtitle menu (when the video has a choice) |
 | OK on the *Up next* card | Play the next episode now |
 | Back on the *Up next* card | Cancel it and keep watching |
-| Back | Pause and go Home with the picture parked in the preview (Back again resumes it full screen) |
-| End of an episode or film | Plays the next episode, or returns Home if there isn't one |
+| Back | Pause and return to the page you started it from, with the picture parked in the preview (from a menu screen, Back resumes it full screen) |
+| End of an episode or film | Plays the next episode, or returns to the page you started from if there isn't one |
 
 ### In the browser
 

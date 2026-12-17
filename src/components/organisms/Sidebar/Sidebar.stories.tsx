@@ -10,7 +10,7 @@ const meta: Meta<typeof Sidebar> = {
   component: Sidebar,
   decorators: [(Story) => <AppFake><div style={{ position: 'relative', width: 320, height: 720 }}><Story /></div></AppFake>],
   args: { active: 'home', onSelect: fn(), showClock: false, preview: { label: 'Now playing', colors: gradFor('Now playing') } },
-  argTypes: { active: { control: 'select', options: ['home', 'guide', 'recordings', 'favourites', 'movies', 'shows', 'search', 'sources', 'quit'] } },
+  argTypes: { active: { control: 'select', options: ['home', 'guide', 'recordings', 'movies', 'shows', 'search', 'sources', 'quit'] } },
 };
 export default meta;
 type Story = StoryObj<typeof Sidebar>;
