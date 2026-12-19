@@ -129,6 +129,66 @@ class LauncherModule(private val ctx: ReactApplicationContext) : ReactContextBas
     setup = null
   }
 
+  @Volatile private var link: TcpLink? = null
+  @Volatile private var linkId: String? = null
+  /** Writes go through one thread, so packets reach the broker in the order JavaScript sent them. */
+  private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+  private fun emit(event: String, id: String, key: String, value: String?) {
+    val m = Arguments.createMap()
+    m.putString("id", id)
+    if (value != null) m.putString(key, value)
+    ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(event, m)
+  }
+
+  /** Opens the one outgoing TCP connection (the MQTT link to Home Assistant's broker). `id` is the caller's name for it: every event carries it, so a late event from an earlier connection can be told apart. Resolves once connected. */
+  @ReactMethod
+  fun tcpOpen(id: String, host: String, port: Int, promise: Promise) {
+    closeLink()
+    val l = TcpLink(
+      onData = { emit("OrbitTcpData", id, "data", Base64.encodeToString(it, Base64.NO_WRAP)) },
+      onClosed = { why -> emit("OrbitTcpClosed", id, "reason", why) },
+    )
+    link = l
+    linkId = id
+    Thread {
+      try {
+        l.open(host, port)
+        promise.resolve(null)
+      } catch (e: Exception) {
+        if (link === l) { link = null; linkId = null }
+        promise.reject("E_TCP", e.message ?: "Could not connect to $host:$port")
+      }
+    }.start()
+  }
+
+  /** Sends base64 bytes on the open connection. */
+  @ReactMethod
+  fun tcpWrite(id: String, base64: String, promise: Promise) {
+    val l = link
+    if (l == null || linkId != id) { promise.reject("E_TCP", "Not connected"); return }
+    writer.execute {
+      try {
+        l.write(Base64.decode(base64, Base64.NO_WRAP))
+        promise.resolve(null)
+      } catch (e: Exception) {
+        promise.reject("E_TCP", e.message ?: "Write failed")
+      }
+    }
+  }
+
+  /** Closes the connection `id` once everything written before it has been sent (a goodbye must not be cut off); a stale id (an earlier connection, already replaced) does nothing. */
+  @ReactMethod
+  fun tcpClose(id: String) {
+    writer.execute { if (linkId == id) closeLink() }
+  }
+
+  private fun closeLink() {
+    link?.close()
+    link = null
+    linkId = null
+  }
+
   // Required by NativeEventEmitter.
   @ReactMethod fun addListener(eventName: String) {}
   @ReactMethod fun removeListeners(count: Double) {}

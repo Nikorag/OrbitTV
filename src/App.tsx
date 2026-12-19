@@ -27,6 +27,8 @@ import { warmLibraries } from './lib/library';
 import { liveStream } from './lib/liveStream';
 import { useRecordingGuard } from './hooks/useRecordingGuard';
 import { useRecordingNotice } from './hooks/useRecordingNotice';
+import { useHomeAssistant } from './hooks/useHomeAssistant';
+import type { Command } from './lib/homeAssistant';
 import { useTvGuideSync } from './lib/useTvGuideSync';
 import { checkRecordingGuard } from './lib/recordingGuard';
 import { vodSession } from './lib/vodSession';
@@ -183,6 +185,26 @@ function Shell({ onReady }: { onReady: () => void }) {
       leavePlayer();
     },
   });
+
+  // Home Assistant (over MQTT, if set up in Settings): what is playing goes out, and its Play / Pause / Stop buttons come in.
+  // A library video is paused rather than stopped: leaving it any other way than Back would skip saving where it was.
+  const videoOnScreen = route?.name === 'player' && route.source.kind === 'vod';
+  const haCommand = (c: Command) => {
+    const lp = lastPlayed;
+    const video = !!lp?.vodItem && (videoOnScreen || vodSession.parked?.id === lp.vodItem.Id);
+    if (c === 'play') {
+      if (video) vodSession.play();
+      else if (lp?.channel && !liveStream.url) {
+        const ch = lp.channel;
+        checkRecordingGuard(app.jf, app.settings.recordingGuard, ch).then((r) => { if (!r.block) { const t = liveTarget(ch); liveStream.play(t.liveUrl, t.liveAlternates); } });
+      }
+    } else if (video) vodSession.pause();
+    else { // live TV cannot be paused: Pause and Stop both stop it (Play brings the channel back)
+      liveStream.stop();
+      if (route?.name === 'player' && route.source.kind === 'live') leavePlayer();
+    }
+  };
+  useHomeAssistant({ lastPlayed, videoOnScreen, onCommand: haCommand });
 
   // Up next: swap the finished episode for the next one in place (no stack growth, no menu in between).
   const playNext = useCallback((item: JfItem) => {

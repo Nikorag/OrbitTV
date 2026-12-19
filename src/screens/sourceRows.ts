@@ -6,6 +6,8 @@ import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
 import { checkSeerr, seerrReady } from '../lib/seerr';
 import { phoneSetupAvailable } from '../lib/phoneSetupNative';
+import { mqttAvailable } from '../lib/mqtt/tcpTransport';
+import { useHaStatus } from '../lib/haStatus';
 import { Navigate, useIptvRows } from './iptvRows';
 
 export const SECTIONS = [
@@ -14,6 +16,7 @@ export const SECTIONS = [
   { key: 'upcoming', label: 'Coming soon' },
   { key: 'playback', label: 'Playback' },
   { key: 'display', label: 'Display' },
+  { key: 'homeassistant', label: 'Home Assistant' },
   { key: 'about', label: 'About' },
 ];
 
@@ -37,9 +40,10 @@ export type Editing = { title: string; initial: string; secret?: boolean; placeh
 export function useSourceRows(section: string, setEditing: (e: Editing | null) => void, page = 'status', navigate?: Navigate, onPhoneSetup?: () => void): Row[] {
   const app = useApp();
   const { settings, update } = app;
+  const ha = useHaStatus();
   const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; seerr?: string; busy?: boolean }>({});
 
-  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'xtreamUrl' | 'xtreamUser' | 'xtreamPass' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey' | 'seerrUrl' | 'seerrLanguage', title: string, placeholder: string) => () =>
+  const text = (key: 'jfUrl' | 'jfUser' | 'm3uUrl' | 'epgUrl' | 'xtreamUrl' | 'xtreamUser' | 'xtreamPass' | 'tmdbKey' | 'radarrUrl' | 'radarrKey' | 'sonarrUrl' | 'sonarrKey' | 'seerrUrl' | 'seerrLanguage' | 'mqttHost' | 'mqttPort' | 'mqttUser' | 'mqttName', title: string, placeholder: string) => () =>
     setEditing({ title, initial: settings[key], placeholder, onSubmit: (v) => { update({ [key]: v } as Partial<Settings>); setEditing(null); } });
 
   const cycle = <K extends keyof Settings>(key: K, options: Settings[K][]) => () =>
@@ -130,6 +134,19 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
           { id: 'fromstart', label: 'Offer to watch from start', hint: 'When you tune to a programme that is also in your Jellyfin library (or being recorded), a card offers to play it from the beginning. It goes away by itself after 5 seconds.', value: settings.offerFromStart, onPress: cycle('offerFromStart', ['On', 'Off']) },
           { id: 'quality', label: 'Transcode quality', hint: 'Bitrate limit used when the server has to transcode.', value: settings.maxQuality, onPress: cycle('maxQuality', ['Auto', '1080p', '720p']) },
         ];
+      case 'homeassistant': {
+        if (!mqttAvailable) return [{ id: 'ha-na', label: 'Home Assistant', hint: 'Publishing to an MQTT broker needs the Android TV app. It is not available on this device.', value: 'Not available', info: true }];
+        const stateText = settings.mqttEnabled !== 'On' ? 'Off' : !settings.mqttHost.trim() ? 'Enter the broker address' : ha.state === 'connected' ? 'Connected' : ha.state === 'connecting' ? 'Connecting…' : ha.state === 'error' ? ha.message ?? 'Not connected' : 'Starting…';
+        return [
+          { id: 'ha-on', label: 'Publish to Home Assistant', hint: 'Shows Orbit in Home Assistant as a device (through its MQTT integration) with what is playing and Play, Pause and Stop buttons. Home Assistant has no media player for MQTT, so these appear as sensors and buttons. Needs the MQTT integration and a broker such as the Mosquitto add-on.', value: settings.mqttEnabled, onPress: cycle('mqttEnabled', ['On', 'Off']) },
+          { id: 'ha-host', label: 'Broker address', hint: 'The address of your MQTT broker: usually the same machine as Home Assistant.', value: settings.mqttHost || 'Not set', onPress: text('mqttHost', 'MQTT broker address', '192.168.1.10') },
+          { id: 'ha-port', label: 'Broker port', hint: 'Plain MQTT, normally 1883. TLS (8883) is not supported.', value: settings.mqttPort || '1883', onPress: text('mqttPort', 'MQTT broker port', '1883') },
+          { id: 'ha-user', label: 'Username', hint: 'The MQTT user to sign in as (in the Mosquitto add-on: a Home Assistant user or one from its logins). Leave empty if the broker allows anonymous connections.', value: settings.mqttUser || 'Not set', onPress: text('mqttUser', 'MQTT username', 'mqtt-user') },
+          { id: 'ha-pass', label: 'Password', value: settings.mqttPass ? '••••••••' : 'Not set', onPress: () => setEditing({ title: 'MQTT password', initial: settings.mqttPass, secret: true, onSubmit: (v) => { update({ mqttPass: v }); setEditing(null); } }) },
+          { id: 'ha-name', label: 'Device name', hint: 'What the device is called in Home Assistant. Use a different name for each TV.', value: settings.mqttName || 'Orbit', onPress: text('mqttName', 'Device name in Home Assistant', 'Living room TV') },
+          { id: 'ha-status', label: 'Status', value: stateText, tone: ha.state === 'connected' ? 'ok' : ha.state === 'error' ? 'error' : undefined, info: true },
+        ];
+      }
       case 'display':
         return [
           { id: 'clock', label: 'Show clock', value: settings.showClock, onPress: cycle('showClock', ['On', 'Off']) },
@@ -142,6 +159,6 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
         ];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, settings, app.jfStatus, app.jf, arrCheck, onPhoneSetup]);
+  }, [section, settings, app.jfStatus, app.jf, arrCheck, onPhoneSetup, ha]);
   return section === 'iptv' ? iptvRows : rows;
 }

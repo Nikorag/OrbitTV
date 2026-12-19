@@ -49,6 +49,15 @@ export type Settings = {
   seerrLanguage: string;
   /** What the Home hero shows. */
   heroSource: 'Mixed' | 'Jellyfin' | 'On Now';
+  /** Publish Orbit to an MQTT broker as a Home Assistant device (see lib/homeAssistant.ts). */
+  mqttEnabled: 'On' | 'Off';
+  mqttHost: string;
+  /** Text, like the other fields the settings editor edits; empty means the default, 1883. */
+  mqttPort: string;
+  mqttUser: string;
+  mqttPass: string;
+  /** The device's name in Home Assistant (empty = Orbit). */
+  mqttName: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -80,6 +89,12 @@ export const DEFAULT_SETTINGS: Settings = {
   seerrKey: '',
   seerrLanguage: 'en',
   heroSource: 'Mixed',
+  mqttEnabled: 'Off',
+  mqttHost: '',
+  mqttPort: '1883',
+  mqttUser: '',
+  mqttPass: '',
+  mqttName: 'Orbit',
 };
 
 const K = { settings: 'orbit.settings', session: 'orbit.session', favs: 'orbit.favourites', device: 'orbit.deviceId' };
