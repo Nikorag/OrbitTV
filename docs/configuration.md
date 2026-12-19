@@ -27,7 +27,30 @@ Everything is under **Settings**.
 | | Transcode quality | Auto | Auto, 1080p or 720p |
 | Display | Show clock | On | Clock beside the logo |
 | | Home hero | Mixed | Mixed, Jellyfin or On Now ("Jellyfin" means your library, whichever server you use) |
+| Home Assistant | Publish to Home Assistant | Off | Shows Orbit in Home Assistant as a device over MQTT. See [Home Assistant](#home-assistant) |
+| | Broker address, port, username, password | port 1883 | Your MQTT broker (usually the Mosquitto add-on). Plain MQTT only, no TLS. Leave the username empty for an anonymous broker |
+| | Device name | Orbit | What the device is called in Home Assistant. Give each TV its own |
+| | Status | | Connected, or why it is not (wrong password, broker unreachable) |
 | About | Version | | |
+
+## Home Assistant
+
+With **Publish to Home Assistant** on, Orbit connects to your MQTT broker and announces itself through Home Assistant's MQTT discovery, so it appears under **Settings > Devices & services > MQTT** with no YAML. It needs the MQTT integration and a broker, for example the Mosquitto add-on. It works on Fire TV and Android TV, not in the browser.
+
+Home Assistant's MQTT integration cannot create a *media player* from discovery, so Orbit shows up as one device with:
+
+| Entity | What it shows |
+|---|---|
+| **Playback** (sensor) | `idle`, `playing`, `paused` or `buffering` |
+| **Now playing** (sensor) | The programme or film title, with attributes `kind` (`live` or `video`), `subtitle` (the episode, or the channel name), `channel` and `duration` (seconds, library video) |
+| **Play**, **Pause**, **Stop** (buttons) | Control what is playing |
+
+What the buttons do:
+
+- **Library video:** Play resumes it. Pause and Stop both pause it, where it is, so its resume point is kept.
+- **Live TV:** it cannot be paused, so Pause and Stop both stop the channel (and leave the full-screen player). Play tunes the last channel again in the preview window, unless that would take a stream from a recording in progress (see Recording guard).
+
+The device goes *unavailable* in Home Assistant when Orbit is closed or the TV loses power (the broker publishes the offline message), and comes back when Orbit connects again. Turning the setting off leaves the device in Home Assistant, unavailable; delete it from the MQTT integration if you no longer want it. Commands are plain text on `orbit/<id>/command` (`play`, `pause`, `stop`), so automations can publish them directly.
 
 ## IPTV sources, muxing and IPTV-org
 
