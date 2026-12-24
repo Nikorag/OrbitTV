@@ -29,7 +29,7 @@
     "expo-status-bar": "*",
     "expo-video": "~58.0.14",
     "fflate": "^0.8.4",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "mpegts.js": "^1.8.2",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
