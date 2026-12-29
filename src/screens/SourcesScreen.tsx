@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { T } from '../components/atoms/T/T';
 import { Focusable } from '../components/atoms/Focusable/Focusable';
@@ -6,6 +6,7 @@ import { Glow } from '../components/atoms/Glow/Glow';
 import { EditModal } from '../components/organisms/EditModal/EditModal';
 import { PhoneSetupModal } from '../components/organisms/PhoneSetupModal';
 import { useApp } from '../state/AppState';
+import type { SetupTab } from '../lib/phoneSetup';
 import { colors } from '../theme';
 import { Editing, SECTIONS, useSourceRows } from './sourceRows';
 import { childrenAt, crumbsForPage, Navigate, nodeAt } from './iptvRows';
@@ -49,7 +50,7 @@ export function SourcesNav({ section, onSection, trail = [], cur = '', onCur = (
 export function SourcesScreen({ section, page = 'status', navigate, onRowFocus }: { section: string; page?: string; navigate?: Navigate; /** A row took focus: the viewer is in the page, not the menu beside it. */ onRowFocus?: () => void }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const { settings, update, sources, addSource, connectJellyfin, disconnectJellyfin } = useApp();
-  const [phoneSetup, setPhoneSetup] = useState(false);
+  const [phoneSetup, setPhoneSetup] = useState<SetupTab | null>(null);
   // Sign in only after the address, username and server type from the same save have been applied.
   const [pendingPassword, setPendingPassword] = useState<string | null>(null);
   useEffect(() => {
@@ -57,8 +58,7 @@ export function SourcesScreen({ section, page = 'status', navigate, onRowFocus }
     setPendingPassword(null);
     connectJellyfin(pendingPassword);
   }, [pendingPassword, connectJellyfin]);
-  const openPhoneSetup = useCallback(() => setPhoneSetup(true), []);
-  const rows = useSourceRows(section, setEditing, page, navigate, openPhoneSetup);
+  const rows = useSourceRows(section, setEditing, page, navigate, setPhoneSetup);
 
   const here = SECTIONS.find((x) => x.key === section)?.label ?? '';
   // A source's own page adds its name (the Name row) to the trail.
@@ -95,7 +95,7 @@ export function SourcesScreen({ section, page = 'status', navigate, onRowFocus }
         </View>
       </ScrollView>
       {editing && <EditModal {...editing} onCancel={() => setEditing(null)} />}
-      {phoneSetup && <PhoneSetupModal settings={settings} sources={sources} onChange={update} onAddSource={addSource} onSignIn={setPendingPassword} onDisconnect={disconnectJellyfin} onClose={() => setPhoneSetup(false)} />}
+      {phoneSetup && <PhoneSetupModal tab={phoneSetup} settings={settings} sources={sources} onChange={update} onAddSource={addSource} onSignIn={setPendingPassword} onDisconnect={disconnectJellyfin} onClose={() => setPhoneSetup(null)} />}
     </>
   );
 }

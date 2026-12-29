@@ -14,11 +14,13 @@
     "test": "jest",
     "test:ci": "jest --ci --coverage=false",
     "storybook": "storybook dev -p 6006",
+    "build:setup-seal": "node scripts/build-setup-seal.mjs",
     "build-storybook": "storybook build -o storybook-static",
     "test:stories": "node scripts/storybook-check.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/figtree": "*",
+    "@noble/ciphers": "2.5.0",
     "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-tvos/config-tv": "^0.1.7",
     "expo": "~58.1.1",
@@ -60,6 +62,11 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^8.4.2"
   },
+  "overrides": {
+    "css-select": {
+      "domutils": "^4.1.2"
+    }
+  },
   "jest": {
     "projects": [
       {
@@ -75,7 +82,7 @@
           "^expo-file-system$": "<rootDir>/test/expoStubs.js"
         },
         "transformIgnorePatterns": [
-          "node_modules/(?!(@react-native-async-storage)/)"
+          "node_modules/(?!(@react-native-async-storage|@noble)/)"
         ],
         "displayName": "logic",
         "rootDir": ".",
@@ -109,7 +116,7 @@
           "^expo-video$": "<rootDir>/test/expoStubs.js"
         },
         "transformIgnorePatterns": [
-          "node_modules/(?!(react-native-web|@react-native-async-storage)/)"
+          "node_modules/(?!(react-native-web|@react-native-async-storage|@noble)/)"
         ],
         "testPathIgnorePatterns": [
           "/node_modules/",
