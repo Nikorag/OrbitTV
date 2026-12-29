@@ -22,6 +22,7 @@ const base = path.resolve('test/visual/baselines');
 const diffDir = path.resolve('test/visual/diff');
 const update = process.argv.includes('--update');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+const GIVE_UP_AFTER = 5; // stories in a row that never render: the build itself is broken, so don't wait 20s for each
 const MAX_DIFF_RATIO = 0.001; // share of pixels allowed to differ (anti-aliasing noise)
 
 if (!fs.existsSync(root)) { console.error('storybook-static/ not found: run `npm run build-storybook` first.'); process.exit(2); }
@@ -44,6 +45,7 @@ fs.rmSync(diffDir, { recursive: true, force: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--font-render-hinting=none', '--disable-lcd-text'] });
 const failures = [];
 let updated = 0;
+let unrendered = 0;
 
 for (const id of ids) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -63,8 +65,14 @@ for (const id of ids) {
   if (!result || result.event !== 'storyRendered') {
     failures.push(`${id}: ${result ? `${result.event} ${result.detail}` : 'did not render within 20s'}`);
     await page.close();
+    unrendered = result ? 0 : unrendered + 1;
+    if (unrendered === GIVE_UP_AFTER) {
+      console.error(`${GIVE_UP_AFTER} stories in a row did not render, so the rest were not run. Look for errors in the Storybook build above; mismatched @storybook/* versions are a likely cause.`);
+      break;
+    }
     continue;
   }
+  unrendered = 0;
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(250);
   const box = await page.locator('#storybook-root > *').first().boundingBox();
