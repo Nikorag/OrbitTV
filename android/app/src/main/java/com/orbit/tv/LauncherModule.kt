@@ -129,6 +129,13 @@ class LauncherModule(private val ctx: ReactApplicationContext) : ReactContextBas
     setup = null
   }
 
+  /** Secure random bytes as hex. The JavaScript engine has no secure random source of its own. */
+  @ReactMethod
+  fun randomHex(count: Int, promise: Promise) {
+    val bytes = ByteArray(count.coerceIn(0, 1024)).also { java.security.SecureRandom().nextBytes(it) }
+    promise.resolve(bytes.joinToString("") { "%02x".format(it) })
+  }
+
   // Required by NativeEventEmitter.
   @ReactMethod fun addListener(eventName: String) {}
   @ReactMethod fun removeListeners(count: Double) {}

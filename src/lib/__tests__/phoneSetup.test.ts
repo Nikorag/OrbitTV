@@ -1,4 +1,5 @@
-import { buildSetupPage, parseSetup, parseSetupChanges } from '../phoneSetup';
+import { buildSetupPage as build, parseSetup, parseSetupChanges, SetupTab } from '../phoneSetup';
+import { open } from '../setupSeal';
 import { DEFAULT_SETTINGS } from '../storage';
 
 describe('parseSetup', () => {
@@ -38,6 +39,11 @@ describe('parseSetupChanges', () => {
 });
 
 describe('buildSetupPage', () => {
+  const key = new Uint8Array(32).fill(7), nonce = new Uint8Array(24).fill(9);
+  const buildSetupPage = (current: Parameters<typeof build>[0], sources: Parameters<typeof build>[1] = [], tab?: SetupTab) => build(current, sources, key, nonce, tab);
+  /** What the phone can read with the key from the QR code. */
+  const inside = (html: string) => JSON.parse(open(key, 'tv', /id="state">([^<]+)</.exec(html)![1])!);
+
   it('is tabbed: media server, IPTV and requests & artwork', () => {
     const html = buildSetupPage(DEFAULT_SETTINGS);
     for (const t of ['Media server', 'IPTV', 'Requests &amp; artwork']) expect(html).toContain(`>${t}</button>`);
@@ -45,33 +51,33 @@ describe('buildSetupPage', () => {
     expect(html.match(/role="tabpanel"/g)).toHaveLength(3);
   });
   it('lists the sources already on the TV by name only', () => {
-    const html = buildSetupPage(DEFAULT_SETTINGS, [{ name: 'Home <b>', kind: 'xtream' }, { name: 'IPTV-org: UK', kind: 'iptvorg' }]);
-    expect(html).toContain('Home &lt;b&gt;');
-    expect(html).toContain('Xtream provider');
-    expect(html).toContain('IPTV-org playlist');
+    const src = { name: 'Home', kind: 'xtream', xtreamUrl: 'http://p.invalid', xtreamPass: 'SECRET' } as const;
+    expect(inside(buildSetupPage(DEFAULT_SETTINGS, [src, { name: 'IPTV-org: UK', kind: 'iptvorg' }])).sources).toEqual([['Home', 'Xtream provider'], ['IPTV-org: UK', 'IPTV-org playlist']]);
   });
   it('offers an add-source card with the M3U and Xtream fields', () => {
     const html = buildSetupPage(DEFAULT_SETTINGS);
     for (const n of ['m3uUrl', 'epgUrl', 'xtreamUrl', 'xtreamUser', 'xtreamPass']) expect(html).toContain(`name="${n}"`);
   });
-  it('fills in addresses but never puts a saved key into the page', () => {
-    const html = buildSetupPage({ ...DEFAULT_SETTINGS, jfUrl: 'http://tv:8096', radarrKey: 'SECRETKEY' });
-    expect(html).toContain('value="http://tv:8096"');
-    expect(html).not.toContain('SECRETKEY');
-    expect(html).toContain('Set. Leave empty to keep it.');
+  it('fills in addresses but never puts a saved key into the page, sealed or not', () => {
+    const s = inside(buildSetupPage({ ...DEFAULT_SETTINGS, jfUrl: 'http://tv:8096', radarrKey: 'SECRETKEY' }));
+    expect(s.values.jfUrl).toBe('http://tv:8096');
+    expect(s.set).toEqual(['radarrKey']);
+    expect(JSON.stringify(s)).not.toContain('SECRETKEY');
   });
-  it('escapes what it prints', () => {
-    const html = buildSetupPage({ ...DEFAULT_SETTINGS, jfUser: '"><script>alert(1)</script>' });
-    expect(html).not.toContain('<script>alert(1)');
-    expect(html).toContain('&quot;&gt;&lt;script&gt;');
+  it('shows nothing that is on the TV to someone without the key', () => {
+    const html = buildSetupPage({ ...DEFAULT_SETTINGS, jfUrl: 'http://tv:8096', jfUser: 'sam-the-viewer' }, [{ name: 'Sams playlist', kind: 'm3u' }]);
+    for (const x of ['http://tv:8096', 'sam-the-viewer', 'Sams playlist']) expect(html).not.toContain(x);
+    expect(open(new Uint8Array(32), 'tv', /id="state">([^<]+)</.exec(html)![1])).toBeNull();
+  });
+  it('opens on the tab it was asked for, and knows the server type', () => {
+    expect(inside(buildSetupPage({ serverKind: 'emby' }, [], 'iptv'))).toMatchObject({ tab: 'iptv', values: { serverKind: 'emby' } });
+    expect(buildSetupPage({ serverKind: 'emby' })).toContain('<option value="emby">Emby</option>');
   });
   it('takes a valid server type and a password, and ignores an unknown server type', () => {
     expect(parseSetupChanges(JSON.stringify({ settings: { serverKind: 'plex', jfUrl: 'http://tv:32400', password: ' tok en ' } }))).toEqual({ settings: { serverKind: 'plex', jfUrl: 'http://tv:32400' }, sources: [], password: ' tok en ' });
     expect(parseSetupChanges(JSON.stringify({ settings: { serverKind: 'kodi', password: '' } }))).toEqual({ settings: {}, sources: [] });
   });
-  it('offers a server type picker and a password box on the Media server tab', () => {
-    const page = buildSetupPage({ serverKind: 'emby' });
-    expect(page).toContain('<option value="emby" selected>Emby</option>');
-    expect(page).toContain('name="password"');
+  it('has a password box on the Media server tab', () => {
+    expect(buildSetupPage({ serverKind: 'emby' })).toContain('name="password"');
   });
 });

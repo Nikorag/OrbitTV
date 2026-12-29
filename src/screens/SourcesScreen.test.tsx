@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SourcesNav, SourcesScreen } from './SourcesScreen';
 import { childrenAt, pageFor } from './iptvRows';
 import { settingsNav } from '../lib/settingsNav';
@@ -258,5 +258,31 @@ describe('Breadcrumb', () => {
     showIptv({ sources: [SRC()] }, 'sources/list');
     click('1. Home IPTV');
     expect(screen.getAllByText('Home IPTV')[0].parentElement!.textContent).toBe('Settings›IPTV sources›Sources›List of sources›Home IPTV');
+  });
+});
+
+describe('Set up from your phone', () => {
+  const g = globalThis as { ZontoLauncher?: unknown };
+  const start = jest.fn(async (_page: string, _saved: (b: string) => void) => 'http://192.168.1.9:5000/?t=x');
+  afterEach(() => { delete g.ZontoLauncher; });
+  it('is not offered where nothing can host the page', () => {
+    show('jellyfin');
+    expect(screen.queryByText('Set up from your phone')).toBeNull();
+  });
+  it('comes first wherever something long has to be typed, and nowhere else', () => {
+    g.ZontoLauncher = { phoneSetup: { start, stop: () => {} } };
+    for (const s of ['jellyfin', 'upcoming']) { show(s); expect(screen.getByText('Set up from your phone')).toBeInTheDocument(); cleanup(); }
+    for (const p of ['status', 'sources/list', 'sources/add/xtream', 'sources/add/m3u']) { showIptv({}, p); expect(screen.getByText('Set up from your phone')).toBeInTheDocument(); cleanup(); }
+    for (const s of ['playback', 'display', 'about']) { show(s); expect(screen.queryByText('Set up from your phone')).toBeNull(); cleanup(); }
+    showIptv({}, 'settings');
+    expect(screen.queryByText('Set up from your phone')).toBeNull();
+  });
+  it('shows the code when chosen', async () => {
+    g.ZontoLauncher = { phoneSetup: { start, stop: () => {} } };
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { getRandomValues: (b: Uint8Array) => b.fill(5) } });
+    showIptv({}, 'sources/add/m3u');
+    fireEvent.click(screen.getByText('Set up from your phone'));
+    expect(await screen.findByText(/Works once, for the next/)).toBeInTheDocument();
+    expect(start.mock.calls[0][0]).toContain('Orbit TV setup');
   });
 });

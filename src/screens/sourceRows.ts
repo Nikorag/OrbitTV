@@ -6,6 +6,7 @@ import type { Settings } from '../lib/storage';
 import { loadComingSoon } from '../lib/arr';
 import { checkSeerr, seerrReady } from '../lib/seerr';
 import { phoneSetupAvailable } from '../lib/phoneSetupNative';
+import type { SetupTab } from '../lib/phoneSetup';
 import { Navigate, useIptvRows } from './iptvRows';
 
 export const SECTIONS = [
@@ -32,9 +33,20 @@ export type Row = {
 
 export type Editing = { title: string; initial: string; secret?: boolean; placeholder?: string; onSubmit: (v: string) => void };
 
+/** The pages where something long has to be typed, and the tab of the phone's form that covers each. */
+function phoneTab(section: string, page: string): SetupTab | undefined {
+  if (section === 'jellyfin') return 'server';
+  if (section === 'upcoming') return 'apps';
+  return section === 'iptv' && ['status', 'sources/list', 'sources/add/xtream', 'sources/add/m3u'].includes(page) ? 'iptv' : undefined;
+}
+
+const phoneRow = (tab: SetupTab, open: (tab: SetupTab) => void): Row => ({
+  id: 'phone-setup', label: 'Set up from your phone', value: 'Show QR code', onPress: () => open(tab),
+  hint: 'Scan a QR code and type your addresses, logins and keys on your phone instead of here. Works over your home network only.',
+});
 
 /** The settings rows for one Settings section: shared by the TV screen and the phone layout, so both offer exactly the same settings. `setEditing` opens whatever text editor the layout uses. */
-export function useSourceRows(section: string, setEditing: (e: Editing | null) => void, page = 'status', navigate?: Navigate, onPhoneSetup?: () => void): Row[] {
+export function useSourceRows(section: string, setEditing: (e: Editing | null) => void, page = 'status', navigate?: Navigate, onPhoneSetup?: (tab: SetupTab) => void): Row[] {
   const app = useApp();
   const { settings, update } = app;
   const [arrCheck, setArrCheck] = useState<{ radarr?: string; sonarr?: string; seerr?: string; busy?: boolean }>({});
@@ -66,7 +78,6 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
     switch (section) {
       case 'jellyfin':
         return [
-          ...(onPhoneSetup && phoneSetupAvailable ? [{ id: 'phone-setup', label: 'Set up from your phone', hint: 'Scan a QR code and fill in your server addresses and keys on your phone instead of typing them here. Works over your home Wi-Fi only.', value: 'Show QR code', onPress: onPhoneSetup } as Row] : []),
           {
             id: 'jf-kind', label: 'Media server', hint: 'Jellyfin, Emby, Plex, an M3U playlist of films and series, or the films and series of an Xtream provider (VOD). Live TV recording needs Jellyfin or Emby; Plex covers your movies and shows; M3U and Xtream have no watched state or recording.', value: name,
             onPress: () => { const next = SERVER_KINDS[(SERVER_KINDS.indexOf(kind) + 1) % SERVER_KINDS.length]; if (jfConnected) app.disconnectJellyfin(); update({ serverKind: next }); },
@@ -142,6 +153,8 @@ export function useSourceRows(section: string, setEditing: (e: Editing | null) =
         ];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, settings, app.jfStatus, app.jf, arrCheck, onPhoneSetup]);
-  return section === 'iptv' ? iptvRows : rows;
+  }, [section, settings, app.jfStatus, app.jf, arrCheck]);
+  const all = section === 'iptv' ? iptvRows : rows;
+  const tab = onPhoneSetup && phoneSetupAvailable() ? phoneTab(section, page) : undefined;
+  return tab && onPhoneSetup ? [phoneRow(tab, onPhoneSetup), ...all] : all;
 }

@@ -9,9 +9,13 @@ import java.net.Socket
 /**
  * A tiny web server on the local network that lets a phone fill in Orbit's settings (the QR code on the Settings
  * screen points at it). Nothing leaves the home network. It serves one page and takes one JSON post, both only
- * with the secret token from the QR code, and is only running while the setup dialog is open.
+ * with the secret token from the QR code, and is only running while the setup dialog is open: the app stops it once a
+ * save has been accepted, and it stops by itself after `lifetimeMs` whatever the app does.
+ *
+ * This is plain http, so what passes through is already encrypted: the page and the post are sealed with a key that is
+ * in the QR code but never sent (src/lib/setupSeal.ts). This class sees neither the key nor the contents.
  */
-class SetupServer(private val page: String, private val onSaved: (String) -> Unit) {
+class SetupServer(private val page: String, private val lifetimeMs: Long = LIFETIME_MS, private val onSaved: (String) -> Unit) {
   @Volatile private var server: ServerSocket? = null
   private val token: String = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -19,15 +23,20 @@ class SetupServer(private val page: String, private val onSaved: (String) -> Uni
   fun start(): String {
     val s = ServerSocket(0)
     server = s
+    val until = System.nanoTime() + lifetimeMs * 1_000_000
     Thread {
       while (!s.isClosed) {
         try {
+          val left = (until - System.nanoTime()) / 1_000_000
+          if (left <= 0) break
+          s.soTimeout = left.toInt().coerceAtLeast(1)
           val c = s.accept()
           Thread { handle(c) }.start()
         } catch (e: Exception) {
-          break
+          break // closed, or out of time
         }
       }
+      try { s.close() } catch (e: Exception) { /* already closed */ }
     }.start()
     return "http://${localAddress() ?: "0.0.0.0"}:${s.localPort}/?t=$token"
   }
@@ -64,6 +73,7 @@ class SetupServer(private val page: String, private val onSaved: (String) -> Uni
               if (n < 0) break
               read += n
             }
+            if (server == null) { respond(c, 403, "text/plain", "Scan the code on the TV again."); return }
             onSaved(String(body, 0, read, Charsets.UTF_8))
             respond(c, 200, "application/json", "{\"ok\":true}")
           }
@@ -92,7 +102,7 @@ class SetupServer(private val page: String, private val onSaved: (String) -> Uni
     val bytes = body.toByteArray(Charsets.UTF_8)
     val status = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; else -> "Not Found" }
     val out = c.getOutputStream()
-    out.write("HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+    out.write("HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n".toByteArray())
     out.write(bytes)
     out.flush()
   }
@@ -107,6 +117,7 @@ class SetupServer(private val page: String, private val onSaved: (String) -> Uni
       ?.hostAddress
 
   companion object {
+    const val LIFETIME_MS = 10 * 60_000L // the same as LIFETIME_MS in src/lib/phoneSetupNative.ts
     private const val MAX_HEAD = 16 * 1024
     private const val MAX_BODY = 64 * 1024
   }

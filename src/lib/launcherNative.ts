@@ -9,5 +9,7 @@ export type Native = {
   /** Starts the phone-setup web server (see SetupServer.kt); resolves with the address to show as a QR code. */
   startSetupServer(page: string): Promise<string>;
   stopSetupServer(): void;
+  /** `count` bytes from the system's secure random source, as hex. */
+  randomHex(count: number): Promise<string>;
 };
 export const native: Native | undefined = Platform.OS === 'android' ? NativeModules.OrbitLauncher : undefined;
