@@ -14,6 +14,9 @@ updates:
       # react and react-dom must always be the same version, so they update together
       react:
         patterns: [react, react-dom]
+      # so must storybook and its addons: with mixed versions the build passes but no story renders
+      storybook:
+        patterns: [storybook, '@storybook/*']
   - package-ecosystem: github-actions
     directory: /
     schedule:
